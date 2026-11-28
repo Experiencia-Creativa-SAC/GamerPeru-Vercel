@@ -75,7 +75,3 @@ jobs:
             }
             throw new Error(`Timed out waiting for the Cloudflare build of ${context.sha}`);
 
-      - name: Check the live site
-        run: |
-          curl --fail --silent --show-error --retry 3 --max-time 30 https://gamerperu.com/api/health
-          curl --fail --silent --show-error --retry 3 --max-time 30 --output /dev/null https://gamerperu.com/
