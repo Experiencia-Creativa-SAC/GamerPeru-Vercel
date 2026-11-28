@@ -24,9 +24,9 @@ import {
  */
 
 const MOUSE_FALLBACK_KEYS = [
-  "mega-menu/angulo-1.png",
-  "mega-menu/angulo-2.png",
-  "mega-menu/angulo-3.png",
+  "mega-menu/angulo-1.webp",
+  "mega-menu/angulo-2.webp",
+  "mega-menu/angulo-3.webp",
 ] as const;
 
 const BASE_TIMESTAMP = 1700000000000;
@@ -59,7 +59,7 @@ function galleryKeys(item: InventoryItem): { keys: readonly string[]; mimeType: 
     return { keys: [inventoryObjectKey(item)], mimeType: "image/jpeg" };
   }
   if (item.categorySlug === "mouses") {
-    return { keys: MOUSE_FALLBACK_KEYS, mimeType: "image/png" };
+    return { keys: MOUSE_FALLBACK_KEYS, mimeType: "image/webp" };
   }
   return { keys: [], mimeType: "image/png" };
 }

@@ -72,6 +72,10 @@ const nextConfig: NextConfig = {
   // The repository intentionally has no AGENTS.md; without this `next dev` recreates it.
   agentRules: false,
   images: {
+    // Serve stored image variants directly. The legacy OpenNext endpoint still uses the
+    // patterns below when an older cached page requests its original image.
+    loader: "custom",
+    loaderFile: "./src/lib/media/static-image-loader.ts",
     remotePatterns: [
       {
         protocol: "https",

@@ -13,8 +13,9 @@ npx wrangler login
 npx wrangler r2 bucket create gamerperu-next-cache
 ```
 
-- **Images:** the `IMAGES` binding needs Cloudflare Images enabled on the account (Images →
-  Transformations). Free tier: 5,000 unique transformations per month.
+- **Images:** the storefront serves stored files through a custom Next.js loader. Keep the
+  optional Cloudflare Images binding absent. Older cached pages can still call
+  `/_next/image`; OpenNext returns the source file when the binding is absent.
 - **Durable Objects:** created on the first deploy from the `migrations` block in
   `wrangler.jsonc`; nothing to do by hand.
 - **Hyperdrive (optional, recommended):** pools database connections instead of opening one per
@@ -31,8 +32,8 @@ npx wrangler r2 bucket create gamerperu-next-cache
 
 ### Desarrollo local con Next.js
 
-`next.config.ts` carga `wrangler.dev.jsonc` para el proxy de desarrollo. Conserva los bindings
-de aplicación `AI` e `IMAGES`; Next dev utiliza su propia caché y su cliente Node de base de datos.
+`next.config.ts` carga `wrangler.dev.jsonc` para el proxy de desarrollo y su binding `AI`.
+Next dev utiliza su propia caché y su cliente Node de base de datos.
 La configuración de despliegue sigue en `wrangler.jsonc`, con la caché R2, Durable Objects,
 la referencia al Worker e Hyperdrive.
 

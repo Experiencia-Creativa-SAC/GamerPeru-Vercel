@@ -40,7 +40,6 @@ flowchart TB
   W --> Queue[DOQueueHandler]
   W --> Tags[DOShardedTagCache]
   Queue -->|WORKER_SELF_REFERENCE| W
-  W --> Images[Cloudflare Images IMAGES: next/image]
   W --> Inngest[Inngest: outbox, expiración y sweep]
   Inngest --> W
   W --> Resend[Resend]
@@ -49,7 +48,7 @@ flowchart TB
 
 Los cuatro buckets lógicos de negocio se resuelven por configuración S3; solo `NEXT_INC_CACHE_R2_BUCKET` está vinculado directamente como binding R2 de OpenNext. Las pruebas locales usan loopback. El bucket retirado de staging no forma parte de este diseño.
 
-**GP-060 no se implementó.** La subida nueva no envía el archivo por Worker; `next/image` todavía puede usar Worker/IMAGES. La normalización de galería ocurre en el navegador, con salida hasta 2400 px y 4 MiB. El servidor comprueba metadatos y hasta 4096 bytes del objeto.
+`next/image` selecciona archivos estáticos con un loader propio. La normalización de galería ocurre en el navegador, con salida hasta 2400 px y 4 MiB. El servidor comprueba metadatos y hasta 4096 bytes del objeto.
 
 ## C4 · Nivel 3: componentes
 
@@ -82,7 +81,7 @@ flowchart TB
   Dry --> Owner[Despliegue autorizado por el dueño]
   Owner --> CF[Cloudflare Workers]
   CF --> Static[ASSETS]
-  CF --> Bindings[Hyperdrive, IMAGES, R2 cache y DO]
+  CF --> Bindings[Hyperdrive, R2 cache y DO]
   CF --> External[Auth, PostgreSQL, Inngest y Resend]
 ```
 

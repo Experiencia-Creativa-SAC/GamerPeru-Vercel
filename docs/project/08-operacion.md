@@ -6,7 +6,7 @@ Este paquete no ejecuta despliegues, push ni peticiones de producción. Los paso
 
 1. Revisar commit y closures. Comprobar secretos/bindings sin imprimir valores.
 2. Respaldar PostgreSQL. Aplicar `0022_media_uploads.sql` por el procedimiento autorizado antes del código que la requiere. Fue generada por Drizzle, con REVOKE y semilla contable añadidos deliberadamente.
-3. Confirmar buckets, Hyperdrive, ASSETS, IMAGES, cache R2 y DO.
+3. Confirmar buckets, Hyperdrive, ASSETS, caché R2 y DO. La entrega de fotos usa archivos estáticos.
 4. Construir en Linux con lockfile; revisar dry-run y bundle contra la base.
 5. El dueño despliega por Workers Builds o el procedimiento del runbook.
 6. Hacer QA real: editor, cinco fotos, publicar, PDP, pago manual y logs; registrar resultados en closures.

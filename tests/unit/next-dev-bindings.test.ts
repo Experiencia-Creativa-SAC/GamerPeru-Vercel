@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseConfigFileTextToJson } from "typescript";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ init: vi.fn().mockResolvedValue(undefined) }));
@@ -22,6 +24,20 @@ it("usa los bindings de desarrollo al iniciar Next local", async () => {
 it("no inicia el proxy de desarrollo en el build de Cloudflare", async () => {
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("GP_DEPLOY_TARGET", "cloudflare");
-  await import("../../next.config");
+  const { default: config } = await import("../../next.config");
   expect(mocks.init).not.toHaveBeenCalled();
+  expect(config.images).toMatchObject({
+    loader: "custom",
+    loaderFile: "./src/lib/media/static-image-loader.ts",
+  });
 });
+
+it.each(["wrangler.jsonc", "wrangler.dev.jsonc"])(
+  "%s omite el binding de transformaciones",
+  (file) => {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+    const parsed = parseConfigFileTextToJson(file, source);
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.config).not.toHaveProperty("images");
+  }
+);

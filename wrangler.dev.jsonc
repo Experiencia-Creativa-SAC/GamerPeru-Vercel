@@ -8,9 +8,6 @@
     "binding": "AI",
     "remote": true,
   },
-  "images": {
-    "binding": "IMAGES",
-  },
   // Next dev uses its own cache. The Node database client reads DATABASE_URL directly.
   // Deployment-only cache buckets, Durable Objects and Hyperdrive live in wrangler.jsonc.
 }

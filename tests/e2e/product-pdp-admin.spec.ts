@@ -100,10 +100,10 @@ test.beforeAll(async () => {
   await sql`INSERT INTO category_specification_schemas (id,category_id,schema_version,is_active,field_definitions) VALUES (${id(3)},${id(2)},1,true,${sql.json(definitions)}) ON CONFLICT(id) DO NOTHING`;
   await sql`UPDATE categories SET current_spec_schema_id=${id(3)} WHERE id=${id(2)}`;
   for (const [asset, key] of [
-    [41, "mega-menu/angulo-1.png"],
-    [42, "mega-menu/angulo-2.png"],
+    [41, "mega-menu/angulo-1.webp"],
+    [42, "mega-menu/angulo-2.webp"],
   ] as const)
-    await sql`INSERT INTO media_assets (id,object_key,security_class,media_type,mime_type,file_size_bytes,width,height,alt_text) VALUES (${id(asset)},${key},'PUBLIC_MEDIA','IMAGE','image/png',10000,600,600,'Mouse PDP E2E') ON CONFLICT(id) DO NOTHING`;
+    await sql`INSERT INTO media_assets (id,object_key,security_class,media_type,mime_type,file_size_bytes,width,height,alt_text) VALUES (${id(asset)},${key},'PUBLIC_MEDIA','IMAGE','image/webp',10000,600,600,'Mouse PDP E2E') ON CONFLICT(id) DO NOTHING`;
   for (const [product, name, slug] of [
     [10, "Mouse PDP E2E", "mouse-pdp-e2e"],
     [20, "Grip PDP E2E", "grip-pdp-e2e"],
