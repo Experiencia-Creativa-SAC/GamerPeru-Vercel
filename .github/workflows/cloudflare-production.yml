@@ -1,0 +1,81 @@
+name: Cloudflare Production
+
+on:
+  push:
+    branches: [feat/cloudflare-workers]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  deployments: write
+
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: true
+
+jobs:
+  production:
+    name: Confirm Cloudflare deployment
+    if: github.repository == 'Experiencia-Creativa-SAC/GamerPeru-Vercel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: Production
+      url: https://gamerperu.com
+    steps:
+      # Workers Builds deploys the connected production branch. Report success in
+      # GitHub only after Cloudflare confirms deployment of this exact commit.
+      - name: Wait for the Cloudflare production build
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const buildUrlPrefix =
+              "https://dash.cloudflare.com/1c3eae0e33e137460095b7d45815aa37/" +
+              "workers/services/view/gamerperu-vercel/production/builds/";
+            let previousStatus;
+
+            for (let attempt = 0; attempt < 90; attempt++) {
+              const checks = await github.paginate(github.rest.checks.listForRef, {
+                owner,
+                repo,
+                ref: context.sha,
+                filter: "all",
+                per_page: 100,
+              });
+              const build = checks
+                .filter((check) =>
+                  check.app?.id === 85455 &&
+                  check.name === "Workers Builds: gamerperu-vercel" &&
+                  check.details_url?.startsWith(buildUrlPrefix)
+                )
+                .sort((a, b) => b.id - a.id)[0];
+
+              if (build?.status === "completed") {
+                if (build.conclusion !== "success") {
+                  throw new Error(`Cloudflare build ended with ${build.conclusion}: ${build.details_url}`);
+                }
+                await core.summary
+                  .addHeading("Production deployed on Cloudflare")
+                  .addLink("Live site", "https://gamerperu.com")
+                  .addBreak()
+                  .addLink("Cloudflare build", build.details_url)
+                  .addRaw(`\n\nCommit: ${context.sha}\n`)
+                  .write();
+                return;
+              }
+
+              const status = build?.status ?? "waiting for Workers Builds";
+              if (status !== previousStatus) {
+                core.info(`Cloudflare: ${status}`);
+                previousStatus = status;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 10000));
+            }
+            throw new Error(`Timed out waiting for the Cloudflare build of ${context.sha}`);
+
+      - name: Check the live site
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 30 https://gamerperu.com/api/health
+          curl --fail --silent --show-error --retry 3 --max-time 30 --output /dev/null https://gamerperu.com/
