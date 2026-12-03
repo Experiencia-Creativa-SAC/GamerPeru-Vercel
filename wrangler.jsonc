@@ -16,9 +16,8 @@
     },
   ],
   // Catalog photo normalization (replaces sharp) and next/image optimization.
-  "images": {
-    "binding": "IMAGES",
-  },
+  "preview_urls": false,
+  "images": { "url_transformations": { "enabled": false } },
   // Next.js incremental cache (ISR pages and unstable_cache data). Catalog media and payment
   // proofs stay on their own R2 buckets, reached through the S3 API (src/lib/storage/r2.ts).
   "r2_buckets": [

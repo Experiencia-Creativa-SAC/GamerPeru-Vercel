@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
@@ -62,6 +63,9 @@ const cdnRemotePattern = resolveCdnRemotePattern();
 // hook. The hook lives in `instrumentation.node.ts` and is only picked up where `node.ts` is a
 // page extension.
 const isCloudflareBuild = process.env.GP_DEPLOY_TARGET === "cloudflare";
+if (isCloudflareBuild) {
+  execFileSync(process.execPath, ["scripts/check-image-safety.mjs"], { stdio: "inherit" });
+}
 
 const nextConfig: NextConfig = {
   pageExtensions: isCloudflareBuild
@@ -70,6 +74,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
