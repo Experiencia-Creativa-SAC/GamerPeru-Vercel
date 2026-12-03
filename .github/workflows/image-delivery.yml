@@ -24,3 +24,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-image-safety.mjs
+      - run: node --test tests/image-delivery/*.test.mjs

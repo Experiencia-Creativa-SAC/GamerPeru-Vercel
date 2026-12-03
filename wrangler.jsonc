@@ -15,7 +15,6 @@
       "service": "gamerperu-vercel",
     },
   ],
-  // Catalog photo normalization (replaces sharp) and next/image optimization.
   "preview_urls": false,
   "images": { "url_transformations": { "enabled": false } },
   // Next.js incremental cache (ISR pages and unstable_cache data). Catalog media and payment

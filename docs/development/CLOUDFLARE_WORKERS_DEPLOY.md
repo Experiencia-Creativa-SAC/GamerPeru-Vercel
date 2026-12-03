@@ -82,23 +82,9 @@ Not needed on the Worker: `DATABASE_MIGRATION_URL` (migrations run from a workst
 
 ## 3. Build and deploy
 
-With Workers Builds (Workers & Pages → Create → Import a repository):
-
-| Setting        | Value                                                    |
-| -------------- | -------------------------------------------------------- |
-| Branch         | `feat/cloudflare-workers` until it is merged into `main` |
-| Build command  | `npx opennextjs-cloudflare build`                        |
-| Deploy command | `npx opennextjs-cloudflare deploy`                       |
-| `NODE_VERSION` | `24`                                                     |
-
-From WSL or CI:
-
-```bash
-pnpm install --frozen-lockfile
-pnpm cf:deploy
-```
-
-`pnpm cf:preview` builds and serves the Worker locally with Wrangler before deploying.
+Follow [the image release runbook](./IMAGE_SAFE_ROLLBACK.md) for the deployment freeze,
+build, preflight and promotion. Use Node.js 24 and the pinned pnpm and Wrangler.
+`pnpm cf:preview` serves the built Worker locally.
 
 ## 4. Switch traffic
 
@@ -116,4 +102,4 @@ pnpm cf:deploy
   need Workers Paid.
 - Upload a portrait phone photo in the admin; it must come out upright.
 - Place a test order, upload a payment proof, approve it in the admin.
-- Rollback: `npx wrangler rollback` restores the previous Worker version.
+- Roll back through the explicit, verified version in [the image release runbook](./IMAGE_SAFE_ROLLBACK.md).
