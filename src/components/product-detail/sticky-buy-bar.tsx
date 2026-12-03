@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { DomeButton } from "@/components/ui";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";

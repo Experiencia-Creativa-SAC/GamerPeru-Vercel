@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { shouldAutoplayStoryVideo } from "../helpers/should-autoplay-story-video";
 import {
   type MotionPreference,

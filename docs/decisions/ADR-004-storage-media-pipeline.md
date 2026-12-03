@@ -16,7 +16,7 @@ Gamer Perú handles two fundamentally distinct classes of media assets:
 - **Privacy & Financial Compliance**: Private payment proofs must never be publicly accessible, indexable by search engines, or guessable via predictable URLs.
 - **Storefront Performance**: Product imagery must load rapidly via modern formats (WebP/AVIF), avoid layout shifts, and support responsive `srcset` generation.
 - **Cost Efficiency**: High bandwidth for image-heavy hardware catalogs without exorbitant egress fees.
-- **Clear Architectural Separation**: Public application hosting (`gamerperu.com` on Vercel) and media delivery (`media.gamerperu.com` on Cloudflare) must remain clearly delineated without confusing reverse-proxy topologies.
+- **Clear Architectural Separation**: Public application hosting (`gamerperu.com` on Vercel) and media delivery (`cdn.gamerperu.com` on Cloudflare) must remain clearly delineated without confusing reverse-proxy topologies.
 
 ## Options Considered
 
@@ -30,7 +30,7 @@ Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Me
 
 1. **Public Media Bucket (`gamerperu-public-media`)**:
    - Stores catalog product photos, brand logos, 3D renders, and editorial Product Story media.
-   - Connected to public media domain (`media.gamerperu.com`).
+   - Connected to public media domain (`cdn.gamerperu.com`).
    - Cloudflare Image Transformations generate responsive WebP and AVIF variants based on client `Accept` headers and viewport parameters.
    - **Cloudflare Image Transformations Pricing & Free Limits**:
      - Source images remain stored in Cloudflare R2. (Cloudflare Images Storage at $5/100k images is a separate dimension and is not used).
@@ -60,7 +60,7 @@ Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Me
 ## Security / SEO / Performance Impact
 
 - **Security**: Complete physical and logical separation of sensitive customer payment proofs from public marketing assets.
-- **SEO**: Product images delivered from a clean, custom media subdomain (`media.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
+- **SEO**: Product images delivered from a clean, custom media subdomain (`cdn.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
 - **Performance**: Edge caching and AVIF/WebP compression drastically reduce bandwidth and mobile payload sizes.
 
 ## Migration / Reversal

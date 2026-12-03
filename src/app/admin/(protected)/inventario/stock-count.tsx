@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useId, useRef, useState, useTransition } from "react";
 import { AnimatePresence } from "framer-motion";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import {
   ArrowRight,
   CheckCircle2,

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import React, { useMemo } from "react";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import type { ProductMediaItem } from "@/lib/catalog/product-detail-types";

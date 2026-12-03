@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
 import Link from "@/components/app-link";
 import { ExternalLink, Eye, ImageIcon } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { DrawerHeader, SideDrawer } from "@/components/admin/ui/side-drawer";
 import {
   getQuickProductDetailAction,

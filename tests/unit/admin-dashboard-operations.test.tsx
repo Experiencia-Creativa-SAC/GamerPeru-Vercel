@@ -575,4 +575,3 @@ describe("Operational sections", () => {
     );
   });
 });
-

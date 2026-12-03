@@ -14,7 +14,7 @@ This document defines the canonical technology architecture for **Gamer Perú** 
 - **Commerce Domain Engine**: **Custom Gamer Perú Commerce Domain** owned entirely in TypeScript, optimized for Peruvian domestic payments (`YAPE_MANUAL`, `PLIN_MANUAL`), dynamic multi-category hardware specifications, and modular Product Story layouts.
 - **Database & Data Layer**: **Supabase PostgreSQL (PostgreSQL 16+)** with **Drizzle ORM** and Supavisor connection pooling, utilizing a **Free-First, Upgrade-Ready** operational strategy (zero code changes required to upgrade from Free to Pro). Supabase Free may be used during the initial live launch while operational risk and limits remain acceptable.
 - **Authentication & RBAC**: **Supabase Auth** (Email/Password + Google OAuth) with Next.js SSR cookie session architecture (`@supabase/ssr`), Resend custom SMTP for auth emails, and authoritative server-side Role-Based Access Control (`requirePermission`).
-- **Object Storage & Media Pipeline**: **Cloudflare R2** with Cloudflare Edge Media Delivery and on-the-fly Image Transformations for public media (`media.gamerperu.com`); isolated private bucket (`gamerperu-private-proofs`) with short-lived (5-minute expiration) pre-signed URLs for customer Yape/Plin vouchers. (Supabase Storage is explicitly NOT used for the product catalog).
+- **Object Storage & Media Pipeline**: **Cloudflare R2** with Cloudflare Edge Media Delivery and on-the-fly Image Transformations for public media (`cdn.gamerperu.com`); isolated private bucket (`gamerperu-private-proofs`) with short-lived (5-minute expiration) pre-signed URLs for customer Yape/Plin vouchers. (Supabase Storage is explicitly NOT used for the product catalog).
 - **Search & Asynchronous Processing**: **PostgreSQL Full-Text Search + Trigram (`pg_trgm`)** behind a clean `SearchProvider` adapter for v1; **Inngest** for durable asynchronous background workflows (AI product imports, email retries, outbound EC OS events).
 - **AI Infrastructure & Credential Security**: Multi-provider AI Gateway (OpenAI, Anthropic, Google Gemini) with versioned **AES-256-GCM** encryption-at-rest for admin-managed API keys, separated from the database runtime master key.
 - **Communications, Analytics & Observability**: **Resend + React Email**, **First-Party PostgreSQL Event Ledger + PostHog**, and **Sentry + Pino** structured JSON logging with automatic PII masking.
@@ -100,7 +100,7 @@ This document defines the canonical technology architecture for **Gamer Perú** 
 ```mermaid
 graph TD
     User([Shopper / Customer]) -->|HTTPS gamerperu.com| VercelEdge[Vercel Edge Network]
-    User -->|HTTPS media.gamerperu.com| CFEdge[Cloudflare Edge CDN]
+    User -->|HTTPS cdn.gamerperu.com| CFEdge[Cloudflare Edge CDN]
     Admin([Staff / Super Admin]) -->|HTTPS gamerperu.com| VercelEdge
 
     subgraph "Application Runtime (Next.js 16 on Vercel)"
@@ -296,7 +296,7 @@ graph LR
 ## 14. Public Media Storage
 
 - **Storage Provider**: **Cloudflare R2** with **Cloudflare Edge CDN** (ADR-004).
-- **Bucket**: `gamerperu-public-media` (Served via `media.gamerperu.com`).
+- **Bucket**: `gamerperu-public-media` (Served via `cdn.gamerperu.com`).
 - **Image Optimization & Free Limits**: Cloudflare Image Transformations dynamically generate responsive WebP and AVIF variants based on client `Accept` headers and viewport parameters.
   - _Free Tier Transformation Behavior_: Source images remain in Cloudflare R2 (Cloudflare Images Storage at $5/100k images is a separate dimension and not used). Cloudflare Image Transformations Free includes up to 5,000 unique transformations/month. Exceeding 5,000 transformations acts as a hard cap where cached transformations continue serving, but new transformations fail until upgraded to Paid Transformations ($0.50 per 1,000 additional unique transformations on Cloudflare paid zones).
   - _Mitigations during Free phase_: Enforce a strict set of standardized responsive variant presets (thumbnail, card, hero, story); avoid arbitrary client-requested dimensions; provide graceful source-image fallback if a transformation fails; monitor monthly transformation volume.
@@ -328,7 +328,7 @@ graph LR
 ## 17. Caching Architecture
 
 - **Application Route & Page Caching**: Storefront category pages, brand directories, and static editorial content use Next.js / Vercel Edge caching and revalidation primitives. (Cloudflare is NOT the page cache for `gamerperu.com`).
-- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `media.gamerperu.com`.
+- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `cdn.gamerperu.com`.
 - **Authoritative Dynamic Boundary**: Cart calculations, checkout availability, inventory reservations, customer account data, and admin interfaces are strictly excluded from caching (`Cache-Control: no-store`).
 - **Checkout Invariant**: Checkout always queries the database directly with row-level locks before confirming an order.
 
@@ -440,7 +440,7 @@ graph LR
 ## 27. Hosting, CDN & Deployment Topology
 
 - **Application Hosting Platform**: **Vercel** (Vercel Pro for commercial deployments) hosting the application domain (`gamerperu.com`) on the Vercel Edge Network with serverless Node.js 24 execution (ADR-008).
-- **Media CDN**: **Cloudflare Edge CDN** hosting the media domain (`media.gamerperu.com`) with Cloudflare Image Transformations backed by Cloudflare R2 (ADR-004).
+- **Media CDN**: **Cloudflare Edge CDN** hosting the media domain (`cdn.gamerperu.com`) with Cloudflare Image Transformations backed by Cloudflare R2 (ADR-004).
 - **Environment Separation**:
   - `LOCAL`: Developer workstations (Local Node.js 24 + Local/Docker PostgreSQL).
   - `PREVIEW`: Ephemeral pull-request preview deployments on Vercel Pro.

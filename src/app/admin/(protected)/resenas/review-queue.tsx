@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { AnimatePresence } from "framer-motion";
 import { DrawerHeader, SideDrawer } from "@/components/admin/ui/side-drawer";
 import { ImageIcon, MessageSquare, ArrowRight } from "lucide-react";

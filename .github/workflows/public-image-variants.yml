@@ -1,0 +1,42 @@
+name: Public image variants
+
+on:
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum photos to process (use up to 5000 for the initial index)
+        type: number
+        default: 200
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-image-variants
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.PUBLIC_IMAGE_VARIANTS_ENABLED == '1' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment: public-image-publisher
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare and publish public variants
+        env:
+          IMAGE_R2_ACCOUNT_ID: ${{ secrets.IMAGE_R2_ACCOUNT_ID }}
+          IMAGE_R2_ACCESS_KEY_ID: ${{ secrets.IMAGE_R2_ACCESS_KEY_ID }}
+          IMAGE_R2_SECRET_ACCESS_KEY: ${{ secrets.IMAGE_R2_SECRET_ACCESS_KEY }}
+          IMAGE_BATCH_LIMIT: ${{ inputs.limit || 200 }}
+        run: node scripts/catalog/prepare-responsive-images.mjs --upload --limit="$IMAGE_BATCH_LIMIT"

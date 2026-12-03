@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import Link from "@/components/app-link";
 import {
   ArrowDownLeft,

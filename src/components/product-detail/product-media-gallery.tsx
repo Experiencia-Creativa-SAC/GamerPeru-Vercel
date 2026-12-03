@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { AnimatePresence, m, type Variants } from "framer-motion";
 import { ChevronLeft, ChevronRight, Package, Video } from "lucide-react";
 import { DomeButton, Icon } from "@/components/ui";

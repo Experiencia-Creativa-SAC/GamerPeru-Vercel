@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { m, type Variants } from "framer-motion";
 import { Package, Truck } from "lucide-react";
 import { DomeLink } from "@/components/ui";

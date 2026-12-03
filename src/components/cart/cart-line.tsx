@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { m } from "framer-motion";
 import { MAX_CART_LINE_QUANTITY } from "@/lib/cart/constants";
 import { formatCurrency } from "@/lib/utils/currency";

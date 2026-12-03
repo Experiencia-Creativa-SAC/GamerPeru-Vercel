@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { Image as ImageIcon, Play, Trash2, Video as VideoIcon } from "lucide-react";
 import type { AdminStorySelectableMedia } from "@/lib/admin/catalog/story-reader";
 import styles from "../story-builder.module.css";

@@ -13,9 +13,9 @@ npx wrangler login
 npx wrangler r2 bucket create gamerperu-next-cache
 ```
 
-- **Images:** the storefront serves stored files through a custom Next.js loader. Keep the
-  optional Cloudflare Images binding absent. Older cached pages can still call
-  `/_next/image`; OpenNext returns the source file when the binding is absent.
+- **Images:** the storefront serves stored files from the public R2 CDN. The Worker entry point
+  redirects old `/_next/image` URLs to allowlisted originals. Keep Images disabled and follow
+  [the deployment and rollback checks](IMAGE_SAFE_ROLLBACK.md).
 - **Durable Objects:** created on the first deploy from the `migrations` block in
   `wrangler.jsonc`; nothing to do by hand.
 - **Hyperdrive (optional, recommended):** pools database connections instead of opening one per
@@ -65,7 +65,7 @@ Values without quotes, with `https://`:
 | Variable                               | Example                           |
 | -------------------------------------- | --------------------------------- |
 | `NEXT_PUBLIC_SITE_URL`                 | `https://gamerperu.com`           |
-| `NEXT_PUBLIC_CDN_URL`                  | the public media URL in use today |
+| `NEXT_PUBLIC_CDN_URL`                  | `https://cdn.gamerperu.com`       |
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<project>.supabase.co`   |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...`              |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER`          | digits only, e.g. `51XXXXXXXXX`   |

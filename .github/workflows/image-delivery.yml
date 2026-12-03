@@ -1,0 +1,30 @@
+name: Image delivery
+
+on:
+  pull_request:
+    branches: [main, feat/cloudflare-workers]
+  push:
+    branches: [main, feat/cloudflare-workers]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  safety:
+    name: Image delivery safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-image-safety.mjs
+      - run: pnpm exec vitest run tests/unit/static-image-loader.test.ts tests/unit/next-image-cdn-allowlist.test.ts tests/unit/next-dev-bindings.test.ts
+      - run: node --test tests/image-delivery/publication.test.mjs
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.images.config.ts

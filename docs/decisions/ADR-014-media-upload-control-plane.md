@@ -72,7 +72,7 @@ persistente ni limpiar subidas abandonadas con trazabilidad.
    `CATALOG_CACHE_TAG` mediante `revalidateTag(tag, { expire: 0 })`. Publicar y despublicar
    mantienen su invalidación actual. No se llama a `revalidatePath("/", "layout")` por subida.
 10. Los objetos públicos usan claves UUID nuevas y `public, max-age=31536000, immutable`;
-    se entregan desde el dominio propio R2 `media.gamerperu.com`, sin ruta de medios del Worker.
+    se entregan desde el dominio propio R2 `cdn.gamerperu.com`, sin ruta de medios del Worker.
     Quitar una imagen solo desvincula; el informe de huérfanos es de solo lectura.
 
 ## Consequences

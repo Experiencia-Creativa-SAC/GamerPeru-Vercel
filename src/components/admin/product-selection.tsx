@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { AnimatePresence } from "framer-motion";
 import {
   ArrowDown,

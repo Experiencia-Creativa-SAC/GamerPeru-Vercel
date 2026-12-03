@@ -91,6 +91,6 @@
     "supabase": "2.114.0",
     "typescript": "5.9.3",
     "vitest": "4.1.10",
-    "wrangler": "4.143.0"
+    "wrangler": "4.170.0"
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import Link from "@/components/app-link";
 import { AnimatePresence, m, type Transition, type Variants } from "framer-motion";
 import type { ProductCardImage } from "@/lib/catalog/types";

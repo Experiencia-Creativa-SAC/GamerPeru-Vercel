@@ -30,7 +30,7 @@ flowchart TB
   W --> H[Hyperdrive]
   H --> DB[Supabase PostgreSQL]
   B -->|PUT firmado| Public[R2 PUBLIC_MEDIA]
-  Public --> CDN[media.gamerperu.com]
+  Public --> CDN[cdn.gamerperu.com]
   CDN --> B
   W -->|firma, HEAD, rango acotado y DELETE| Public
   W --> Proof[R2 PRIVATE_PROOFS]

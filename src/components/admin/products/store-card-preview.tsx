@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { ImageIcon } from "lucide-react";
 import { parsePenInputToCents } from "@/lib/admin/catalog/money";
 import { formatCurrency } from "@/lib/utils/currency";

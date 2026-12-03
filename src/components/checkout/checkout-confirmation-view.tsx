@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useId } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { AnimatePresence, m, useReducedMotion, type Variants } from "framer-motion";
 import {
   AlertTriangle,

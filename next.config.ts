@@ -1,6 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import { normalizePublicCdnBase } from "./src/lib/media/legacy-image-request";
 
 // Next dev only needs the application bindings. The deployed OpenNext cache Durable Objects
 // are not exported by Wrangler's development proxy and must stay in the deployment config.
@@ -41,7 +43,7 @@ function resolveCdnRemotePattern() {
   if (!raw) return null;
 
   try {
-    const url = new URL(raw);
+    const url = new URL(normalizePublicCdnBase(raw));
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     return {
       protocol: url.protocol.replace(":", "") as "http" | "https",
@@ -62,6 +64,9 @@ const cdnRemotePattern = resolveCdnRemotePattern();
 // hook. The hook lives in `instrumentation.node.ts` and is only picked up where `node.ts` is a
 // page extension.
 const isCloudflareBuild = process.env.GP_DEPLOY_TARGET === "cloudflare";
+if (isCloudflareBuild) {
+  execFileSync(process.execPath, ["scripts/check-image-safety.mjs"], { stdio: "inherit" });
+}
 
 const nextConfig: NextConfig = {
   pageExtensions: isCloudflareBuild
@@ -76,10 +81,11 @@ const nextConfig: NextConfig = {
     // patterns below when an older cached page requests its original image.
     loader: "custom",
     loaderFile: "./src/lib/media/static-image-loader.ts",
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "media.gamerperu.com",
+        hostname: "cdn.gamerperu.com",
         port: "",
         pathname: "/**",
         search: "",

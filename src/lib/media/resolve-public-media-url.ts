@@ -8,8 +8,8 @@ import { publicEnv } from "@/config/public-env";
  * Invariants:
  * 1. Same-origin CDN (e.g. http://localhost:3000/media with site http://localhost:3000)
  *    resolves to a relative same-origin path ("/media/<key>") matching Next.js localPatterns.
- * 2. Remote CDN (e.g. https://media.gamerperu.com with site https://gamerperu.com)
- *    resolves to an absolute URL ("https://media.gamerperu.com/<key>") matching Next.js remotePatterns.
+ * 2. Remote CDN (e.g. https://cdn.gamerperu.com with site https://gamerperu.com)
+ *    resolves to an absolute URL ("https://cdn.gamerperu.com/<key>") matching Next.js remotePatterns.
  * 3. Rejects path traversal ("..", "%2e%2e", backslashes).
  * 4. Rejects absolute injection (http://, https://, protocol-relative //, javascript:, data:).
  * 5. Rejects query (?) and hash (#) fragments in object keys.

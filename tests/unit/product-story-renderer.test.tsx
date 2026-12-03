@@ -337,7 +337,7 @@ describe("GP-014 DB3C Execution Amendments Regression Tests", () => {
 
     expect(html).toContain("<video");
     expect(html).toContain("<img");
-    expect(html).toContain("stories%2Fmedia.png");
+    expect(html).toContain('src="/media/stories/media.png"');
   });
 
   // AMENDMENT TEST D: Content Video loop, muted, playsInline, preload="metadata"
