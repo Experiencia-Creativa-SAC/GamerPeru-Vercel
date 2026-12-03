@@ -18,21 +18,23 @@ export function WhatsAppButton() {
   if (!href) return null;
 
   return (
-    <m.a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={styles.button}
-      aria-label="Escríbenos por WhatsApp"
-      initial={{ opacity: 0, y: reduceMotion ? 0 : 12, scale: reduceMotion ? 1 : 0.9 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.4 }}
-      whileHover={reduceMotion ? undefined : { y: -2 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-      data-testid="whatsapp-button"
-    >
-      <BrandGlyph id="whatsapp" size={20} />
-      <span className={styles.label}>WhatsApp</span>
-    </m.a>
+    <aside aria-label="Contacto rápido">
+      <m.a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.button}
+        aria-label="Escríbenos por WhatsApp"
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 12, scale: reduceMotion ? 1 : 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.4 }}
+        whileHover={reduceMotion ? undefined : { y: -2 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+        data-testid="whatsapp-button"
+      >
+        <BrandGlyph id="whatsapp" size={20} />
+        <span className={styles.label}>WhatsApp</span>
+      </m.a>
+    </aside>
   );
 }

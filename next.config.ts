@@ -69,6 +69,7 @@ if (isCloudflareBuild) {
 }
 
 const nextConfig: NextConfig = {
+  distDir: process.env.GP_PLAYWRIGHT_IMAGES === "1" ? ".next/image-delivery" : undefined,
   pageExtensions: isCloudflareBuild
     ? ["tsx", "ts", "jsx", "js"]
     : ["tsx", "ts", "jsx", "js", "node.ts"],

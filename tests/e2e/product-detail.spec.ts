@@ -62,10 +62,16 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
 
     // Specs highlights grid, plus the full table inside the "Especificaciones" accordion
     await expect(page.getByTestId("pdp-spec-grid")).toBeVisible();
-    await page.getByTestId("pdp-accordion-especificaciones").click();
-    const specsSection = page.getByTestId("hardware-specifications");
+    const accordion = page.getByRole("button", { name: "Especificaciones", exact: true });
+    const specsSection = page.getByRole("table", { name: "Especificaciones técnicas" });
+    await expect(specsSection).toHaveCount(0);
+    await accordion.click();
+    await expect(accordion).toHaveAttribute("aria-expanded", "true");
     await expect(specsSection).toBeVisible();
-    await expect(specsSection).toContainText("Especificaciones Técnicas");
+    await expect(specsSection).toContainText("PAW3395");
+    await accordion.press("Enter");
+    await expect(accordion).toHaveAttribute("aria-expanded", "false");
+    await expect(specsSection).toHaveCount(0);
 
     // Static Payment Trust Box
     const trustBox = page.getByTestId("payment-trust-box");

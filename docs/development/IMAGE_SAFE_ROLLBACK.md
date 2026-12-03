@@ -1,44 +1,159 @@
 # Despliegue y rollback de imágenes
 
-`gamerperu-vercel` sirve fotos públicas desde R2. Ningún entorno de la tienda debe tener un binding
-de Cloudflare Images. La interfaz de transformaciones por URL debe quedar desactivada tanto en el
-Worker como en la zona. Apps que usen el mismo nombre de Worker deben pasar el mismo control.
-Wrangler debe entender `images.url_transformations.enabled: false`; la versión fijada en el lockfile
-lo aplica en un despliegue real. Un `--dry-run` verifica el bundle y los bindings sin cambiar ese
-ajuste remoto.
+## Antes de publicar las ramas
 
-1. Antes de habilitar despliegues, exigir `Image delivery safety` en las reglas de `main` y
-   `feat/cloudflare-workers`. Requerir cambios vía PR y limitar bypasses. El build de OpenNext ejecuta
-   el control estático aunque el despliegue se inicie desde Workers Builds. Estas reglas de GitHub y
-   la revisión de la zona se aplican por separado en sus paneles.
-2. Antes de restaurar una versión, consultar el despliegue y el candidato con `pnpm exec wrangler
-deployments status --name gamerperu-vercel --json` y `pnpm exec wrangler versions view <ID>
---name gamerperu-vercel --json`. Revisar localmente `resources.bindings`; el nombre `IMAGES` o
-   cualquier binding de tipo `images` invalida el candidato. Si no se pueden leer los bindings,
-   detenerse. Confirmar también que el código del candidato pasa el control de este repositorio y
-   que el esquema vigente y los archivos de R2 son compatibles.
-3. Usar una versión aprobada sin binding. Si el código anterior solo existe en una versión con
-   binding o carece del control, reconstruirlo en una rama con este control y con las
-   transformaciones explícitamente desactivadas, probarlo antes de desplegar y usar esa versión
-   como candidata. Evitar seleccionar ciegamente la versión anterior en el panel.
-4. Tras una restauración autorizada, verificar todas las versiones con porcentaje activo, el
-   estado de Transformations en zona y Worker, las URLs de versión, y una captura de red de la
-   tienda. Revisar la métrica Images Transformations y confirmar que permanezca en cero. No probar
-   URLs para transformar una imagen real: tratar cualquier solicitud detectada como regresión.
+1. En [Workers & Pages](https://dash.cloudflare.com/), abre `gamerperu-vercel → Settings →
+Builds`. Guarda el nombre de la rama de producción, los comandos y la configuración de
+   previews, sin copiar secretos. Elige **Disconnect** y confirma. Verifica que aparezca
+   **Connect** y que no queden builds en cola o en ejecución. El despliegue activo sigue
+   sirviendo el dominio. Revisa **Settings → Builds → Deploy Hooks** y elimina los del proyecto
+   que aún puedan iniciar builds. Revisa cada preview existente y su configuración de bindings.
+2. En **Workers & Pages**, revisa si algún proyecto Pages o Worker adicional está conectado a
+   este repositorio. Desconecta los que puedan publicar automáticamente. Si queda un proyecto de
+   Vercel conectado, revisa **Project → Settings → Git** y desconecta el repositorio de ese
+   proyecto. En GitHub revisa **Settings → Webhooks** y las aplicaciones autorizadas para
+   detectar otros mecanismos de despliegue. Conserva la evidencia de estas comprobaciones.
+3. Tras confirmar que ningún push genera una versión pública, publica únicamente las ramas de
+   trabajo y abre PRs contra `main` y `feat/cloudflare-workers` desde sus candidatas respectivas.
+   En cada PR confirma que aparece el check de GitHub Actions **Image delivery safety**, incluso con cambios solo en documentación.
+4. En GitHub abre **Settings → Rules → Rulesets → New ruleset → Import a ruleset** e importa
+   [image-delivery-ruleset.json](./image-delivery-ruleset.json). Revisa **Active**, las dos ramas
+   objetivo, el check de GitHub Actions, **Require branches to be up to date**, una aprobación,
+   conversaciones resueltas y lista de bypass vacía. Guarda y verifica que la regla quede activa
+   en las dos ramas antes de fusionar. Si se cargan vía API, aplica el mismo JSON por el endpoint
+   de reglas del repositorio y verifica las reglas efectivas de cada rama.
+5. Mantén desconectadas las integraciones durante la publicación y el período de observación.
+   Limita **Workers Scripts Edit** y el acceso al rollback del panel a los responsables de la
+   operación. Retira credenciales antiguas de despliegue que ya no se usen, incluidas las de
+   Workers Builds si son exclusivas de este proyecto. El flujo **Cloudflare Production** que
+   existe en GitHub solo consulta y registra despliegues de Workers Builds. Mientras Builds esté
+   desconectado, no uses ese flujo como puerta de aprobación.
 
-## Publicación de variantes
+Véanse [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/),
+[Deploy Hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) y
+[reglas de GitHub](https://docs.github.com/en/rest/repos/rules).
 
-- Configurar el entorno de GitHub Actions `public-image-publisher` para permitir únicamente la
-  rama predeterminada protegida. Sus tres secretos `IMAGE_R2_*` deben pertenecer a una credencial
-  con acceso de lectura y escritura limitado a `gamerperu-public-media`. El generador no acepta
-  otro bucket. Confirmar que `NEXT_PUBLIC_CDN_URL` sea `https://cdn.gamerperu.com`.
-- Tras autorizar escrituras y habilitar `PUBLIC_IMAGE_VARIANTS_ENABLED=1`, ejecutar el flujo
-  manual con límite 5.000 para registrar las variantes históricas. Verificar
-  `/responsive/v1/index.bin` en el CDN antes de mover el tráfico al nuevo renderizado. Si hace
-  falta sembrar antes de publicar el código, ejecutar el mismo script desde la revisión validada,
-  primero sin `--upload`. El flujo programado procesa por tandas cada treinta minutos.
-- El script usa Sharp en el runner, registra anchos efectivos y reutiliza variantes comprobadas.
-  Los objetos de imagen son inmutables. Para reemplazar un original, subirlo con una clave nueva.
-  El índice publica únicamente identificadores hash y anchos. Si no hay entrada, todavía no llegó
-  al CDN o falla la descarga de una variante, el navegador usa el original. Las URLs antiguas
-  continúan funcionando durante la transición.
+## Cloudflare Images y URLs antiguas
+
+1. En el panel de la cuenta, abre **Images → Transformations**, selecciona **gamerperu.com** y
+   coloca **Transformations** en **Off**. Si ya está apagado, registra el estado. Recarga y
+   verifica que siga en **Off**. La comprobación equivalente es
+   `GET /zones/<ZONE_ID>/settings/transformations` con resultado `value: "off"`.
+2. El Worker tiene un interruptor independiente. Un operador autorizado puede inspeccionar y
+   fijar el valor explícito con la API oficial. Usa un token de edición autorizado, suministrado
+   por el gestor de secretos de la estación bajo `CLOUDFLARE_API_TOKEN`. Guarda los tokens fuera
+   del historial, los logs y el repositorio.
+
+   ```powershell
+   $endpoint = "https://api.cloudflare.com/client/v4/accounts/$env:CLOUDFLARE_ACCOUNT_ID/settings/transformations/workers/gamerperu-vercel"
+   $headers = @{ Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN" }
+   (Invoke-RestMethod -Method Get -Uri $endpoint -Headers $headers).result
+   (Invoke-RestMethod -Method Put -Uri $endpoint -Headers $headers -ContentType "application/json" -Body '{"enabled":false}').result
+   (Invoke-RestMethod -Method Get -Uri $endpoint -Headers $headers).result
+   ```
+
+   Comprueba `enabled: false`. `null` indica que el Worker no tiene una configuración
+   explícita. Repite para cualquier otro nombre de Worker o entorno de este proyecto que sirva
+   imágenes. El comando `versions upload` por sí solo no aplica ese ajuste remoto.
+
+3. Abre **Workers & Pages → gamerperu-vercel → Settings → Domains & Routes** y desactiva las
+   **Version URLs**. Comprueba `previews_enabled: false` en
+   `GET /accounts/<ACCOUNT_ID>/workers/scripts/gamerperu-vercel/subdomain`.
+   Comprueba que los dominios actuales `gamerperu.com` y `www.gamerperu.com` sigan asignados.
+   Revisa las reglas de reescritura y redirección de la zona y elimina cualquier destino de
+   transformación de imágenes que pertenezca a GamerPerú. Consulta el contador en
+   **Images → Transformations** antes y después del lanzamiento, sin invocar una URL de
+   transformación para probarlo.
+4. `/_next/image` y `/fotos` seguirán atendiendo HTML antiguo. Una página que ya contenga una
+   URL absoluta de `media.gamerperu.com` requiere conservar ese host mientras haya cachés
+   antiguas. Si sigue sin resolver, configura un alias autorizado en
+   **R2 Object Storage → gamerperu-public-media → Settings → Custom Domains → Add** para
+   `media.gamerperu.com`. Espera estado **Active** y valida `GET` sobre una foto pública
+   conocida, la misma ruta en `cdn.gamerperu.com` y los headers de caché. El código nuevo
+   sigue emitiendo `cdn.gamerperu.com`. El bucket de comprobantes queda fuera de estos dominios.
+
+Véanse [Transform via URL](https://developers.cloudflare.com/images/optimization/transformations/url/),
+[Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/)
+y [R2 Custom Domains](https://developers.cloudflare.com/r2/buckets/public-buckets/#connect-a-bucket-to-a-custom-domain).
+
+## Credenciales e índice inicial
+
+1. En **R2 Object Storage → Overview → Manage API Tokens → Create Account API token**, usa
+   **Object Read & Write → Apply to specific buckets only → gamerperu-public-media**. Nombra la
+   credencial `gamerperu-public-variants` y registra vencimiento y responsable. El token no
+   administra buckets y no tiene acceso a comprobantes, staging, copias, ni al Worker. Para
+   inventario o exportación local basta un segundo token con **Object Read** sobre ese bucket.
+2. En GitHub crea **Settings → Environments → public-image-publisher**. En **Deployment
+   branches and tags** selecciona **Selected branches and tags** y permite únicamente la rama
+   de producción vigente `feat/cloudflare-workers`. Guarda como secretos del entorno
+   `IMAGE_R2_ACCOUNT_ID`, `IMAGE_R2_ACCESS_KEY_ID` y `IMAGE_R2_SECRET_ACCESS_KEY`. Conserva
+   `PUBLIC_IMAGE_VARIANTS_ENABLED` sin valor o en `0` durante la preparación. No reutilices las
+   credenciales R2 de la aplicación o del operador de despliegue.
+3. Desde la revisión validada se puede exportar un binario local con credenciales **Object Read**.
+
+   ```powershell
+   node scripts/catalog/prepare-responsive-images.mjs --limit=5000 --export-existing=./index-inicial-candidato.bin
+   Get-FileHash ./index-inicial-candidato.bin -Algorithm SHA256
+   ```
+
+   Comprueba `indexed`, `remaining`, `failures`, `missingVariants` y SHA-256. La exportación
+   comprueba dimensiones y ETags y omite originales que todavía no tienen todas sus variantes.
+   Es solo evidencia. El publicador es el que escribe variantes y actualiza el índice y el
+   registro de estado, con sus respectivas condiciones de escritura.
+
+4. Tras autorizar **la escritura en R2**, y antes de promover el Worker, desde esa misma
+   revisión ejecuta `node scripts/catalog/prepare-responsive-images.mjs --upload --limit=5000`
+   con el token acotado. Deja el cron deshabilitado durante esta siembra. Comprueba
+   `failures: 0` y repite si quedan tandas por procesar. Comprueba en
+   `https://cdn.gamerperu.com/responsive/v1/index.bin` la respuesta 200, tipo
+   `application/octet-stream`, un tamaño positivo múltiplo de 16 y SHA-256 coherente con el
+   inventario preparado. Comprueba cabeceras y dimensiones de muestras de ambos anchos, y
+   que el HTML de la candidata selecciona el original si falta una variante.
+5. Tras el lanzamiento y con autorización, activa `PUBLIC_IMAGE_VARIANTS_ENABLED=1` en
+   **Settings → Secrets and variables → Actions → Variables**. Ejecuta el flujo manual para
+   comprobarlo. El programado reutiliza los objetos comprobados y procesa por tandas. Para
+   reemplazar una imagen sube una clave nueva. No borres objetos históricos durante la ventana
+   de rollback.
+
+Véase [credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/).
+
+## Promoción y rollback
+
+1. Confirma el check obligatorio de CI, las pruebas de Playwright, el índice de R2, la
+   compatibilidad con la base de datos y la autorización explícita de producción. Desde un
+   checkout limpio de la revisión validada, con las variables públicas correctas:
+
+   ```powershell
+   pnpm install --frozen-lockfile
+   pnpm cf:build
+   pnpm exec wrangler deploy --dry-run
+   ```
+
+2. Identifica la versión activa y verifica sus bindings. Registra un UUID de rollback cuyo
+   código se haya probado y etiquetado con el SHA completo. Si no existe uno, prepara y etiqueta
+   una candidata con código anterior que tenga el guard y una configuración sin binding. Un
+   binario histórico con el binding queda descartado aunque haya funcionado en producción.
+3. Tras la autorización, con las URLs de versión ya desactivadas y los builds desconectados,
+   carga el artefacto validado con `pnpm exec opennextjs-cloudflare upload -- --tag <SHA_COMPLETO>`.
+   OpenNext puede preparar las entradas de caché en R2 al cargar. Registra el UUID que devuelve
+   Cloudflare. Cargar una versión no la promueve a tráfico. Comprueba con un token de lectura
+   en `CLOUDFLARE_API_TOKEN` y la cuenta en `CLOUDFLARE_ACCOUNT_ID`:
+
+   ```powershell
+   node scripts/check-cloudflare-image-release.mjs <UUID> <SHA_COMPLETO>
+   ```
+
+4. Para promover o restaurar, usa `pnpm cf:deploy <UUID> <SHA_COMPLETO>`. La comprobación de
+   Cloudflare se ejecuta otra vez antes de tocar tráfico. El token de escritura de despliegue
+   solo se usa en Wrangler y se obtiene en la estación del operador mediante
+   `CLOUDFLARE_RELEASE_TOKEN`. Wrangler solicita confirmación y mueve el 100 % al UUID
+   explícito. Evita los rollbacks automáticos y el botón de restaurar la revisión anterior en
+   el panel. Administra por separado quién puede usar el panel y llamar a la API directamente.
+5. Confirma todas las versiones con porcentaje activo mediante
+   `pnpm exec wrangler deployments status --name gamerperu-vercel --json`. Revisa homepage,
+   catálogo, detalle, megamenú, búsqueda, favoritos, carrito y administración. Comprueba
+   solicitudes directas al CDN, compatibilidad con enlaces heredados, errores de render y de
+   red, y cero transformaciones en el intervalo posterior. Si aparece tráfico de transformación,
+   una regresión crítica del catálogo, errores de imágenes sostenidos o pérdida de acceso
+   privado, restaura el UUID aprobado con la misma comprobación, detén el workflow de variantes
+   si causó el incidente y vuelve a confirmar tráfico y métricas. Conserva objetos e índice de R2.

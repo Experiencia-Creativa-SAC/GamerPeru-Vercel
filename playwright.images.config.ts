@@ -22,6 +22,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_placeholder_key",
         DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres",
         PLAYWRIGHT_TEST: "1",
+        GP_PLAYWRIGHT_IMAGES: "1",
         E2E_CATALOG_FIXTURES: "1",
         DEV_CATALOG_PREVIEW: "0",
       },

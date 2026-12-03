@@ -5,6 +5,7 @@ import React, { useMemo } from "react";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import type { ProductMediaItem } from "@/lib/catalog/product-detail-types";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
+import { useHydrated } from "./use-hydrated";
 import styles from "./variant-selector.module.css";
 
 export interface VariantSelectorProps {
@@ -242,6 +243,7 @@ export function VariantSelector({
   selectedVariant: storedSelectedVariant,
   onSelectVariant: onSelectStoredVariant,
 }: VariantSelectorProps): React.JSX.Element {
+  const hydrated = useHydrated();
   const variants = useMemo(() => withTitleAsMissingColor(storedVariants), [storedVariants]);
   const selectedVariant =
     variants.find((variant) => variant.id === storedSelectedVariant.id) ?? storedSelectedVariant;
@@ -276,6 +278,7 @@ export function VariantSelector({
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
+                  disabled={!hydrated}
                   onClick={() => onSelectVariant(variant)}
                   className={`${styles.optionChip} ${isSelected ? styles.optionChipSelected : ""}`}
                   data-testid={`variant-option-${variant.id}`}
@@ -364,7 +367,7 @@ export function VariantSelector({
                       role="radio"
                       aria-checked={isSelected}
                       aria-label={`${option}${!isCompatible ? " (No disponible)" : ""}`}
-                      disabled={!isCompatible}
+                      disabled={!hydrated || !isCompatible}
                       onClick={handleOptionClick}
                       className={`${styles.swatchButton} ${isSelected ? styles.swatchButtonSelected : ""} ${!isCompatible ? styles.swatchButtonDisabled : ""}`}
                       data-testid={`swatch-option-${option}`}
@@ -391,7 +394,7 @@ export function VariantSelector({
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    disabled={!isCompatible}
+                    disabled={!hydrated || !isCompatible}
                     onClick={handleOptionClick}
                     className={`${styles.optionChip} ${isSelected ? styles.optionChipSelected : ""} ${!isCompatible ? styles.optionChipDisabled : ""}`}
                     data-testid={`dimension-option-${dim.key}-${option}`}

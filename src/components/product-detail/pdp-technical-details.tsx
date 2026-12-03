@@ -7,17 +7,13 @@ import styles from "./pdp-technical-details.module.css";
 
 export function PdpTechnicalDetails({
   config,
-  specRows: allSpecRows,
-  highlightedKeys = [],
+  specRows,
   previewContents = [],
 }: {
   config: ProductPdpConfig;
   specRows: FormattedSpecRow[];
-  /** Spec keys already shown in the highlights box above; listing them again only repeats them. */
-  highlightedKeys?: string[];
   previewContents?: string[];
 }) {
-  const specRows = allSpecRows.filter((row) => !highlightedKeys.includes(row.key));
   const sizes = config.sizeGuide.sizes.filter((size) => size.name);
   const dimensionalSizes = sizes.filter(
     (size) => formatDimensions(size) !== null || size.weight !== ""
@@ -79,7 +75,7 @@ export function PdpTechnicalDetails({
       id: "especificaciones",
       title: "Especificaciones",
       content: (
-        <table className={styles.table}>
+        <table className={styles.table} aria-label="Especificaciones técnicas">
           <tbody>
             {specRows.map((row) => (
               <tr key={row.key}>

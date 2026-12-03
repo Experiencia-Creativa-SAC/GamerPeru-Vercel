@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 import {
@@ -30,6 +31,8 @@ const absent = (error) => error?.$metadata?.httpStatusCode === 404 || error?.nam
 const changed = (error) => error?.$metadata?.httpStatusCode === 412;
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const conditionalWrite = (tag) => (tag ? { IfMatch: tag } : { IfNoneMatch: "*" });
+const variantSizes = (key) =>
+  key.toLowerCase().endsWith(".webp") ? [320, 768] : [320, 768, "full"];
 
 async function list(send, prefix) {
   const items = [];
@@ -93,27 +96,23 @@ export function packIndex(rows) {
   return data;
 }
 
+async function storedWebpWidth(send, key, entry, readOriginal = () => bytes(send, key, entry)) {
+  const header = await bytes(send, key, entry, "bytes=0-255");
+  const hasExif = header.toString("ascii", 12, 16) === "VP8X" && (header[20] & 8) !== 0;
+  if (!hasExif) return widthOfWebp(header);
+  const metadata = await sharp(await readOriginal(), { limitInputPixels: maxPixels }).metadata();
+  return validWidth(metadata.autoOrient.width);
+}
+
 async function prepare(send, source, variants, upload) {
   const key = source.Key;
   if (!source.ETag || !source.Size || source.Size > maxSourceBytes)
     throw new Error("Unsupported source size");
   const webp = key.toLowerCase().endsWith(".webp");
-  const sizes = webp ? [320, 768] : [320, 768, "full"];
+  const sizes = variantSizes(key);
   let input;
   const original = async () => (input ??= await bytes(send, key, source));
-  let originalWidth = 0;
-  if (webp) {
-    const header = await bytes(send, key, source, "bytes=0-255");
-    // Ordinary WebP files need only a small ranged read. File metadata can change display width.
-    const hasExif = header.toString("ascii", 12, 16) === "VP8X" && (header[20] & 8) !== 0;
-    if (hasExif) {
-      const metadata = await sharp(await original(), { limitInputPixels: maxPixels }).metadata();
-      originalWidth = validWidth(metadata.autoOrient.width);
-    } else {
-      originalWidth = widthOfWebp(header);
-    }
-  }
-  const widths = [0, 0, 0, originalWidth];
+  const widths = [0, 0, 0, webp ? await storedWebpWidth(send, key, source, original) : 0];
   const tags = [];
   for (const [index, size] of sizes.entries()) {
     const destination = variantKey(key, size);
@@ -122,7 +121,7 @@ async function prepare(send, source, variants, upload) {
       if (source.LastModified > existing.LastModified) {
         throw new Error("The original changed at an immutable key; publish it under a new key");
       }
-      widths[index] = widthOfWebp(await bytes(send, destination, existing, "bytes=0-255"));
+      widths[index] = await storedWebpWidth(send, destination, existing);
       tags.push(existing.ETag);
     } else {
       let pipeline = sharp(await original(), {
@@ -160,7 +159,15 @@ async function prepare(send, source, variants, upload) {
   return { tag: source.ETag, tags, widths };
 }
 
-export async function publishResponsiveImages(send, { upload, limit, log = console } = {}) {
+export async function publishResponsiveImages(
+  send,
+  { upload, limit, exportExistingIndex, log = console } = {}
+) {
+  if (upload && exportExistingIndex) throw new Error("Index export is read-only.");
+  // A concurrent publication must not be overwritten by an older inventory snapshot.
+  const currentIndex = upload
+    ? await object(send, new HeadObjectCommand({ Bucket: bucket, Key: IMAGE_INDEX_KEY }))
+    : null;
   const jobs = await Promise.all([
     ...PUBLIC_PHOTO_PREFIXES.map((prefix) => list(send, prefix)),
     list(send, "responsive/v1/"),
@@ -180,15 +187,24 @@ export async function publishResponsiveImages(send, { upload, limit, log = conso
   }
   const rows = {};
   const pending = [];
+  let missingVariants = 0;
   for (const [id, source] of ids) {
     if (!source) {
       log.warn("Public image index collision:", id);
       continue;
     }
     const prior = oldRows[id];
-    const sizes = source.Key.toLowerCase().endsWith(".webp") ? [320, 768] : [320, 768, "full"];
-    const currentTags = sizes.map((size) => variants.get(variantKey(source.Key, size))?.ETag);
-    if (prior?.tag === source.ETag && currentTags.every((tag, i) => tag && tag === prior.tags[i])) {
+    const stored = variantSizes(source.Key).map((size) =>
+      variants.get(variantKey(source.Key, size))
+    );
+    if (exportExistingIndex && !stored.every((entry) => entry?.Size && entry.ETag)) {
+      missingVariants++;
+      continue;
+    }
+    if (
+      prior?.tag === source.ETag &&
+      stored.every((entry, i) => entry?.ETag && entry.ETag === prior.tags?.[i])
+    ) {
       rows[id] = prior;
     } else if (previous.retries?.[id]?.tag === source.ETag && previous.retries[id].after > now) {
       retryState[id] = previous.retries[id];
@@ -221,6 +237,7 @@ export async function publishResponsiveImages(send, { upload, limit, log = conso
     })
   );
   const index = packIndex(rows);
+  if (exportExistingIndex && !failures && index.length > 0) await exportExistingIndex(index);
   const ordered = (entries) =>
     Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
   const checkpointBody = JSON.stringify({ rows: ordered(rows), retries: ordered(retryState) });
@@ -237,12 +254,8 @@ export async function publishResponsiveImages(send, { upload, limit, log = conso
     );
   }
   if (upload) {
-    const current = await object(
-      send,
-      new HeadObjectCommand({ Bucket: bucket, Key: IMAGE_INDEX_KEY })
-    );
     const fingerprint = hash(index);
-    if (current?.Metadata?.sha256 !== fingerprint) {
+    if (currentIndex?.Metadata?.sha256 !== fingerprint) {
       await send(
         new PutObjectCommand({
           Bucket: bucket,
@@ -251,7 +264,7 @@ export async function publishResponsiveImages(send, { upload, limit, log = conso
           ContentType: "application/octet-stream",
           CacheControl: "public, max-age=60, s-maxage=120",
           Metadata: { sha256: fingerprint },
-          ...conditionalWrite(current?.ETag),
+          ...conditionalWrite(currentIndex?.ETag),
         })
       );
     }
@@ -262,6 +275,7 @@ export async function publishResponsiveImages(send, { upload, limit, log = conso
     remaining: pending.length - batch.length,
     deferred: Object.keys(retryState).length,
     failures,
+    ...(exportExistingIndex ? { missingVariants, sha256: hash(index) } : {}),
     bytes: index.length,
   };
 }
@@ -276,6 +290,9 @@ async function main() {
     throw new Error("Configure credentials scoped to the public media bucket");
   }
   const upload = process.argv.includes("--upload");
+  const exportArg = process.argv.find((arg) => arg.startsWith("--export-existing="));
+  const exportPath = exportArg?.slice("--export-existing=".length);
+  if (exportArg && !exportPath) throw new Error("Provide a new path for the exported index.");
   const limit = Number(process.argv.find((arg) => arg.startsWith("--limit="))?.slice(8) ?? 200);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000)
     throw new Error("Limit must be 1 to 5000");
@@ -289,7 +306,13 @@ async function main() {
       secretAccessKey: IMAGE_R2_SECRET_ACCESS_KEY,
     },
   });
-  const result = await publishResponsiveImages((cmd) => s3.send(cmd), { upload, limit });
+  const result = await publishResponsiveImages((cmd) => s3.send(cmd), {
+    upload,
+    limit,
+    exportExistingIndex: exportPath
+      ? (index) => writeFile(exportPath, index, { flag: "wx" })
+      : undefined,
+  });
   console.log(JSON.stringify({ upload, ...result }));
   if (result.failures) process.exitCode = 1;
 }

@@ -12,25 +12,25 @@ function walk(dir) {
   });
 }
 
-function checkImages(config, file, root = true) {
+function checkImages(config, file) {
   const images = config.images;
   if (
-    (root && images?.url_transformations?.enabled !== false) ||
+    images?.url_transformations?.enabled !== false ||
     (images !== undefined &&
       (images?.url_transformations?.enabled !== false ||
         Object.keys(images).some((key) => key !== "url_transformations"))) ||
-    config.preview_urls === true ||
+    config.preview_urls !== false ||
     config.media !== undefined ||
+    config.previews?.images !== undefined ||
+    config.previews?.media !== undefined ||
     /"(?:binding|name)"\s*:\s*"IMAGES"|"type"\s*:\s*"images"/i.test(JSON.stringify(config))
   ) {
     throw new Error(
       `${file}: disable Images bindings, URL transformations and public version URLs.`
     );
   }
-  if (root && config.main && config.preview_urls !== false) {
-    throw new Error(`${file}: set preview_urls to false explicitly.`);
-  }
-  for (const env of Object.values(config.env ?? {})) checkImages(env, file, true);
+  for (const [name, env] of Object.entries(config.env ?? {}))
+    checkImages(env, `${file} env.${name}`);
 }
 
 function checkCode(file) {
@@ -67,6 +67,7 @@ function checkCode(file) {
   visit(source);
 }
 
+if (!existsSync("wrangler.jsonc")) throw new Error("Missing production Wrangler configuration.");
 for (const file of readdirSync(".")) {
   if (/^wrangler(?:\.[\w-]+)?\.(?:jsonc?|toml)$/i.test(file)) {
     if (file.endsWith(".toml"))

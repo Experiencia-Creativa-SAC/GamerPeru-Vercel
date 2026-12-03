@@ -19,6 +19,7 @@ test("publishes measured variants once and retries a partial write without inclu
   const operations = [];
   const early = new Date("2026-01-01");
   let failSecond = true;
+  let concurrentIndex;
   const etag = (body) => '"' + createHash("sha256").update(body).digest("hex") + '"';
   const source = async (key, width) => {
     const bytes = await sharp({
@@ -51,11 +52,16 @@ test("publishes measured variants once and retries a partial write without inclu
     if (name === "PutObjectCommand") {
       if (input.Key === variantKey(recent, 768) && failSecond)
         throw new Error("temporary storage failure");
-      if (entry) assert.equal(input.IfMatch, entry.ETag);
-      else assert.equal(input.IfNoneMatch, "*");
+      if (entry && input.IfMatch !== entry.ETag)
+        throw Object.assign(new Error("Precondition failed"), {
+          $metadata: { httpStatusCode: 412 },
+        });
+      if (!entry) assert.equal(input.IfNoneMatch, "*");
       const bytes = Buffer.from(input.Body);
       const ETag = etag(bytes);
       bodies.set(input.Key, { bytes, ETag, LastModified: new Date(), Metadata: input.Metadata });
+      if (input.Key === "responsive/v1/index-state.json" && concurrentIndex)
+        bodies.set(IMAGE_INDEX_KEY, concurrentIndex);
       return { ETag };
     }
     if (!entry) throw { name: "NoSuchKey" };
@@ -70,6 +76,17 @@ test("publishes measured variants once and retries a partial write without inclu
     };
   };
   const log = { error() {}, warn() {} };
+  let exported = false;
+  const unprepared = await publishResponsiveImages(send, {
+    limit: 10,
+    exportExistingIndex() {
+      exported = true;
+    },
+    log,
+  });
+  assert.equal(unprepared.missingVariants, 2);
+  assert.equal(exported, false);
+  assert(!operations.some((op) => op.name === "PutObjectCommand"));
   const first = await publishResponsiveImages(send, { upload: true, limit: 10, log });
   assert.equal(first.indexed, 1);
   assert.equal(first.failures, 1);
@@ -95,4 +112,22 @@ test("publishes measured variants once and retries a partial write without inclu
   const third = await publishResponsiveImages(send, { upload: true, limit: 10, log });
   assert.equal(third.failures, 0);
   assert(!operations.some((op) => op.name === "PutObjectCommand"));
+  const preview = await publishResponsiveImages(send, {
+    limit: 10,
+    exportExistingIndex(index) {
+      exported = true;
+      assert.deepEqual(index, bodies.get(IMAGE_INDEX_KEY).bytes);
+    },
+    log,
+  });
+  assert.equal(preview.missingVariants, 0);
+  assert.equal(exported, true);
+  assert(!operations.some((op) => op.name === "PutObjectCommand"));
+  await source("products/brand/product/concurrent.webp", 350);
+  concurrentIndex = { ...bodies.get(IMAGE_INDEX_KEY), ETag: '"other-publication"' };
+  await assert.rejects(
+    publishResponsiveImages(send, { upload: true, limit: 10, log }),
+    /Precondition failed/
+  );
+  assert.equal(bodies.get(IMAGE_INDEX_KEY), concurrentIndex);
 });
