@@ -164,7 +164,7 @@ Notes:
   `www` entry is harmless but unnecessary.
 - If the admin ever moves to a subdomain (e.g. `admin.gamerperu.com`), add it to the public
   media bucket's list.
-- Preview deployments (e.g. `*.vercel.app`) are **not** covered. Give previews their own buckets
+- Cloudflare previews use separate origins and are outside the production allowlist. Give previews their own buckets
   and token rather than widening production CORS to wildcard origins.
 - Do not add `GET`: presigned reads are rendered as `<img src>`, which does not need CORS.
 - If section 0 is _not_ fixed, the browser would also need to send checksum headers; fix the

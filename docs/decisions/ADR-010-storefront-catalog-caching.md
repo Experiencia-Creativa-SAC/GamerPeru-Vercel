@@ -6,7 +6,7 @@ ACCEPTED
 
 ## Context
 
-Gamer Perú runs on Vercel (serverless) against Supabase's free tier. Until this decision every
+Gamer Perú uses Supabase PostgreSQL. Before this decision every
 public storefront request read the catalog from PostgreSQL:
 
 - The storefront layout resolves the navigation (menu settings, catalog facts, menu product

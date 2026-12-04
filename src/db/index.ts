@@ -20,7 +20,7 @@ function clientOptions(): postgres.Options<Record<string, postgres.PostgresType>
     prepare: false, // Required for Supavisor transaction pooler
     max: resolvePoolMax(process.env.DATABASE_POOL_MAX),
     // Never stack a query onto a busy connection: Supavisor's transaction mode returns only the
-    // first reply of a pipelined batch, so the rest waited forever (Vercel 300 s timeouts, admin
+    // first reply of a pipelined batch, so the rest waited forever (300 s timeouts in the former runtime, admin
     // skeletons). Extra queries now wait for a free connection. Transactions keep working through
     // patches/postgres@3.4.9.patch, which lets sql.begin reserve its connection without pipelining.
     max_pipeline: 0,

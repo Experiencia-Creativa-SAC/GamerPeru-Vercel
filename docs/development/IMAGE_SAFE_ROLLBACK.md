@@ -8,20 +8,18 @@
    en cola o en ejecución. Mantén pausadas ambas clases de builds durante la publicación y la
    observación. El panel indica que **Disable builds** impide los builds por push de producción.
    Los builds manuales y los Deploy Hooks siguen siendo vías independientes.
-2. En **Workers & Pages**, revisa si algún proyecto Pages o Worker adicional está conectado a
-   este repositorio. Desconecta los que puedan publicar automáticamente. Si queda un proyecto de
-   Vercel conectado, revisa **Project → Settings → Git** y desconecta el repositorio de ese
-   proyecto. En GitHub revisa **Settings → Webhooks** y las aplicaciones autorizadas para
-   detectar otros mecanismos de despliegue. Conserva la evidencia de estas comprobaciones.
-3. Tras confirmar que ningún push genera una versión pública, publica únicamente las ramas de
-   trabajo y abre PRs contra `main` y `feat/cloudflare-workers` desde sus candidatas respectivas.
-   En cada PR confirma que aparece el check de GitHub Actions **Image delivery safety**, incluso con cambios solo en documentación.
-4. En GitHub abre **Settings → Rules → Rulesets → New ruleset → Import a ruleset** e importa
-   [image-delivery-ruleset.json](./image-delivery-ruleset.json). Revisa **Active**, las dos ramas
-   objetivo, el check de GitHub Actions, **Require branches to be up to date**, una aprobación,
-   conversaciones resueltas y lista de bypass vacía. Guarda y verifica que la regla quede activa
-   en las dos ramas antes de fusionar. Si se cargan vía API, aplica el mismo JSON por el endpoint
-   de reglas del repositorio y verifica las reglas efectivas de cada rama.
+2. Confirma que Cloudflare Workers sea el único alojamiento de producción. Revisa que este
+   repositorio tenga una sola integración de despliegue. Para retirar la instalación anterior de
+   Vercel, limita el cambio al repositorio `Experiencia-Creativa-SAC/GamerPeru-Vercel` dentro de
+   GitHub Apps o al vínculo Git del proyecto correspondiente en Vercel. Conserva las demás
+   integraciones de la organización. Revisa también **Settings → Webhooks**.
+3. En **GitHub → Settings → Rules → Rulesets**, verifica que
+   [la regla de entrega de imágenes](./image-delivery-ruleset.json) esté activa en
+   `main` y `feat/cloudflare-workers`. Confirma el check **Image delivery safety** de GitHub
+   Actions, la rama al día, una aprobación, conversaciones resueltas y lista de bypass vacía.
+4. Una vez verificados los disparadores externos, publica solo las ramas candidatas y abre
+   PRs contra sus ramas base respectivas. Confirma que se ejecute **Image delivery safety** en
+   ambos PRs, incluso con cambios solo en documentación.
 5. Limita **Workers Scripts Edit** y el acceso al rollback del panel a los responsables de la
    operación. Retira credenciales antiguas de despliegue que ya no se usen, incluidas las de
    Workers Builds si son exclusivas de este proyecto. El flujo **Cloudflare Production** de
