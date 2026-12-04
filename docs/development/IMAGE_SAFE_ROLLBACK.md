@@ -2,12 +2,12 @@
 
 ## Antes de publicar las ramas
 
-1. En [Workers & Pages](https://dash.cloudflare.com/), abre `gamerperu-vercel → Settings →
-Builds`. Guarda el nombre de la rama de producción, los comandos y la configuración de
-   previews, sin copiar secretos. Elige **Disconnect** y confirma. Verifica que aparezca
-   **Connect** y que no queden builds en cola o en ejecución. El despliegue activo sigue
-   sirviendo el dominio. Revisa **Settings → Builds → Deploy Hooks** y elimina los del proyecto
-   que aún puedan iniciar builds. Revisa cada preview existente y su configuración de bindings.
+1. En [Workers & Pages](https://dash.cloudflare.com/), abre `gamerperu-vercel → Settings → Builds`.
+   Con GitHub conectado, confirma **Production → Disable builds** activado y **Previews Base →
+   Builds for Preview branches** desactivado. Comprueba que no haya **Deploy Hooks** ni builds
+   en cola o en ejecución. Mantén pausadas ambas clases de builds durante la publicación y la
+   observación. El panel indica que **Disable builds** impide los builds por push de producción.
+   Los builds manuales y los Deploy Hooks siguen siendo vías independientes.
 2. En **Workers & Pages**, revisa si algún proyecto Pages o Worker adicional está conectado a
    este repositorio. Desconecta los que puedan publicar automáticamente. Si queda un proyecto de
    Vercel conectado, revisa **Project → Settings → Git** y desconecta el repositorio de ese
@@ -22,12 +22,12 @@ Builds`. Guarda el nombre de la rama de producción, los comandos y la configura
    conversaciones resueltas y lista de bypass vacía. Guarda y verifica que la regla quede activa
    en las dos ramas antes de fusionar. Si se cargan vía API, aplica el mismo JSON por el endpoint
    de reglas del repositorio y verifica las reglas efectivas de cada rama.
-5. Mantén desconectadas las integraciones durante la publicación y el período de observación.
-   Limita **Workers Scripts Edit** y el acceso al rollback del panel a los responsables de la
+5. Limita **Workers Scripts Edit** y el acceso al rollback del panel a los responsables de la
    operación. Retira credenciales antiguas de despliegue que ya no se usen, incluidas las de
-   Workers Builds si son exclusivas de este proyecto. El flujo **Cloudflare Production** que
-   existe en GitHub solo consulta y registra despliegues de Workers Builds. Mientras Builds esté
-   desconectado, no uses ese flujo como puerta de aprobación.
+   Workers Builds si son exclusivas de este proyecto. El flujo **Cloudflare Production** de
+   GitHub solo consulta y registra despliegues de Workers Builds. Mantén la variable del
+   repositorio `CLOUDFLARE_PUSH_BUILDS_ENABLED` en `0` o sin valor mientras los builds por push
+   estén pausados. Si se reactivan en el futuro, verifica los controles antes de ponerla en `1`.
 
 Véanse [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/),
 [Deploy Hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) y
@@ -133,7 +133,7 @@ Véase [credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/).
    código se haya probado y etiquetado con el SHA completo. Si no existe uno, prepara y etiqueta
    una candidata con código anterior que tenga el guard y una configuración sin binding. Un
    binario histórico con el binding queda descartado aunque haya funcionado en producción.
-3. Tras la autorización, con las URLs de versión ya desactivadas y los builds desconectados,
+3. Tras la autorización, con las URLs de versión ya desactivadas y los builds por push pausados,
    carga el artefacto validado con `pnpm exec opennextjs-cloudflare upload -- --tag <SHA_COMPLETO>`.
    OpenNext puede preparar las entradas de caché en R2 al cargar. Registra el UUID que devuelve
    Cloudflare. Cargar una versión no la promueve a tráfico. Comprueba con un token de lectura

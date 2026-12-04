@@ -17,7 +17,7 @@ concurrency:
 jobs:
   production:
     name: Confirm Cloudflare deployment
-    if: github.repository == 'Experiencia-Creativa-SAC/GamerPeru-Vercel'
+    if: github.repository == 'Experiencia-Creativa-SAC/GamerPeru-Vercel' && vars.CLOUDFLARE_PUSH_BUILDS_ENABLED == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -74,4 +74,3 @@ jobs:
               await new Promise((resolve) => setTimeout(resolve, 10000));
             }
             throw new Error(`Timed out waiting for the Cloudflare build of ${context.sha}`);
-
