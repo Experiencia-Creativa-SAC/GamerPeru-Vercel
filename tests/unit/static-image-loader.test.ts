@@ -2,8 +2,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import load from "@/lib/media/static-image-loader";
 import { GET } from "@/app/fotos/[width]/[...key]/route";
 import { legacyImageResponse, normalizePublicCdnBase } from "@/lib/media/legacy-image-request";
+import { readImageIndex } from "@/lib/media/read-image-index";
 import { photoId, photoLookupKey, responsivePhotoSrcSet } from "@/lib/media/public-image-variants";
 import type { PhotoWidths } from "@/lib/media/public-image-variants";
+
+vi.mock("server-only", () => ({}));
 
 const base = "https://media.example.test";
 const key = "catalog/suppliers/2026-10-26/photo.webp";
@@ -38,23 +41,63 @@ it("includes only known public candidates and uses actual widths", () => {
   expect(responsivePhotoSrcSet("https://different.example/" + key, large, base)).toBeUndefined();
 });
 
-it("redirects legacy requests to safe static files and normalizes the old CDN host", () => {
+it("serves legacy public CDN images as static bytes without exposing upstream redirects", async () => {
   const oldBase = "https://media.gamerperu.com";
   const cdn = "https://cdn.gamerperu.com";
   expect(normalizePublicCdnBase(oldBase + "/")).toBe(cdn);
-  const req = (source: string) =>
+  const req = (source: string, method = "GET") =>
     new Request(
-      "https://gamerperu.com/_next/image?" + new URLSearchParams({ url: source, w: "320", q: "75" })
+      "https://gamerperu.com/_next/image?" +
+        new URLSearchParams({ url: source, w: "320", q: "75" }),
+      { method, headers: { Cookie: "session=should-stay-local" } }
     );
-  expect(legacyImageResponse(req(oldBase + "/" + key))?.headers.get("location")).toBe(
-    cdn + "/" + key
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(new Response("webp", { headers: { "Content-Type": "image/webp" } }))
+    .mockResolvedValueOnce(new Response(null, { headers: { "Content-Type": "image/webp" } }))
+    .mockResolvedValueOnce(Response.redirect("https://different.example/photo.png"))
+    .mockResolvedValueOnce(new Response("html", { headers: { "Content-Type": "text/html" } }));
+  vi.stubGlobal("fetch", fetcher);
+
+  const image = await legacyImageResponse(req(oldBase + "/" + key));
+  expect(image?.status).toBe(200);
+  expect(image?.headers.get("location")).toBeNull();
+  expect(image?.headers.get("content-security-policy")).toContain("sandbox");
+  expect(await image?.text()).toBe("webp");
+  const head = await legacyImageResponse(req(cdn + "/" + key, "HEAD"));
+  expect(head?.status).toBe(200);
+  expect(head?.body).toBeNull();
+  expect(
+    fetcher.mock.calls
+      .slice(0, 2)
+      .map(([url, init]) => [url, init.method, init.redirect, init.headers])
+  ).toEqual([
+    [cdn + "/" + key, "GET", "manual", undefined],
+    [cdn + "/" + key, "HEAD", "manual", undefined],
+  ]);
+  expect((await legacyImageResponse(req(cdn + "/" + key)))?.status).toBe(502);
+  expect((await legacyImageResponse(req(cdn + "/" + key)))?.status).toBe(502);
+  const local = await legacyImageResponse(req("/media/mega-menu/angulo-1.webp"));
+  expect(local?.status).toBe(307);
+  expect(local?.headers.get("location")).toBe("/media/mega-menu/angulo-1.webp");
+  expect((await legacyImageResponse(req(cdn + "/payment-proofs/private.png")))?.status).toBe(400);
+  expect((await legacyImageResponse(req("//other.example/photo.png")))?.status).toBe(400);
+  expect((await legacyImageResponse(req(cdn + "/products/../private.png")))?.status).toBe(400);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+});
+
+it("loads the index on Workers compatibility dates that require manual redirects", async () => {
+  const bytes = new Uint8Array(16).fill(1);
+  const fetcher = vi.fn(async (_url, options) => {
+    if (options.redirect !== "manual") throw new TypeError("Unsupported Workers redirect mode");
+    return new Response(bytes, { headers: { "Content-Length": "16" } });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  expect(await readImageIndex("https://cdn.gamerperu.com")).toBe(
+    Buffer.from(bytes).toString("base64")
   );
-  expect(legacyImageResponse(req("/media/mega-menu/angulo-1.webp"))?.headers.get("location")).toBe(
-    "/media/mega-menu/angulo-1.webp"
-  );
-  expect(legacyImageResponse(req(cdn + "/payment-proofs/private.png"))?.status).toBe(400);
-  expect(legacyImageResponse(req("//other.example/photo.png"))?.status).toBe(400);
-  expect(legacyImageResponse(req(cdn + "/products/../private.png"))?.status).toBe(400);
+  fetcher.mockResolvedValueOnce(Response.redirect("https://different.example/index.bin"));
+  expect(await readImageIndex("https://cdn.gamerperu.com")).toBe("");
 });
 
 it("serves WebP and recovers the original on a missing variant", async () => {
@@ -67,6 +110,7 @@ it("serves WebP and recovers the original on a missing variant", async () => {
   const ctx = { params: Promise.resolve({ width: "320", key: key.split("/") }) };
   const req = new Request("https://store.test/fotos");
   expect(await (await GET(req, ctx)).text()).toBe("webp");
+  expect(fetcher.mock.calls[0]?.[1]?.redirect).toBe("manual");
   expect((await GET(req, ctx)).headers.get("location")).toBe(base + "/" + key);
   expect(
     (await GET(req, { params: Promise.resolve({ width: "320", key: ["..", "private.jpg"] }) }))

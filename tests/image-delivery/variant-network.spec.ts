@@ -31,9 +31,20 @@ test("mobile and desktop select measured R2 variants without hitting the app ima
   request,
 }) => {
   const { paths, prohibited } = await observe(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/productos/mouse-pro-mod-01");
+  await page.setViewportSize({ width: 320, height: 720 });
+  const small = page.waitForResponse((response) => response.url() === derivative("320"));
+  const firstNavigation = await page.goto("/productos/mouse-pro-mod-01");
+  expect(firstNavigation?.status()).toBe(200);
   const img = page.getByTestId("gallery-main-stage").locator("img").first();
+  await expect
+    .poll(() => img.evaluate((element: HTMLImageElement) => element.currentSrc))
+    .toBe(derivative("320"));
+  const smallResponse = await small;
+  expect(smallResponse.status()).toBe(200);
+  expect(smallResponse.headers()["content-type"]).toBe("image/webp");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
   await expect(img).toHaveAttribute(
     "srcset",
     [`${derivative("320")} 320w`, `${derivative("768")} 768w`, `${derivative("full")} 1200w`].join(
@@ -64,6 +75,8 @@ test("mobile and desktop select measured R2 variants without hitting the app ima
     contentType: "application/json",
     body: JSON.stringify({
       originalBytes: (await full.body()).length,
+      narrowVariant: { url: smallResponse.url(), status: smallResponse.status() },
+      wideVariant: { url: direct.url(), status: direct.status() },
       variantBytes: p.length,
       appImageRequests: paths.filter((url) => url.includes("/fotos/")).length,
     }),

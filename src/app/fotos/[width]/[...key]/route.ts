@@ -20,7 +20,7 @@ export async function GET(
     });
   try {
     const photo = await fetch(`${base}/responsive/v1/${width}/${name}.webp`, {
-      redirect: "error",
+      redirect: "manual",
     });
     if (!photo.ok || photo.headers.get("content-type")?.split(";")[0] !== "image/webp") {
       await photo.body?.cancel();
