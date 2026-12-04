@@ -70,26 +70,45 @@ jobs:
 
       - name: Start isolated PostgreSQL for the build
         id: test-db
-        run: pnpm exec supabase db start
+        run: |
+          container=$(docker run --detach --env POSTGRES_PASSWORD=postgres postgres:17-alpine -p 54322)
+          echo "container=$container" >> "$GITHUB_OUTPUT"
+          for attempt in {1..30}; do
+            if docker exec "$container" pg_isready --quiet -h 127.0.0.1 -p 54322 -U postgres; then
+              break
+            fi
+            sleep 1
+          done
+          # Only the Supabase objects referenced by application migrations are needed to prerender.
+          docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -p 54322 -U postgres <<'SQL'
+          CREATE SCHEMA extensions;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          SQL
 
-      - name: Apply application migrations to the test database
-        run: pnpm db:migrate
+      - name: Run migrations and Next.js Build
         env:
-          GAMERPERU_MIGRATION_ENV: local
-          DATABASE_MIGRATION_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres"
-
-      - name: Run Next.js Build
-        run: pnpm build
-        env:
-          NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
-          NEXT_PUBLIC_CDN_URL: "http://localhost:3000/media"
-          NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321"
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder_key"
-          DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres"
+          TEST_DB_CONTAINER: ${{ steps.test-db.outputs.container }}
+        run: |
+          docker run --rm --network "container:$TEST_DB_CONTAINER" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/app" --workdir /app \
+            --env GAMERPERU_MIGRATION_ENV=local \
+            --env DATABASE_MIGRATION_URL=postgres://postgres:postgres@127.0.0.1:54322/postgres \
+            --env DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/postgres \
+            --env NEXT_PUBLIC_SITE_URL=http://localhost:3000 \
+            --env NEXT_PUBLIC_CDN_URL=http://localhost:3000/media \
+            --env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
+            --env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci_placeholder_key \
+            --env CI=true node:24-bookworm sh -ec 'corepack enable pnpm; pnpm db:migrate; pnpm build'
 
       - name: Stop the test database
-        if: always() && steps.test-db.outcome == 'success'
-        run: pnpm supabase:stop
+        if: always() && steps.test-db.outputs.container != ''
+        env:
+          TEST_DB_CONTAINER: ${{ steps.test-db.outputs.container }}
+        run: docker rm --force --volumes "$TEST_DB_CONTAINER"
 
   catalog-gate:
     name: Catalog Gate
