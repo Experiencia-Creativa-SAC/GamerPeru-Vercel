@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gamerperu-dev",
+  "preview_urls": false,
+  "images": { "url_transformations": { "enabled": false } },
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Workers AI runs on Cloudflare even when Next.js runs locally.
