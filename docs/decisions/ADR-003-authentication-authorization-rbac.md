@@ -55,7 +55,7 @@ Adopt **Supabase Auth** as the canonical authentication provider combined with *
      - **Non-Authoritative (`getSession()`)**: Used only when raw token metadata is required; `getSession()` user data alone is explicitly NOT trusted as authorization proof in server execution.
      - **Conceptual Server Helper (`getVerifiedAuthContext()`)**: GP-015 will implement a request-scoped helper that creates the Supabase server client, validates claims with `getClaims()`, extracts `auth_user_id` from the verified `sub` claim, and resolves `CustomerProfile` or RBAC roles. Client-supplied IDs are never trusted.
    - **Request-Scoped Server Client Lifetime**:
-     - Server clients containing request-specific session state must be created within the current request scope on Vercel.
+     - Server clients containing request-specific session state must be created within the current request scope.
      - Shared module-level authenticated Supabase clients are strictly forbidden to prevent session state leakage across serverless requests or reused compute instances.
    - **Authenticated-Route Caching Policy**:
      - Routes handling authenticated sessions or session cookie refresh must not use ISR and must not be publicly cached with `Set-Cookie` headers.

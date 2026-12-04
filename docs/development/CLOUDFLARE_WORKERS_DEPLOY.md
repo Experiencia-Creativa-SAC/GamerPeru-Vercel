@@ -118,14 +118,13 @@ Follow [the image release runbook](./IMAGE_SAFE_ROLLBACK.md) for the deployment 
 build, preflight and promotion. Use Node.js 24 and the pinned pnpm and Wrangler.
 `pnpm cf:preview` serves the built Worker locally.
 
-## 4. Switch traffic
+## 4. Verify production routing
 
-1. Worker → Settings → Domains & Routes → add `gamerperu.com` (and `www`) as custom domains.
-2. Remove the domain from the Vercel project so both do not answer.
-3. Supabase → Authentication → URL Configuration: Site URL and redirect URLs on the final domain.
-4. R2 → `gamerperu-private-proofs` y `gamerperu-public-media` → CORS con los orígenes finales.
+1. Verify that the Worker serves `gamerperu.com` and `www.gamerperu.com` under **Domains**.
+2. Supabase → Authentication → URL Configuration: Site URL and redirect URLs on the final domain.
+3. R2 → `gamerperu-private-proofs` y `gamerperu-public-media` → CORS con los orígenes finales.
    El público admite Content-Type y Cache-Control; Content-Length lo fija el navegador.
-5. Inngest: sync the app at `https://gamerperu.com/api/inngest`.
+4. Inngest: sync the app at `https://gamerperu.com/api/inngest`.
 
 ## 5. After the first deploy
 

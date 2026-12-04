@@ -32,9 +32,6 @@ scratch/
 supabase/.temp/
 supabase/.branches/
 
-# Vercel local metadata
-.vercel/
-
 # Logs
 *.log
 npm-debug.log*
