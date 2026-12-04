@@ -804,6 +804,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     const card1 = page.locator(
       `[data-testid="media-card-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.productMediaId1}"]`
@@ -871,6 +872,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     // 1. Variant-specific media button is disabled
     const varSetPrimaryBtn = page.locator(
@@ -923,6 +925,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     // 1. Open Alt-Text modal
     const altBtn = page.locator(
@@ -970,6 +973,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     // 1. Verify accessible names on reorder buttons
     const moveDownBtn1 = page.locator(
@@ -1011,6 +1015,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     // --- Sub-case A: Global -> Variant succeeds ---
     const reassignBtn2 = page.locator(
@@ -1106,7 +1111,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Acceso no autorizado/i);
 
     // Media section is completely absent
-    await openSection(page, "imagenes");
+    await expect(page.getByTestId("section-nav-imagenes")).toHaveCount(0);
     await expect(page.locator('[data-testid="section-media"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="media-upload-area"]')).toHaveCount(0);
   });
@@ -1158,6 +1163,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
       ADMIN_E2E_USERS.superadmin.email,
       `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
     );
+    await openSection(page, "imagenes");
 
     // --- Alt-Text Modal Accessibility ---
     const altBtn = page.locator(
