@@ -25,7 +25,7 @@ Gamer Perú requires an application framework capable of delivering an ultra-fas
 
 ## Decision
 
-Adopt **Next.js (App Router) with TypeScript** running on the **Node.js LTS Runtime** (targeting **Node.js 24 LTS** and the **Next.js 16 Active LTS Line**), hosted on **Vercel** (Vercel Pro for commercial deployment) as a **Modular Monolith**.
+Adopt **Next.js (App Router) with TypeScript** using **Node.js 24** for development and builds and **Cloudflare Workers via OpenNext** in production. The application remains a **Modular Monolith**. See [ADR-011](ADR-011-cloudflare-workers-hosting.md).
 
 The application is organized using Next.js route groups:
 
@@ -37,7 +37,7 @@ The application is organized using Next.js route groups:
 
 Hosting and Routing Topology:
 
-- Application domain (`gamerperu.com`) routes directly through the **Vercel Edge Network** to the Next.js serverless execution runtime. (Cloudflare reverse-proxy is not placed in front of `gamerperu.com`).
+- The application domain (`gamerperu.com`) routes to the Cloudflare Worker serving the Next.js application.
 - Next.js 16 routing optimizations (Proxy/routing layer) facilitate request redirection, while authoritative security and permissions are enforced server-side inside layouts, server actions, and data access functions.
 
 ## Consequences

@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import { normalizePublicCdnBase } from "./src/lib/media/normalize-public-cdn-base";
 
-// Exposes the wrangler.jsonc bindings (IMAGES, R2, Durable Objects) to `next dev` through
+// Exposes the wrangler.jsonc bindings (R2, Durable Objects) to `next dev` through
 // getCloudflareContext(), so local development runs against the same interfaces as the Worker.
 if (process.env.NODE_ENV === "development") {
   void initOpenNextCloudflareForDev();
@@ -37,7 +39,7 @@ const securityHeaders = [
  * that bucket changes, instead of requiring a hardcoded hostname per environment.
  */
 function resolveCdnRemotePattern() {
-  const raw = process.env.NEXT_PUBLIC_CDN_URL?.trim();
+  const raw = normalizePublicCdnBase(process.env.NEXT_PUBLIC_CDN_URL ?? "");
   if (!raw) return null;
 
   try {
@@ -62,6 +64,9 @@ const cdnRemotePattern = resolveCdnRemotePattern();
 // hook. The hook lives in `instrumentation.node.ts` and is only picked up where `node.ts` is a
 // page extension.
 const isCloudflareBuild = process.env.GP_DEPLOY_TARGET === "cloudflare";
+if (isCloudflareBuild) {
+  execFileSync(process.execPath, ["scripts/check-image-safety.mjs"], { stdio: "inherit" });
+}
 
 const nextConfig: NextConfig = {
   pageExtensions: isCloudflareBuild
@@ -70,10 +75,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "media.gamerperu.com",
+        hostname: "cdn.gamerperu.com",
         port: "",
         pathname: "/**",
         search: "",

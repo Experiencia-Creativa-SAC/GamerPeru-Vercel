@@ -10,15 +10,15 @@ This document defines the canonical technology architecture for **Gamer Perú** 
 
 - **Architecture Paradigm**: **Modular Monolith** with managed cloud infrastructure (avoiding premature microservices).
 - **Application Framework**: **Next.js (App Router, Next.js 16 Active LTS Line)** with **TypeScript (5.x)** running on the **Node.js 24 LTS Runtime**, providing server-rendered catalog pages, React Server Components (RSC), streaming AI responses, and strict server-side authorization.
-- **Application Hosting**: **Vercel** (Vercel Pro for commercial cloud deployment) hosting the application domain (`gamerperu.com`) on the Vercel Edge Network with serverless Node.js execution. (Cloudflare reverse-proxy is not placed in front of `gamerperu.com`).
+- **Application Hosting**: **Cloudflare Workers** serves `gamerperu.com` and `www.gamerperu.com` through OpenNext and `nodejs_compat`. Node.js 24 is used for development and builds. See [ADR-011](../decisions/ADR-011-cloudflare-workers-hosting.md).
 - **Commerce Domain Engine**: **Custom Gamer Perú Commerce Domain** owned entirely in TypeScript, optimized for Peruvian domestic payments (`YAPE_MANUAL`, `PLIN_MANUAL`), dynamic multi-category hardware specifications, and modular Product Story layouts.
 - **Database & Data Layer**: **Supabase PostgreSQL (PostgreSQL 16+)** with **Drizzle ORM** and Supavisor connection pooling, utilizing a **Free-First, Upgrade-Ready** operational strategy (zero code changes required to upgrade from Free to Pro). Supabase Free may be used during the initial live launch while operational risk and limits remain acceptable.
 - **Authentication & RBAC**: **Supabase Auth** (Email/Password + Google OAuth) with Next.js SSR cookie session architecture (`@supabase/ssr`), Resend custom SMTP for auth emails, and authoritative server-side Role-Based Access Control (`requirePermission`).
-- **Object Storage & Media Pipeline**: **Cloudflare R2** with Cloudflare Edge Media Delivery and on-the-fly Image Transformations for public media (`media.gamerperu.com`); isolated private bucket (`gamerperu-private-proofs`) with short-lived (5-minute expiration) pre-signed URLs for customer Yape/Plin vouchers. (Supabase Storage is explicitly NOT used for the product catalog).
+- **Object Storage & Media Pipeline**: **Cloudflare R2** serves public media and precomputed WebP variants through `cdn.gamerperu.com`; isolated private bucket (`gamerperu-private-proofs`) with short-lived (5-minute expiration) pre-signed URLs for customer Yape/Plin vouchers. (Supabase Storage is explicitly NOT used for the product catalog).
 - **Search & Asynchronous Processing**: **PostgreSQL Full-Text Search + Trigram (`pg_trgm`)** behind a clean `SearchProvider` adapter for v1; **Inngest** for durable asynchronous background workflows (AI product imports, email retries, outbound EC OS events).
 - **AI Infrastructure & Credential Security**: Multi-provider AI Gateway (OpenAI, Anthropic, Google Gemini) with versioned **AES-256-GCM** encryption-at-rest for admin-managed API keys, separated from the database runtime master key.
 - **Communications, Analytics & Observability**: **Resend + React Email**, **First-Party PostgreSQL Event Ledger + PostHog**, and **Sentry + Pino** structured JSON logging with automatic PII masking.
-- **Testing & Deployment**: **Vitest** (Unit/Integration) + **Playwright** (E2E & a11y) + **GitHub Actions CI/CD** with automated previews and staging promotion.
+- **Testing & Deployment**: **Vitest** (Unit/Integration) + **Playwright** (E2E & a11y) + **GitHub Actions CI/CD** with required branch checks and explicitly approved production promotion.
 
 ---
 
@@ -69,7 +69,7 @@ This document defines the canonical technology architecture for **Gamer Perú** 
                                                   |  (HTTPS / Next.js Server Actions / APIs)
                                                   v
 +---------------------------------------------------------------------------------------------------+
-|                            APPLICATION RUNTIME (Next.js 16 on Vercel)                             |
+|                          APPLICATION RUNTIME (Next.js 16 on Cloudflare Workers)                   |
 |                                                                                                   |
 |  +-----------------------+  +------------------------+  +---------------------------------------+ |
 |  | Route Group: Storefront|  | Route Group: Customer  |  | Route Group: Admin                    | |
@@ -99,12 +99,12 @@ This document defines the canonical technology architecture for **Gamer Perú** 
 
 ```mermaid
 graph TD
-    User([Shopper / Customer]) -->|HTTPS gamerperu.com| VercelEdge[Vercel Edge Network]
-    User -->|HTTPS media.gamerperu.com| CFEdge[Cloudflare Edge CDN]
-    Admin([Staff / Super Admin]) -->|HTTPS gamerperu.com| VercelEdge
+    User([Shopper / Customer]) -->|HTTPS gamerperu.com| CFWorker[Cloudflare Worker]
+    User -->|HTTPS cdn.gamerperu.com| CFEdge[Cloudflare Edge CDN]
+    Admin([Staff / Super Admin]) -->|HTTPS gamerperu.com| CFWorker
 
-    subgraph "Application Runtime (Next.js 16 on Vercel)"
-        VercelEdge --> AppRouter[Next.js App Router]
+    subgraph "Application Runtime (Next.js 16 via OpenNext)"
+        CFWorker --> AppRouter[Next.js App Router]
         AppRouter --> Storefront[Storefront Pages & RSC]
         AppRouter --> CustomerHub[Customer Account Portal]
         AppRouter --> AdminPortal[Admin Operational Portal]
@@ -120,8 +120,8 @@ graph TD
     end
 
     subgraph "Managed Data & Storage Tier"
-        DomainServices -->|Drizzle ORM / Supavisor| SupabaseDB[(Supabase PostgreSQL 16+)]
-        CFEdge -->|Transforms & Serves| R2Public[(R2 Public Media Bucket)]
+        DomainServices -->|Drizzle ORM / Hyperdrive| SupabaseDB[(Supabase PostgreSQL 16+)]
+        CFEdge -->|Serves stored assets| R2Public[(R2 Public Media Bucket)]
         DomainServices -->|Signed URLs 5m| R2Private[(R2 Private Proofs Bucket)]
         DomainServices -->|Events| Inngest[Inngest Background Worker]
         AIGateway -->|Versioned AES-256-GCM| SupabaseDB
@@ -146,7 +146,7 @@ graph LR
         BrowserSession[Browser Session Cookie Access JWT & Refresh Token]
     end
 
-    subgraph "Zone 3: Server Application Trust Boundary (Next.js 16 on Vercel)"
+    subgraph "Zone 3: Server Application Trust Boundary (Next.js 16 via OpenNext)"
         SSRClient[Request-Scoped Supabase SSR Client]
         JWTVerify[getClaims JWT Verification against cached JWKS]
         AuthClaims[Verified Auth Claims sub = auth_user_id]
@@ -255,7 +255,7 @@ graph LR
   - **Fresh User Record (`getUser()`)**: Used when Gamer Perú specifically requires the authoritative user record directly from Supabase Auth servers (e.g. verifying updated email confirmation state or administrative user status).
   - **Non-Authoritative (`getSession()`)**: Used only when raw token metadata is required; `getSession()` user data alone is explicitly NOT trusted as authorization proof in server code.
   - **Conceptual Helper (`getVerifiedAuthContext()`)**: GP-015 will implement a request-scoped helper that creates the Supabase server client, validates claims with `getClaims()`, extracts `auth_user_id` from the verified `sub` claim, and resolves `CustomerProfile` or RBAC roles.
-- **Request-Scoped Server Client Lifetime on Vercel**:
+- **Request-Scoped Server Client Lifetime**:
   - Supabase server clients containing request-specific session state must be created within the current request scope.
   - Shared module-level authenticated Supabase clients are strictly forbidden to prevent session state leakage across serverless requests or reused compute instances.
 - **Authenticated-Route Caching Policy**:
@@ -296,10 +296,8 @@ graph LR
 ## 14. Public Media Storage
 
 - **Storage Provider**: **Cloudflare R2** with **Cloudflare Edge CDN** (ADR-004).
-- **Bucket**: `gamerperu-public-media` (Served via `media.gamerperu.com`).
-- **Image Optimization & Free Limits**: Cloudflare Image Transformations dynamically generate responsive WebP and AVIF variants based on client `Accept` headers and viewport parameters.
-  - _Free Tier Transformation Behavior_: Source images remain in Cloudflare R2 (Cloudflare Images Storage at $5/100k images is a separate dimension and not used). Cloudflare Image Transformations Free includes up to 5,000 unique transformations/month. Exceeding 5,000 transformations acts as a hard cap where cached transformations continue serving, but new transformations fail until upgraded to Paid Transformations ($0.50 per 1,000 additional unique transformations on Cloudflare paid zones).
-  - _Mitigations during Free phase_: Enforce a strict set of standardized responsive variant presets (thumbnail, card, hero, story); avoid arbitrary client-requested dimensions; provide graceful source-image fallback if a transformation fails; monitor monthly transformation volume.
+- **Bucket**: `gamerperu-public-media` (Served via `cdn.gamerperu.com`).
+- **Image Optimization**: Public WebP variants are written to R2 before use. The responsive delivery release reads a versioned index of measured widths and uses the original when a variant is unavailable. Sharp runs in GitHub Actions. Keep Cloudflare Images Transformations disabled and monitor for unexpected use.
 - **Caching**: `Cache-Control: public, max-age=31536000, immutable` for immutable hashed assets.
 - **Supabase Storage Boundary**: Supabase Storage is explicitly **NOT** used for the product catalog.
 
@@ -327,8 +325,8 @@ graph LR
 
 ## 17. Caching Architecture
 
-- **Application Route & Page Caching**: Storefront category pages, brand directories, and static editorial content use Next.js / Vercel Edge caching and revalidation primitives. (Cloudflare is NOT the page cache for `gamerperu.com`).
-- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `media.gamerperu.com`.
+- **Application Route & Page Caching**: Next.js uses OpenNext's regional cache and R2 incremental cache. Durable Objects coordinate on-demand invalidation and ISR.
+- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `cdn.gamerperu.com`.
 - **Authoritative Dynamic Boundary**: Cart calculations, checkout availability, inventory reservations, customer account data, and admin interfaces are strictly excluded from caching (`Cache-Control: no-store`).
 - **Checkout Invariant**: Checkout always queries the database directly with row-level locks before confirming an order.
 
@@ -439,11 +437,11 @@ graph LR
 
 ## 27. Hosting, CDN & Deployment Topology
 
-- **Application Hosting Platform**: **Vercel** (Vercel Pro for commercial deployments) hosting the application domain (`gamerperu.com`) on the Vercel Edge Network with serverless Node.js 24 execution (ADR-008).
-- **Media CDN**: **Cloudflare Edge CDN** hosting the media domain (`media.gamerperu.com`) with Cloudflare Image Transformations backed by Cloudflare R2 (ADR-004).
+- **Application Hosting Platform**: `gamerperu.com` runs on Cloudflare Workers via OpenNext. See [ADR-011](../decisions/ADR-011-cloudflare-workers-hosting.md).
+- **Media CDN**: `cdn.gamerperu.com` serves stored media and WebP variants directly from the public R2 bucket. Payment proofs use a separate private bucket.
 - **Environment Separation**:
   - `LOCAL`: Developer workstations (Local Node.js 24 + Local/Docker PostgreSQL).
-  - `PREVIEW`: Ephemeral pull-request preview deployments on Vercel Pro.
+  - `PREVIEW`: Cloudflare preview builds are temporarily paused.
   - `STAGING`: Staging environment for pre-release validation.
   - `PRODUCTION`: High-availability production environment (`gamerperu.com`).
 
@@ -479,8 +477,8 @@ graph LR
 ## 31. CI/CD Architecture
 
 - **Pipeline Runner**: **GitHub Actions** (ADR-008).
-- **Validation Gates**: Type check (`tsc`), Lint (`eslint`), Format (`prettier`), Unit/Integration test execution, Build verification, and Ephemeral Preview deployment.
-- **Production Gate**: Migration verification and atomic zero-downtime deployment with instant rollback on Vercel.
+- **Validation Gates**: Type checks, lint, formatting, application tests and the required `Image delivery safety` check.
+- **Production Gate**: Validate the build, database compatibility, the R2 index and the authorized Worker version. Promote and roll back by verified version UUID. See [the release runbook](../development/IMAGE_SAFE_ROLLBACK.md).
 
 ---
 
@@ -546,7 +544,7 @@ Disaster recovery capabilities are categorized into four distinct architectural 
 
 | Service / Dependency          | Criticality      | Behavior on Outage                                                                                                       | Recovery / Fallback                                                                                                                                             |
 | ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Vercel Application Host**   | **CRITICAL**     | Storefront offline                                                                                                       | Vercel platform restoration / rollback where applicable                                                                                                         |
+| **Cloudflare Workers**        | **CRITICAL**     | Storefront offline                                                                                                       | Cloudflare restoration or rollback to a verified Worker version                                                                                                 |
 | **Supabase PostgreSQL**       | **CRITICAL**     | Storefront displays cached pages; mutations show graceful 503 error                                                      | Provider restoration / restore from logical backup                                                                                                              |
 | **Supabase Auth**             | **DEGRADABLE**   | Public storefront browsable without auth; new login/signup/session refresh degraded; Admin requires valid session + RBAC | Supabase Auth platform restoration                                                                                                                              |
 | **Cloudflare Public Media**   | **DEGRADABLE**   | Storefront reachable but images fail to load; UI layout preserved via aspect ratios                                      | Cloudflare Edge multi-POP redundancy                                                                                                                            |
@@ -562,15 +560,7 @@ Disaster recovery capabilities are categorized into four distinct architectural 
 
 ## 38. Cost & Scalability Model
 
-_Research Date: August 16, 2026. All costs based on official published commercial tiers in USD._
-
-| Phase                               | Fixed Monthly Cost                                                                                                                      | Variable Usage Cost                                       | Total Estimated Monthly Cost |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------- |
-| **Local Development**               | $0 (Local Node.js 24 + Local PostgreSQL + Mock Adapters)                                                                                | $0                                                        | **$0 / month**               |
-| **Cloud Pre-Launch**                | $20 (Vercel Pro $20 required for commercial team use; Supabase Free $0; Cloudflare R2 Free; Inngest Free; Resend Free; PostHog Free)    | < $5 (AI test tokens)                                     | **~$20 – $25 / month**       |
-| **Initial Live Launch**             | $20 (Vercel Pro $20; Supabase Free $0 with scheduled R2 backups; R2 Free; Resend Free; PostHog Free)                                    | ~$15 (AI Product Research tokens)                         | **~$35 – $55 / month**       |
-| **Supabase Pro Stage**              | $45 (Vercel Pro $20 + Supabase Pro $25 with 7-day daily backups; Cloudflare R2 Free; Resend $0-$15)                                     | ~$15 – $25 (AI tokens + Cloudflare Images)                | **~$60 – $80 / month**       |
-| **Growth Stage (Optional Add-ons)** | ~$175 – $250+ (Vercel Pro $20 + Supabase Pro $25 + Optional PITR ~$100 + Inngest Pro $35 + Cloudflare Images Paid transformations ~$10) | ~$50 – $100 (AI Customer Assistant tokens + Resend Email) | **~$175 – $325+ / month**    |
+Production hosting usage is tracked in Cloudflare Workers. Track R2 storage and operations separately from Worker requests and CPU. Image transformation usage should remain at zero. Review usage and the active plans before making any budget changes.
 
 ---
 
@@ -578,7 +568,7 @@ _Research Date: August 16, 2026. All costs based on official published commercia
 
 1. **Supabase Pro Upgrade**: Triggered when database size approaches 350 MB (70% of Free limit), compute resource pressure is observed, inactivity pausing risk becomes unacceptable, or managed daily backups are required.
 2. **Optional PITR Add-On**: Triggered when transaction volume and operational criticality justify continuous physical WAL archiving ($100/mo).
-3. **Cloudflare Images Paid Plan**: Triggered when unique monthly image transformations approach the 5,000 free monthly allowance.
+3. **Image delivery usage**: Investigate unexpected transformation requests as a regression and track the public R2 bucket's storage and operation usage.
 4. **Dedicated Search Cluster**: Switch `SearchProvider` from PostgreSQL FTS to dedicated Meilisearch/Typesense cluster when catalog exceeds 10,000 SKUs.
 
 ---
@@ -599,22 +589,22 @@ _Research Date: August 16, 2026. All costs based on official published commercia
 
 ## 41. Technology Decision Matrix
 
-| Technology Domain     | Selected Solution           | Key Alternatives Considered | Deciding Factors                                                                                                                        |
-| --------------------- | --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **App Framework**     | **Next.js 16 (Active LTS)** | Remix, Astro, Nuxt          | SEO dominance, React Server Components, unified route groups, AI streaming.                                                             |
-| **App Hosting**       | **Vercel Pro**              | AWS ECS, Cloudflare Pages   | Commercial compliance, native Next.js App Router support, preview environments.                                                         |
-| **Commerce Engine**   | **Custom Domain**           | Medusa, Saleor, Shopify     | Native Yape/Plin verification, custom hardware specs, zero platform rent.                                                               |
-| **Managed Database**  | **Supabase PostgreSQL**     | Neon, AWS RDS, PlanetScale  | PostgreSQL 16+, Supavisor pooling, Free-first launch $\to$ Pro zero-rewrite upgrade path.                                               |
-| **Data Access Layer** | **Drizzle ORM**             | Prisma, Kysely, TypeORM     | Zero runtime overhead, pure TypeScript schema, native SQL control, fast cold-starts.                                                    |
-| **Authentication**    | **Supabase Auth**           | Better Auth, Auth.js, Clerk | Native Supabase PostgreSQL integration, Email/Password + Google OAuth, SSR cookie architecture, zero extra MAU SaaS fees up to 50k MAU. |
-| **Object Storage**    | **Cloudflare R2**           | AWS S3, Supabase Storage    | Zero egress fees, global edge CDN, S3-compatible API, private bucket support.                                                           |
-| **Search Engine**     | **PostgreSQL FTS/Trigram**  | Meilisearch, Algolia        | Zero extra infrastructure for v1, instant transactional updates, Spanish stemming.                                                      |
-| **Async Background**  | **Inngest**                 | BullMQ, Temporal            | Durable TypeScript workflows, step-level retries, serverless compatibility.                                                             |
-| **AI Gateway**        | **Custom Multi-Provider**   | Single Vendor SDK           | Zero vendor lock-in, versioned AES-256-GCM credential encryption, structured Zod output.                                                |
-| **Email**             | **Resend + React Email**    | Postmark, SendGrid          | Type-safe React components, modern developer API, reliable deliverability.                                                              |
-| **Analytics**         | **PostHog**                 | Plausible, Google Analytics | First-party PostgreSQL ledger for revenue + PostHog for cookieless product funnels.                                                     |
-| **Observability**     | **Sentry + Pino**           | Datadog, New Relic          | Deep Next.js error tracing, structured JSON logs, automated PII scrubbing.                                                              |
-| **Testing**           | **Vitest + Playwright**     | Jest + Cypress              | ESM-native speed, multi-browser E2E, integrated accessibility testing (`axe-core`).                                                     |
+| Technology Domain     | Selected Solution                   | Key Alternatives Considered | Deciding Factors                                                                                                                        |
+| --------------------- | ----------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **App Framework**     | **Next.js 16 (Active LTS)**         | Remix, Astro, Nuxt          | SEO dominance, React Server Components, unified route groups, AI streaming.                                                             |
+| **App Hosting**       | **Cloudflare Workers via OpenNext** | See ADR-011                 | Next.js App Router, Hyperdrive, R2 and Cloudflare routing.                                                                              |
+| **Commerce Engine**   | **Custom Domain**                   | Medusa, Saleor, Shopify     | Native Yape/Plin verification, custom hardware specs, zero platform rent.                                                               |
+| **Managed Database**  | **Supabase PostgreSQL**             | Neon, AWS RDS, PlanetScale  | PostgreSQL 16+, Supavisor pooling, Free-first launch $\to$ Pro zero-rewrite upgrade path.                                               |
+| **Data Access Layer** | **Drizzle ORM**                     | Prisma, Kysely, TypeORM     | Zero runtime overhead, pure TypeScript schema, native SQL control, fast cold-starts.                                                    |
+| **Authentication**    | **Supabase Auth**                   | Better Auth, Auth.js, Clerk | Native Supabase PostgreSQL integration, Email/Password + Google OAuth, SSR cookie architecture, zero extra MAU SaaS fees up to 50k MAU. |
+| **Object Storage**    | **Cloudflare R2**                   | AWS S3, Supabase Storage    | Zero egress fees, global edge CDN, S3-compatible API, private bucket support.                                                           |
+| **Search Engine**     | **PostgreSQL FTS/Trigram**          | Meilisearch, Algolia        | Zero extra infrastructure for v1, instant transactional updates, Spanish stemming.                                                      |
+| **Async Background**  | **Inngest**                         | BullMQ, Temporal            | Durable TypeScript workflows, step-level retries, serverless compatibility.                                                             |
+| **AI Gateway**        | **Custom Multi-Provider**           | Single Vendor SDK           | Zero vendor lock-in, versioned AES-256-GCM credential encryption, structured Zod output.                                                |
+| **Email**             | **Resend + React Email**            | Postmark, SendGrid          | Type-safe React components, modern developer API, reliable deliverability.                                                              |
+| **Analytics**         | **PostHog**                         | Plausible, Google Analytics | First-party PostgreSQL ledger for revenue + PostHog for cookieless product funnels.                                                     |
+| **Observability**     | **Sentry + Pino**                   | Datadog, New Relic          | Deep Next.js error tracing, structured JSON logs, automated PII scrubbing.                                                              |
+| **Testing**           | **Vitest + Playwright**             | Jest + Cypress              | ESM-native speed, multi-browser E2E, integrated accessibility testing (`axe-core`).                                                     |
 
 ---
 
@@ -663,7 +653,7 @@ This document establishes the exact technology choices to be initialized in GP-0
 - Cloudflare R2 SDK clients for public media and private proofs.
 - Inngest client setup.
 - Vitest + Playwright testing harness.
-- GitHub Actions CI workflow definitions for Vercel deployment.
+- GitHub Actions workflow definitions and the approved Cloudflare release procedure.
 
 ---
 

@@ -16,28 +16,25 @@ Gamer Perú handles two fundamentally distinct classes of media assets:
 - **Privacy & Financial Compliance**: Private payment proofs must never be publicly accessible, indexable by search engines, or guessable via predictable URLs.
 - **Storefront Performance**: Product imagery must load rapidly via modern formats (WebP/AVIF), avoid layout shifts, and support responsive `srcset` generation.
 - **Cost Efficiency**: High bandwidth for image-heavy hardware catalogs without exorbitant egress fees.
-- **Clear Architectural Separation**: Public application hosting (`gamerperu.com` on Vercel) and media delivery (`media.gamerperu.com` on Cloudflare) must remain clearly delineated without confusing reverse-proxy topologies.
+- **Clear Architectural Separation**: `gamerperu.com` serves the application. `cdn.gamerperu.com` serves public R2 objects. Customer payment proofs use private storage.
 
 ## Options Considered
 
-1. **Cloudflare R2 (S3-Compatible) + Cloudflare Image Transformations**: Zero egress fees, global edge distribution, integrated WebP/AVIF transformation, and native support for separate private buckets with signed URLs.
+1. **Cloudflare R2 (S3-Compatible) with precomputed variants**: Zero egress fees, global edge distribution, direct CDN delivery of stored WebP variants, and native support for separate private buckets with signed URLs.
 2. **AWS S3 + CloudFront**: Industry standard; highly reliable but incurs high egress data transfer fees and complex image optimization pipeline setup (Lambda@Edge).
 3. **Supabase Storage**: Managed storage within the Supabase project. While suitable for basic file uploads, it is not optimized for high-volume, multi-brand high-resolution hardware photography or zero-egress large media catalogs, and would unnecessarily consume Supabase compute/bandwidth quotas.
 
 ## Decision
 
-Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Media Delivery & Image Transformations** as the canonical object storage infrastructure. Supabase Storage is explicitly **excluded** from the catalog media pipeline.
+Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Media Delivery** as the canonical object storage infrastructure. Supabase Storage is explicitly **excluded** from the catalog media pipeline.
 
 1. **Public Media Bucket (`gamerperu-public-media`)**:
    - Stores catalog product photos, brand logos, 3D renders, and editorial Product Story media.
-   - Connected to public media domain (`media.gamerperu.com`).
-   - Cloudflare Image Transformations generate responsive WebP and AVIF variants based on client `Accept` headers and viewport parameters.
-   - **Cloudflare Image Transformations Pricing & Free Limits**:
-     - Source images remain stored in Cloudflare R2. (Cloudflare Images Storage at $5/100k images is a separate dimension and is not used).
-     - Cloudflare Image Transformations Free includes up to 5,000 unique transformations/month.
-     - Exceeding 5,000 transformations acts as a hard cap where cached existing transformations continue serving, but new transformations fail until upgraded to Paid Transformations ($0.50 per 1,000 additional unique transformations on Cloudflare paid zones).
-     - _Mitigations during Free phase_: Enforce a strict set of standardized responsive variant presets (thumbnail, card, hero, story); avoid arbitrary client-requested dimensions; provide graceful source-image fallback if transformation fails; monitor monthly transformation volume.
-   - Long-lived cache headers (`Cache-Control: public, max-age=31536000, immutable`) ensure high edge cache hit rates.
+   - Connected to public media domain (`cdn.gamerperu.com`).
+   - The public pipeline precomputes WebP variants and serves them directly from R2. The responsive image index records the actual widths. A failed or unavailable variant falls back to the original.
+   - Sharp runs outside the Worker. The Cloudflare Images binding and URL transformations stay disabled.
+   - Immutable images carry `Cache-Control: public, max-age=31536000, immutable`. The variant index uses a short cache lifetime so new variants become available promptly.
+
 2. **Private Proofs Bucket (`gamerperu-private-proofs`)**:
    - Stores customer Yape/Plin payment transfer vouchers and screenshots.
    - **Access Model**: Configured with no anonymous public read access, no public custom media domain, no directory/index listing, and no unrestricted CDN delivery.
@@ -55,12 +52,12 @@ Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Me
 ## Consequences
 
 - **Positive**: Zero data egress fees, high-speed edge media delivery for customers in Peru, complete physical and logical isolation of sensitive financial vouchers, standard S3 API workflows.
-- **Negative**: Requires monitoring Cloudflare Images free transformation caps and managing immutable key naming without relying on native bucket versioning.
+- **Negative**: Requires monitoring the public R2 bucket and maintaining immutable object keys and a versioned variant index.
 
 ## Security / SEO / Performance Impact
 
 - **Security**: Complete physical and logical separation of sensitive customer payment proofs from public marketing assets.
-- **SEO**: Product images delivered from a clean, custom media subdomain (`media.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
+- **SEO**: Product images delivered from a clean, custom media subdomain (`cdn.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
 - **Performance**: Edge caching and AVIF/WebP compression drastically reduce bandwidth and mobile payload sizes.
 
 ## Migration / Reversal

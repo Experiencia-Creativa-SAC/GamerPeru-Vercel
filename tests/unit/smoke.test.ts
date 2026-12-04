@@ -19,6 +19,7 @@ describe("GP-005 Smoke Tests", () => {
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_token_123",
     });
     expect(valid.NEXT_PUBLIC_SITE_URL).toBe("https://gamerperu.com");
+    expect(valid.NEXT_PUBLIC_CDN_URL).toBe("https://cdn.gamerperu.com");
     expect(valid.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe("sb_publishable_test_token_123");
 
     expect(() =>
@@ -31,7 +32,7 @@ describe("GP-005 Smoke Tests", () => {
   describe("public environment on deployments", () => {
     const deployed = {
       NEXT_PUBLIC_SITE_URL: "https://gamerperu.com",
-      NEXT_PUBLIC_CDN_URL: "https://media.gamerperu.com",
+      NEXT_PUBLIC_CDN_URL: "https://cdn.gamerperu.com",
       NEXT_PUBLIC_SUPABASE_URL: "https://xyzcompany.supabase.co",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_token_123",
     };

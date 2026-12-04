@@ -15,19 +15,19 @@ describe("Safe Public Media CDN URL Resolver (resolvePublicMediaUrl & resolveMed
     it("resolves remote production CDN to an absolute URL matching remotePatterns", () => {
       const result = resolveMediaUrl(
         "catalog/mouse.png",
-        "https://media.gamerperu.com",
+        "https://cdn.gamerperu.com",
         "https://gamerperu.com"
       );
-      expect(result).toBe("https://media.gamerperu.com/catalog/mouse.png");
+      expect(result).toBe("https://cdn.gamerperu.com/catalog/mouse.png");
     });
 
     it("resolves remote production CDN with pathname to an absolute URL", () => {
       const result = resolveMediaUrl(
         "catalog/keyboards/ying63.webp",
-        "https://media.gamerperu.com/assets",
+        "https://cdn.gamerperu.com/assets",
         "https://gamerperu.com"
       );
-      expect(result).toBe("https://media.gamerperu.com/assets/catalog/keyboards/ying63.webp");
+      expect(result).toBe("https://cdn.gamerperu.com/assets/catalog/keyboards/ying63.webp");
     });
   });
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED for testing and CI. [ADR-011](ADR-011-cloudflare-workers-hosting.md) defines current hosting and promotion.
 
 ## Context
 
@@ -17,16 +17,16 @@ To ensure high reliability across multi-brand hardware commerce, automated payme
 
 ## Options Considered
 
-1. **Vitest + Playwright + GitHub Actions + Vercel Deployment**:
+1. **Vitest + Playwright + GitHub Actions + Cloudflare Workers**:
    - Modern, blazing-fast ESM-native test runner (Vitest) for unit/integration tests.
    - Playwright for multi-browser E2E, mobile emulation, and accessibility auditing (`axe-core`).
    - GitHub Actions for automated pull-request validation, linting, type-checking, and test execution.
-   - Vercel Pro for commercial cloud deployment, atomic preview environments, and production deployments with instant rollback.
+   - Cloudflare Workers through OpenNext for versioned deployment and rollback.
 2. **Jest + Cypress + AWS Container Deployment**: Slower execution, heavier memory footprint, and higher operational complexity for a launch-scale modular monolith.
 
 ## Decision
 
-Adopt **Vitest + Playwright + GitHub Actions + Vercel Deployment**:
+Adopt **Vitest + Playwright + GitHub Actions + Cloudflare Workers**:
 
 1. **Testing Stack**:
    - **Unit & Domain Tests**: **Vitest** for domain entities, cart calculations, discount rules, and payment state transitions.
@@ -39,20 +39,19 @@ Adopt **Vitest + Playwright + GitHub Actions + Vercel Deployment**:
      2. Lint & format verification (`eslint`, `prettier`).
      3. Unit & Integration test suite execution.
      4. Build artifact verification.
-     5. Ephemeral deployment preview generation via Vercel GitHub integration.
+     5. The required `Image delivery safety` check. Automatic Cloudflare builds are temporarily paused.
    - _On Main Merge_:
      1. Automated database migration safety check (`drizzle-kit check`).
      2. Staging deployment verification.
-     3. Production deployment to Vercel with instant rollback capability.
+     3. Production traffic moves only to an approved Worker version after the release checks.
 3. **Application Hosting Platform**:
-   - **Vercel** is the canonical application host for `gamerperu.com`.
-   - Vercel Pro is used for cloud commercial deployments (Vercel Hobby is restricted to non-commercial personal use).
-   - Application traffic routes: `Browser -> Vercel Edge Network -> Next.js Serverless Execution (Node.js 24 LTS) -> Supabase PostgreSQL (via Supavisor connection pooler)`.
+   - **Cloudflare Workers** is the only production application host for `gamerperu.com`.
+   - Application traffic routes: `Browser → Cloudflare Worker (Next.js via OpenNext) → Hyperdrive → Supabase PostgreSQL`.
 
 ## Consequences
 
 - **Positive**: Sub-second unit test execution, robust E2E coverage of financial and checkout flows, automated prevention of accessibility and layout regressions, frictionless CI/CD previews.
-- **Negative**: Requires maintaining Playwright browser binaries in CI environments and commercial Vercel subscription for hosted environments.
+- **Negative**: Requires maintaining Playwright browser binaries in CI environments and verifying Worker runtime compatibility.
 
 ## Security / SEO / Performance Impact
 
