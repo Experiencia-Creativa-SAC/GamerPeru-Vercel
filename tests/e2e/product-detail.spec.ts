@@ -185,6 +185,13 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
     // Verify gallery update
     await expect.poll(() => settledStageSrc(page)).toMatch(/variant-white/);
 
+    const whatsapp = page.getByRole("link", { name: "Escríbenos por WhatsApp" });
+    await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+    await whatsapp.focus();
+    await expect(whatsapp).toBeFocused();
+    await expect(whatsapp).toHaveCSS("opacity", "1");
+    await expect(whatsapp).toHaveCSS("transform", "none");
+
     // Verify accessibility audit remains clean under reduced motion
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
