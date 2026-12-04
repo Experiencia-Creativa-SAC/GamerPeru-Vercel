@@ -4,6 +4,7 @@ import React, { useId, useState } from "react";
 import { m, type Variants } from "framer-motion";
 import { Plus } from "lucide-react";
 import { Icon } from "@/components/ui";
+import { useHydrated } from "./use-hydrated";
 import styles from "./pdp-accordion.module.css";
 
 export interface PdpAccordionItem {
@@ -41,6 +42,7 @@ export interface PdpAccordionProps {
 /** Uppercase divider rows with a "+" that turns into an "×" when open. */
 export function PdpAccordion({ items }: PdpAccordionProps) {
   const baseId = useId();
+  const hydrated = useHydrated();
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const toggle = (id: string) =>
@@ -62,6 +64,7 @@ export function PdpAccordion({ items }: PdpAccordionProps) {
               <button
                 type="button"
                 className={styles.trigger}
+                disabled={!hydrated}
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => toggle(item.id)}
@@ -83,6 +86,8 @@ export function PdpAccordion({ items }: PdpAccordionProps) {
               className={styles.panel}
               role="region"
               aria-label={item.title}
+              aria-hidden={!isOpen}
+              inert={!isOpen}
               variants={CONTENT_VARIANTS}
               initial={false}
               animate={isOpen ? "open" : "closed"}

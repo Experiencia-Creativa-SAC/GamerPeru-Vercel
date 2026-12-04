@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import Link from "@/components/app-link";
 import { AnimatePresence, m } from "framer-motion";
 import { ArrowRight } from "lucide-react";

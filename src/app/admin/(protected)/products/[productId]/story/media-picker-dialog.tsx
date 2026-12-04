@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { Check, ImageUp, LoaderCircle, Search, Trash2, Video, X } from "lucide-react";
 import type { AdminStorySelectableMedia } from "@/lib/admin/catalog/story-reader";
 import { useVideoHoverPreview, VideoThumb } from "./block-editors/editor-field";

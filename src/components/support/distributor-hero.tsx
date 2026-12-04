@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { m, useReducedMotion } from "framer-motion";
 import { ArrowDown } from "lucide-react";
 import { HomeImage } from "@/components/home/home-image";

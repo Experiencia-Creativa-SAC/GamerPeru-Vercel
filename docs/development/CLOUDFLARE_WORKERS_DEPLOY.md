@@ -13,9 +13,9 @@ npx wrangler login
 npx wrangler r2 bucket create gamerperu-next-cache
 ```
 
-- **Images:** the storefront serves stored files through a custom Next.js loader. Keep the
-  optional Cloudflare Images binding absent. Older cached pages can still call
-  `/_next/image`; OpenNext returns the source file when the binding is absent.
+- **Images:** the storefront serves stored files from the public R2 CDN. The Worker entry point
+  redirects old `/_next/image` URLs to allowlisted originals. Keep Images disabled and follow
+  [the deployment and rollback checks](IMAGE_SAFE_ROLLBACK.md).
 - **Durable Objects:** created on the first deploy from the `migrations` block in
   `wrangler.jsonc`; nothing to do by hand.
 - **Hyperdrive (optional, recommended):** pools database connections instead of opening one per
@@ -65,7 +65,7 @@ Values without quotes, with `https://`:
 | Variable                               | Example                           |
 | -------------------------------------- | --------------------------------- |
 | `NEXT_PUBLIC_SITE_URL`                 | `https://gamerperu.com`           |
-| `NEXT_PUBLIC_CDN_URL`                  | the public media URL in use today |
+| `NEXT_PUBLIC_CDN_URL`                  | `https://cdn.gamerperu.com`       |
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<project>.supabase.co`   |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...`              |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER`          | digits only, e.g. `51XXXXXXXXX`   |
@@ -114,32 +114,17 @@ Not needed on the Worker: `DATABASE_MIGRATION_URL` (migrations run from a workst
 
 ## 3. Build and deploy
 
-With Workers Builds (Workers & Pages → Create → Import a repository):
+Follow [the image release runbook](./IMAGE_SAFE_ROLLBACK.md) for the deployment freeze,
+build, preflight and promotion. Use Node.js 24 and the pinned pnpm and Wrangler.
+`pnpm cf:preview` serves the built Worker locally.
 
-| Setting        | Value                                                    |
-| -------------- | -------------------------------------------------------- |
-| Branch         | `feat/cloudflare-workers` until it is merged into `main` |
-| Build command  | `npx opennextjs-cloudflare build`                        |
-| Deploy command | `npx opennextjs-cloudflare deploy`                       |
-| `NODE_VERSION` | `24`                                                     |
+## 4. Verify production routing
 
-From WSL or CI:
-
-```bash
-pnpm install --frozen-lockfile
-pnpm cf:deploy
-```
-
-`pnpm cf:preview` builds and serves the Worker locally with Wrangler before deploying.
-
-## 4. Switch traffic
-
-1. Worker → Settings → Domains & Routes → add `gamerperu.com` (and `www`) as custom domains.
-2. Remove the domain from the Vercel project so both do not answer.
-3. Supabase → Authentication → URL Configuration: Site URL and redirect URLs on the final domain.
-4. R2 → `gamerperu-private-proofs` y `gamerperu-public-media` → CORS con los orígenes finales.
+1. Verify that the Worker serves `gamerperu.com` and `www.gamerperu.com` under **Domains**.
+2. Supabase → Authentication → URL Configuration: Site URL and redirect URLs on the final domain.
+3. R2 → `gamerperu-private-proofs` y `gamerperu-public-media` → CORS con los orígenes finales.
    El público admite Content-Type y Cache-Control; Content-Length lo fija el navegador.
-5. Inngest: sync the app at `https://gamerperu.com/api/inngest`.
+4. Inngest: sync the app at `https://gamerperu.com/api/inngest`.
 
 ## 5. After the first deploy
 
@@ -148,7 +133,7 @@ pnpm cf:deploy
   need Workers Paid.
 - Upload a portrait phone photo in the admin; it must come out upright.
 - Place a test order, upload a payment proof, approve it in the admin.
-- Rollback: `npx wrangler rollback` restores the previous Worker version.
+- Roll back through the explicit, verified version in [the image release runbook](./IMAGE_SAFE_ROLLBACK.md).
 
 ## GP-059: control de medios y presupuesto
 

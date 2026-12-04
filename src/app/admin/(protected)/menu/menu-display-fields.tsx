@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { ImageIcon } from "lucide-react";
 import type { ProductOption } from "@/components/admin/product-selection";
 import { menuProductLabel, type MenuDisplay } from "@/lib/navigation/menu-display";

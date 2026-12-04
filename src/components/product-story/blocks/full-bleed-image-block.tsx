@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import type { FullBleedImagePayload } from "@/lib/catalog/story-validation";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import { resolveStoryAlt } from "../helpers/resolve-story-alt";

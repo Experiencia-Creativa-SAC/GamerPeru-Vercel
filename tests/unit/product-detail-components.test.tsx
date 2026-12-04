@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import { render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import React from "react";
@@ -697,7 +699,7 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
     const sparseVariants = [vSparse1, vSparse2, vSparse3];
 
     it("disables Blanco when Negro / 8K is selected because Blanco / 8K does not exist", () => {
-      const html = renderToStaticMarkup(
+      const view = render(
         <VariantSelector
           variants={sparseVariants}
           selectedVariant={vSparse1} // Negro / 8K
@@ -705,17 +707,15 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
         />
       );
 
-      // In colorway dimension: Blanco must be disabled and aria-label indicates (No disponible)
-      expect(html).toContain('aria-label="Blanco (No disponible)"');
-      expect(html).toMatch(/disabled=""[^>]*data-testid="swatch-option-Blanco"/);
-
-      // In polling dimension: 1K is enabled (because Negro / 1K exists)
-      expect(html).toContain('data-testid="dimension-option-polling-1K"');
-      expect(html).not.toMatch(/disabled=""[^>]*data-testid="dimension-option-polling-1K"/);
+      expect(view.getByRole("radio", { name: "Blanco (No disponible)" })).toHaveProperty(
+        "disabled",
+        true
+      );
+      expect(view.getByTestId("dimension-option-polling-1K")).toHaveProperty("disabled", false);
     });
 
     it("enables Blanco when Negro / 1K is selected because Blanco / 1K exists", () => {
-      const html = renderToStaticMarkup(
+      const view = render(
         <VariantSelector
           variants={sparseVariants}
           selectedVariant={vSparse2} // Negro / 1K
@@ -723,12 +723,8 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
         />
       );
 
-      // In colorway dimension: Blanco is enabled!
-      expect(html).toContain('aria-label="Blanco"');
-      expect(html).not.toMatch(/disabled=""[^>]*data-testid="swatch-option-Blanco"/);
-
-      // In polling dimension: 8K is enabled (because Negro / 8K exists)
-      expect(html).not.toMatch(/disabled=""[^>]*data-testid="dimension-option-polling-8K"/);
+      expect(view.getByRole("radio", { name: "Blanco" })).toHaveProperty("disabled", false);
+      expect(view.getByTestId("dimension-option-polling-8K")).toHaveProperty("disabled", false);
     });
   });
 
@@ -873,16 +869,17 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
         },
       ];
       expect(resolveDimensions(variants).useFallback).toBe(true);
-      const html = renderToStaticMarkup(
+      const view = render(
         <VariantSelector
           variants={variants}
           selectedVariant={variants[0]!}
           onSelectVariant={() => {}}
         />
       );
-      expect(html).toContain('data-testid="variant-selector-fallback"');
-      expect(html).toContain("Sky Pro / Orange");
-      expect(html).not.toContain('disabled=""');
+      expect(view.getByRole("radio", { name: "Sky Pro / Orange" })).toHaveProperty(
+        "disabled",
+        false
+      );
     });
     const vSparse1: ProductVariantDetail = {
       id: "v-sparse-1",

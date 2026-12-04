@@ -20,6 +20,7 @@ export interface WishlistButtonProps {
 /**
  * Heart toggle. The outline stays put while a filled heart springs in on top of it, overshooting
  * slightly so saving reads as a "pop"; a ring bursts out once from behind it.
+ * A fixed tab index keeps the server and client markup consistent when tap motion is disabled.
  */
 export function WishlistButton({
   productId,
@@ -36,6 +37,7 @@ export function WishlistButton({
   return (
     <m.button
       type="button"
+      tabIndex={0}
       className={[styles.button, styles[variant], className].filter(Boolean).join(" ")}
       aria-pressed={saved}
       aria-label={

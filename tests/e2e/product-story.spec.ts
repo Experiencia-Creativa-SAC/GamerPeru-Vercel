@@ -637,7 +637,9 @@ test.describe("GP-014 DB3C — Product Story Modular Renderer E2E Suite", () => 
 
     // Swatch selection updates SKU and price
     const whiteSwatch = page.getByTestId("swatch-option-Blanco");
+    await expect(whiteSwatch).toBeEnabled();
     await whiteSwatch.click();
+    await expect(whiteSwatch).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("selling-price")).toHaveText("S/ 139.90");
     await expect(page.getByTestId("variant-sku")).toContainText("SKU-MOUSE-PRO-MOD-01-WHT");
 

@@ -15,4 +15,4 @@ Estado del repositorio al 20 de octubre de 2026, después de GP-059 (`29ce758`).
 | [09 · Capturas](09-capturas.md)                           | Evidencia local, escritorio y móvil; pendientes  |
 | [10 · Limitaciones y futuro](10-limitaciones-y-futuro.md) | Deuda y decisiones sujetas a medición            |
 
-Las especificaciones originales están en [architecture](../architecture/), las decisiones en [ADR](../decisions/README.md) y los resultados por entrega en [roadmap](../roadmap/ROADMAP.md). En caso de discrepancia histórica, usar el código actual, las migraciones y el ADR posterior aplicable. Por ejemplo, la arquitectura original describe Vercel; el hosting de esta rama es Cloudflare. Los diagramas Mermaid se mantienen como texto versionado.
+Las especificaciones originales están en [architecture](../architecture/), las decisiones en [ADR](../decisions/README.md) y los resultados por entrega en [roadmap](../roadmap/ROADMAP.md). En caso de discrepancia histórica, usar el código actual, las migraciones y el ADR posterior aplicable. Cloudflare Workers es el único alojamiento de producción de Gamer Perú. Los diagramas Mermaid se mantienen como texto versionado.

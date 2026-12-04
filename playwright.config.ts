@@ -14,6 +14,7 @@ export default defineConfig({
     "**/admin-z-orders-detail.spec.ts",
     "**/admin-payment-verification.spec.ts",
     "**/admin-team.spec.ts",
+    "**/product-pdp-admin.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

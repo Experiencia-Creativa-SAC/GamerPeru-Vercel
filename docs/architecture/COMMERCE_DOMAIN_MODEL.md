@@ -376,7 +376,7 @@ Separates Supabase-managed identity mechanics from the Gamer Perú commerce doma
   - **Fresh User Record (`getUser()`)**: Used when Gamer Perú specifically requires the authoritative user record directly from Supabase Auth servers (e.g. verifying updated email confirmation status or administrative user checks).
   - **Non-Authoritative (`getSession()`)**: Used only when raw token metadata is required; `getSession()` user data alone is explicitly NOT trusted as authorization proof in server code.
   - **Conceptual Helper (`getVerifiedAuthContext()`)**: GP-015 will implement a request-scoped helper that creates the Supabase server client, validates claims with `getClaims()`, extracts `auth_user_id` from the verified `sub` claim, and resolves `CustomerProfile` or RBAC roles.
-- **Request-Scoped Server Client Lifetime on Vercel**:
+- **Request-Scoped Server Client Lifetime**:
   - Supabase server clients containing request-specific session state must be created within the current request scope.
   - Shared module-level authenticated Supabase clients are strictly forbidden to prevent session state leakage across serverless requests or reused compute instances.
 - **Authenticated-Route Caching Policy**:

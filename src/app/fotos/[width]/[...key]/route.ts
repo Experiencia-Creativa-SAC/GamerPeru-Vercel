@@ -1,14 +1,14 @@
 import { isCatalogPhotoKey } from "@/lib/media/static-image-loader";
+import { normalizePublicCdnBase } from "@/lib/media/legacy-image-request";
 
-// R2 stores the finished WebP. A newly uploaded photo can still use its original
-// while the next batch prepares its smaller sizes.
+// Compatibility for cached HTML only. New pages point to verified public R2 objects directly.
 export async function GET(
   _request: Request,
   context: { params: Promise<{ width: string; key: string[] }> }
 ) {
   const { width, key } = await context.params;
   const name = key.join("/");
-  const base = process.env.NEXT_PUBLIC_CDN_URL?.replace(/\/+$/, "");
+  const base = normalizePublicCdnBase(process.env.NEXT_PUBLIC_CDN_URL ?? "");
   if (!base || !["320", "768", "full"].includes(width) || !isCatalogPhotoKey(name)) {
     return new Response(null, { status: 404 });
   }
@@ -20,7 +20,6 @@ export async function GET(
     });
   try {
     const photo = await fetch(`${base}/responsive/v1/${width}/${name}.webp`, {
-      cache: "no-store",
       redirect: "error",
     });
     if (!photo.ok || photo.headers.get("content-type")?.split(";")[0] !== "image/webp") {

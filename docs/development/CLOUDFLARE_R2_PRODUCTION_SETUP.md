@@ -50,7 +50,7 @@ R2_PRIVATE_PAYMENT_MEDIA_BUCKET=gamerperu-private-payment-media
 R2_DB_BACKUPS_BUCKET=gamerperu-db-backups-private
 
 NEXT_PUBLIC_SITE_URL=https://gamerperu.com
-NEXT_PUBLIC_CDN_URL=https://media.gamerperu.com
+NEXT_PUBLIC_CDN_URL=https://cdn.gamerperu.com
 ```
 
 The bucket names above are the code defaults (`src/config/server-env.ts`); setting them
@@ -68,7 +68,7 @@ Create all buckets in the same account, location hint **South America (SAM)** or
 
 | #   | Bucket                            | Access                     | Written by                                                                                                     | Read by                                                     | CORS         |
 | --- | --------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------ |
-| 1   | `gamerperu-public-media`          | **Public** (custom domain) | **Browser** (admin, presigned PUT straight to the final key: gallery, story and home media)                    | Everyone, via `https://media.gamerperu.com/<key>`           | **Required** |
+| 1   | `gamerperu-public-media`          | **Public** (custom domain) | **Browser** (admin, presigned PUT straight to the final key: gallery, story and home media)                    | Everyone, via `https://cdn.gamerperu.com/<key>`             | **Required** |
 | 3   | `gamerperu-private-proofs`        | **Private**                | **Browser** (customer, presigned PUT to `payment-proofs/staging/…`); server copies to `payment-proofs/final/…` | Server; admins via 5-minute presigned GET                   | **Required** |
 | 4   | `gamerperu-private-payment-media` | **Private**                | Operator (Yape/Plin QR images registered as media assets)                                                      | Customers via short-lived presigned GET rendered in `<img>` | Not needed   |
 | 5   | `gamerperu-db-backups-private`    | **Private**                | Backup tooling (not referenced by app code today)                                                              | Operators only                                              | Not needed   |
@@ -79,13 +79,13 @@ Use a **custom domain**, not the `r2.dev` URL (r2.dev is rate-limited and not me
 production):
 
 1. R2 → `gamerperu-public-media` → Settings → Public access → **Custom Domains → Connect Domain**.
-2. Enter `media.gamerperu.com`. `gamerperu.com` must be a zone in the same Cloudflare account;
+2. Enter `cdn.gamerperu.com`. `gamerperu.com` must be a zone in the same Cloudflare account;
    Cloudflare creates the DNS record and certificate.
 3. Leave **R2.dev subdomain disabled**.
-4. `next.config.ts` already allows `media.gamerperu.com` in `images.remotePatterns`, and
-   `resolvePublicMediaUrl` builds `https://media.gamerperu.com/<objectKey>`.
+4. `next.config.ts` already allows `cdn.gamerperu.com` in `images.remotePatterns`, and
+   `resolvePublicMediaUrl` builds `https://cdn.gamerperu.com/<objectKey>`.
 
-Optional: a Cache Rule on `media.gamerperu.com` with a long edge TTL; the server already writes
+Optional: a Cache Rule on `cdn.gamerperu.com` with a long edge TTL; the server already writes
 `CacheControl` on finalized objects.
 
 ### Private buckets
@@ -162,7 +162,7 @@ Notes:
   `www` entry is harmless but unnecessary.
 - If the admin ever moves to a subdomain (e.g. `admin.gamerperu.com`), add it to the public
   media bucket's list.
-- Preview deployments (e.g. `*.vercel.app`) are **not** covered. Give previews their own buckets
+- Cloudflare previews use separate origins and are outside the production allowlist. Give previews their own buckets
   and token rather than widening production CORS to wildcard origins.
 - Do not add `GET`: presigned reads are rendered as `<img src>`, which does not need CORS.
 - If section 0 is _not_ fixed, the browser would also need to send checksum headers; fix the
@@ -173,7 +173,7 @@ Notes:
 ## 4. Order of operations
 
 1. Create the four active buckets (section 2).
-2. Connect `media.gamerperu.com` to `gamerperu-public-media`.
+2. Connect `cdn.gamerperu.com` to `gamerperu-public-media`.
 3. Apply CORS on the proofs and public-media buckets.
 4. Add lifecycle rules.
 5. Create the scoped R2 API token; copy the Access Key ID and Secret (the secret is shown once).
@@ -206,7 +206,7 @@ the copy.
 
 ## 6. Smoke test after deploy
 
-1. Open a product page: images load from `https://media.gamerperu.com/...`.
+1. Open a product page: images load from `https://cdn.gamerperu.com/...`.
 2. Place a test order with Yape/Plin: the QR renders (private bucket 4 via presigned GET).
 3. Upload a proof image on the confirmation page. In the browser DevTools Network tab the
    `PUT` to `gamerperu-private-proofs.<account>.r2.cloudflarestorage.com` must return **200**,

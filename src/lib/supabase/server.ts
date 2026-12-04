@@ -7,7 +7,7 @@ import { publicEnv } from "@/config/public-env";
  * Creates a request-scoped Supabase client for Server Components, Server Actions,
  * and Route Handlers.
  *
- * Must be created per-request on Vercel; module-level singletons are strictly forbidden.
+ * Must be created per request; module-level singletons are strictly forbidden.
  */
 export async function createServerSupabaseClient() {
   const cookieStore = await cookies();

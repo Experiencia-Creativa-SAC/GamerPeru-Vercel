@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { searchPdpAccessoriesAction } from "@/lib/admin/catalog/pdp-actions";

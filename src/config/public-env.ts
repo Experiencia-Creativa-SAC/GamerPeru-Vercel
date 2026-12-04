@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizePublicCdnBase } from "@/lib/media/legacy-image-request";
 
 /**
  * Public client-accessible environment schema.
@@ -6,7 +7,11 @@ import { z } from "zod";
  */
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_CDN_URL: z.string().url().default("http://localhost:3000/media"),
+  NEXT_PUBLIC_CDN_URL: z
+    .string()
+    .url()
+    .default("http://localhost:3000/media")
+    .transform(normalizePublicCdnBase),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().default("http://127.0.0.1:54321"),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).default("sb_publishable_placeholder_key"),
   NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
@@ -78,13 +83,8 @@ function parsePublicEnv(): PublicEnv {
       NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
       NEXT_PUBLIC_WHATSAPP_NUMBER: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,
     },
-    // VERCEL (Vercel) and GP_DEPLOY_TARGET (set by open-next.config.ts for Cloudflare builds) never
-    // reach the browser bundle, so the check runs where it can stop a bad deployment and local
-    // builds (including `next start`) keep defaults.
-    {
-      requireDeploymentValues:
-        process.env.VERCEL === "1" || process.env.GP_DEPLOY_TARGET === "cloudflare",
-    }
+    // OpenNext sets the target during the Worker build. Plain local Next.js builds keep defaults.
+    { requireDeploymentValues: process.env.GP_DEPLOY_TARGET === "cloudflare" }
   );
 }
 

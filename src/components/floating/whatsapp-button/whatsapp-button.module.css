@@ -2,8 +2,6 @@
   position: fixed;
   right: var(--space-5);
   bottom: calc(var(--space-5) + var(--floating-stack-offset, 0px));
-  /* Rises with the product page sticky buy bar instead of sitting under it. */
-  transition: bottom var(--motion-duration-moderate) var(--motion-easing-snappy);
   z-index: 70;
   display: inline-flex;
   align-items: center;
@@ -24,6 +22,23 @@
 .button:focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    /* Keep the button above the sticky buy bar while it moves. */
+    transition:
+      bottom var(--motion-duration-moderate) var(--motion-easing-snappy),
+      transform var(--motion-duration-fast) var(--motion-easing-snappy);
+  }
+
+  .button:hover {
+    transform: translateY(-2px);
+  }
+
+  .button:active {
+    transform: scale(0.96);
+  }
 }
 
 @media (max-width: 639px) {

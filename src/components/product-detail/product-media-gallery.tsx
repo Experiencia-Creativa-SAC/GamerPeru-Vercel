@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import Image from "next/image";
-import { AnimatePresence, m, type Variants } from "framer-motion";
+import Image from "@/components/media/public-image";
+import { AnimatePresence, m, useReducedMotion, type Variants } from "framer-motion";
 import { ChevronLeft, ChevronRight, Package, Video } from "lucide-react";
 import { DomeButton, Icon } from "@/components/ui";
 import type { ProductMediaItem, ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
+import { useHydrated } from "./use-hydrated";
 import styles from "./product-media-gallery.module.css";
 
 export interface ProductMediaGalleryProps {
@@ -236,6 +237,8 @@ export function ProductMediaGallery({
   productName,
   brandName,
 }: ProductMediaGalleryProps): React.JSX.Element {
+  const hydrated = useHydrated();
+  const reduceMotion = useReducedMotion();
   const eligibleGallery = useMemo(
     () => buildEligibleGallery(media, primaryMedia, selectedVariant.id),
     [media, primaryMedia, selectedVariant.id]
@@ -370,6 +373,16 @@ export function ProductMediaGallery({
   const stageClassName = `${styles.mainStage} ${
     activeMediaType === "video" ? styles.mainStageVideo : styles.mainStageImage
   }`;
+  const stageImage = activeMediaUrl && activeMediaType === "image" && (
+    <Image
+      src={activeMediaUrl}
+      alt={activeAltText}
+      fill
+      priority={isLcpImage}
+      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 52vw, 760px"
+      className={styles.mainImage}
+    />
+  );
 
   return (
     <div className={styles.galleryContainer} data-testid="product-media-gallery">
@@ -380,27 +393,24 @@ export function ProductMediaGallery({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
       >
-        {activeMediaUrl && activeMediaType === "image" ? (
-          <AnimatePresence initial={false} custom={direction}>
-            <m.div
-              key={activeMedia?.mediaAssetId}
-              className={styles.stageSlide}
-              custom={direction}
-              variants={STAGE_VARIANTS}
-              initial="enter"
-              animate="center"
-              exit="exit"
-            >
-              <Image
-                src={activeMediaUrl}
-                alt={activeAltText}
-                fill
-                priority={isLcpImage}
-                sizes="(max-width: 768px) 100vw, (max-width: 1280px) 52vw, 760px"
-                className={styles.mainImage}
-              />
-            </m.div>
-          </AnimatePresence>
+        {stageImage ? (
+          hydrated && reduceMotion ? (
+            <div className={styles.stageSlide}>{stageImage}</div>
+          ) : (
+            <AnimatePresence initial={false} custom={direction}>
+              <m.div
+                key={activeMedia?.mediaAssetId}
+                className={styles.stageSlide}
+                custom={direction}
+                variants={STAGE_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+              >
+                {stageImage}
+              </m.div>
+            </AnimatePresence>
+          )
         ) : activeMediaUrl && activeMediaType === "video" ? (
           <video
             src={activeMediaUrl}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 
 export interface HomeImageProps {
   /** Missing until the operator uploads the image; the slot then collapses to its surface. */

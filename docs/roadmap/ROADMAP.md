@@ -79,7 +79,7 @@ Integrado en `70188e1` (cola de verificación, aprobación, rechazo, reembolso e
 - [ ] Aplicar la migración `0022` en Supabase alojado antes del deploy.
 - [ ] Medir con `wrangler tail` / Observability: subir cinco fotos, publicar y abrir la PDP sin `exceededCpu`.
 - [ ] Comprobar el objeto publicado: sin EXIF, máximo 2400 px y `Cache-Control` immutable.
-- [ ] Dominio R2 `media.gamerperu.com` activo y `NEXT_PUBLIC_CDN_URL` correcto.
+- [ ] Dominio R2 `cdn.gamerperu.com` activo y `NEXT_PUBLIC_CDN_URL` correcto.
 - [ ] CORS del bucket con PUT desde el dominio principal y `www`.
 - [ ] Retirar la configuración HMAC de medios y la variable de staging.
 - [ ] Confirmar que llegaron a producción el arreglo de acciones rápidas en móvil y el filtro `pending=issues` del dashboard (GP-054).

@@ -14,7 +14,7 @@ describe("GP-005 Smoke Tests", () => {
   it("validates real public environment parser against valid and invalid payloads", () => {
     const valid = validatePublicEnv({
       NEXT_PUBLIC_SITE_URL: "https://gamerperu.com",
-      NEXT_PUBLIC_CDN_URL: "https://media.gamerperu.com",
+      NEXT_PUBLIC_CDN_URL: "https://cdn.gamerperu.com",
       NEXT_PUBLIC_SUPABASE_URL: "https://xyzcompany.supabase.co",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_token_123",
     });
@@ -31,7 +31,7 @@ describe("GP-005 Smoke Tests", () => {
   describe("public environment on deployments", () => {
     const deployed = {
       NEXT_PUBLIC_SITE_URL: "https://gamerperu.com",
-      NEXT_PUBLIC_CDN_URL: "https://media.gamerperu.com",
+      NEXT_PUBLIC_CDN_URL: "https://cdn.gamerperu.com",
       NEXT_PUBLIC_SUPABASE_URL: "https://xyzcompany.supabase.co",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_token_123",
     };

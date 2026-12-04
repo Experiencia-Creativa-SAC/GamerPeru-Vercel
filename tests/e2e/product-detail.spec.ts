@@ -62,10 +62,16 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
 
     // Specs highlights grid, plus the full table inside the "Especificaciones" accordion
     await expect(page.getByTestId("pdp-spec-grid")).toBeVisible();
-    await page.getByTestId("pdp-accordion-especificaciones").click();
-    const specsSection = page.getByTestId("hardware-specifications");
+    const accordion = page.getByRole("button", { name: "Especificaciones", exact: true });
+    const specsSection = page.getByRole("table", { name: "Especificaciones técnicas" });
+    await expect(specsSection).toHaveCount(0);
+    await accordion.click();
+    await expect(accordion).toHaveAttribute("aria-expanded", "true");
     await expect(specsSection).toBeVisible();
-    await expect(specsSection).toContainText("Especificaciones Técnicas");
+    await expect(specsSection).toContainText("PAW3395");
+    await accordion.press("Enter");
+    await expect(accordion).toHaveAttribute("aria-expanded", "false");
+    await expect(specsSection).toHaveCount(0);
 
     // Static Payment Trust Box
     const trustBox = page.getByTestId("payment-trust-box");
@@ -163,6 +169,27 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("wishlist hydrates and accepts keyboard input with reduced motion", async ({ page }) => {
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /hydration|hydrated but/i.test(message.text())) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/productos/mouse-pro-mod-01");
+
+    const wishlist = page
+      .getByTestId("product-commerce-panel")
+      .getByRole("button", { name: "Añadir Mouse Pro Mod 01 a favoritos" });
+    await expect(wishlist).toHaveAttribute("tabindex", "0");
+    await wishlist.focus();
+    await expect(wishlist).toBeFocused();
+    await wishlist.press("Enter");
+    await expect(page.getByText("Inicia sesión para guardar tus favoritos.")).toBeVisible();
+    expect(hydrationErrors).toEqual([]);
+  });
+
   test("H: operates normally under prefers-reduced-motion: reduce", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/productos/mouse-pro-mod-01");
@@ -178,6 +205,13 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
 
     // Verify gallery update
     await expect.poll(() => settledStageSrc(page)).toMatch(/variant-white/);
+
+    const whatsapp = page.getByRole("link", { name: "Escríbenos por WhatsApp" });
+    await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+    await whatsapp.focus();
+    await expect(whatsapp).toBeFocused();
+    await expect(whatsapp).toHaveCSS("opacity", "1");
+    await expect(whatsapp).toHaveCSS("transform", "none");
 
     // Verify accessibility audit remains clean under reduced motion
     const results = await new AxeBuilder({ page })

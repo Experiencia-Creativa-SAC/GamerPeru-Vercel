@@ -1,4 +1,5 @@
 import React from "react";
+import PublicImage from "@/components/media/public-image";
 import { ProductQuickView } from "@/components/admin/products/product-quick-view";
 import Link from "@/components/app-link";
 import {
@@ -319,8 +320,7 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
                     <td>
                       <div className={styles.mediaThumb}>
                         {thumbnailUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
+                          <PublicImage
                             src={thumbnailUrl}
                             alt={item.primaryMediaAlt ?? ""}
                             width={48}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m, type Variants } from "framer-motion";

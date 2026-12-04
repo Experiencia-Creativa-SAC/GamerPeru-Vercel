@@ -10,7 +10,6 @@ import {
   type CommerceHeroProjection,
 } from "@/components/product-detail";
 import { PdpReviews } from "@/components/product-detail/pdp-reviews";
-import { PDP_SPEC_GRID_LIMIT } from "@/components/product-detail/pdp-spec-grid";
 import { PdpTechnicalDetails } from "@/components/product-detail/pdp-technical-details";
 import { EMPTY_PRODUCT_PDP_CONFIG, projectPdpVariants } from "@/lib/catalog/product-pdp-config";
 import { getPreviewExtras } from "@/components/product-detail/pdp-preview-extras";
@@ -124,11 +123,6 @@ export default async function ProductDetailPage({
             <PdpTechnicalDetails
               config={pdpConfig}
               specRows={specRows}
-              highlightedKeys={
-                pdpConfig.highlightsEnabled !== false
-                  ? specRows.slice(0, PDP_SPEC_GRID_LIMIT).map((row) => row.key)
-                  : []
-              }
               previewContents={previewExtras?.packageContents}
             />
           }

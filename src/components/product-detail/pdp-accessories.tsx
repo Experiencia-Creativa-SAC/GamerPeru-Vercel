@@ -15,7 +15,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/media/public-image";
 import { Icon } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils/currency";
 import styles from "./pdp-accessories.module.css";
