@@ -163,6 +163,27 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
     expect(results.violations).toEqual([]);
   });
 
+  test("wishlist hydrates and accepts keyboard input with reduced motion", async ({ page }) => {
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /hydration|hydrated but/i.test(message.text())) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/productos/mouse-pro-mod-01");
+
+    const wishlist = page
+      .getByTestId("product-commerce-panel")
+      .getByRole("button", { name: "Añadir Mouse Pro Mod 01 a favoritos" });
+    await expect(wishlist).toHaveAttribute("tabindex", "0");
+    await wishlist.focus();
+    await expect(wishlist).toBeFocused();
+    await wishlist.press("Enter");
+    await expect(page.getByText("Inicia sesión para guardar tus favoritos.")).toBeVisible();
+    expect(hydrationErrors).toEqual([]);
+  });
+
   test("H: operates normally under prefers-reduced-motion: reduce", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/productos/mouse-pro-mod-01");

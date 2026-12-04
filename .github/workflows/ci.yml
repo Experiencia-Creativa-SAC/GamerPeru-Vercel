@@ -68,6 +68,16 @@ jobs:
         env:
           DATABASE_URL: ""
 
+      - name: Start isolated PostgreSQL for the build
+        id: test-db
+        run: pnpm exec supabase db start
+
+      - name: Apply application migrations to the test database
+        run: pnpm db:migrate
+        env:
+          GAMERPERU_MIGRATION_ENV: local
+          DATABASE_MIGRATION_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres"
+
       - name: Run Next.js Build
         run: pnpm build
         env:
@@ -76,6 +86,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321"
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder_key"
           DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres"
+
+      - name: Stop the test database
+        if: always() && steps.test-db.outcome == 'success'
+        run: pnpm supabase:stop
 
   catalog-gate:
     name: Catalog Gate
