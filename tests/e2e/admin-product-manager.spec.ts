@@ -881,7 +881,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     await expect(varSetPrimaryBtn).toBeDisabled();
     await expect(varSetPrimaryBtn).toHaveAttribute(
       "title",
-      "Las imágenes de variante no pueden ser asignadas como principal global"
+      "Las fotos de una variante no pueden ser la principal"
     );
 
     // 2. Global secondary media button is enabled
@@ -894,7 +894,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     // 3. Click Set Primary and verify authoritative persistence
     await globalSetPrimaryBtn.click();
     await expect(page.locator('[data-testid="media-op-success"]')).toContainText(
-      "Imagen principal actualizada exitosamente"
+      "Foto principal actualizada"
     );
 
     // Database verification: primary_media_id is now mediaAsset2Id
@@ -951,7 +951,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     // Modal closes and success notification appears
     await expect(modal).not.toBeVisible();
     await expect(page.locator('[data-testid="media-op-success"]')).toContainText(
-      "Texto alternativo actualizado exitosamente"
+      "Texto alternativo actualizado"
     );
 
     // Database verification: MediaAsset authoritative alt_text updated
@@ -982,15 +982,13 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     const moveUpBtn1 = page.locator(
       `[data-testid="btn-move-up-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.productMediaId1}"]`
     );
-    await expect(moveDownBtn1).toHaveAttribute("aria-label", "Mover hacia abajo");
-    await expect(moveUpBtn1).toHaveAttribute("aria-label", "Mover hacia arriba");
+    await expect(moveDownBtn1).toHaveAttribute("aria-label", "Mover después");
+    await expect(moveUpBtn1).toHaveAttribute("aria-label", "Mover antes");
     await expect(moveUpBtn1).toBeDisabled(); // First item cannot move up
 
     // 2. Move item 1 down
     await moveDownBtn1.click();
-    await expect(page.locator('[data-testid="media-op-success"]')).toContainText(
-      "Orden de medios actualizado exitosamente"
-    );
+    await expect(page.locator('[data-testid="media-op-success"]')).toContainText("Orden guardado");
 
     // 3. Database verification: display_order updated atomically
     const orderRows = await sql`
@@ -1032,7 +1030,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     await expect(varModal).not.toBeVisible();
     await expect(page.locator('[data-testid="media-op-success"]')).toContainText(
-      "Asociación de variante actualizada exitosamente"
+      "Variante de la foto actualizada"
     );
 
     const pm2Row = await sql`
@@ -1054,7 +1052,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     await expect(varModal).not.toBeVisible();
     await expect(page.locator('[data-testid="media-op-success"]')).toContainText(
-      "Asociación de variante actualizada exitosamente"
+      "Variante de la foto actualizada"
     );
 
     const pm3Row = await sql`
