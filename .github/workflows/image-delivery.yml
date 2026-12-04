@@ -4,7 +4,13 @@ on:
   pull_request:
     branches: [main, feat/cloudflare-workers]
   push:
-    branches: [main, feat/cloudflare-workers]
+    branches:
+      [
+        main,
+        feat/cloudflare-workers,
+        codex/entrega-estatica-imagenes,
+        codex/main-sin-cloudflare-images,
+      ]
   merge_group:
 
 permissions:
