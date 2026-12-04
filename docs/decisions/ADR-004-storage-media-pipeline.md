@@ -30,7 +30,7 @@ Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Me
 
 1. **Public Media Bucket (`gamerperu-public-media`)**:
    - Stores catalog product photos, brand logos, 3D renders, and editorial Product Story media.
-   - Connected to public media domain (`media.gamerperu.com`).
+   - Connected to public media domain (`cdn.gamerperu.com`).
    - The public pipeline precomputes WebP variants and serves them directly from R2. The responsive image index records the actual widths. A failed or unavailable variant falls back to the original.
    - Sharp runs outside the Worker. The Cloudflare Images binding and URL transformations stay disabled.
    - Immutable images carry `Cache-Control: public, max-age=31536000, immutable`. The variant index uses a short cache lifetime so new variants become available promptly.
@@ -57,7 +57,7 @@ Adopt **Cloudflare R2 (S3-Compatible Object Storage)** with **Cloudflare Edge Me
 ## Security / SEO / Performance Impact
 
 - **Security**: Complete physical and logical separation of sensitive customer payment proofs from public marketing assets.
-- **SEO**: Product images delivered from a clean, custom media subdomain (`media.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
+- **SEO**: Product images delivered from a clean, custom media subdomain (`cdn.gamerperu.com`) with descriptive semantic URLs and fast LCP loading.
 - **Performance**: Edge caching and AVIF/WebP compression drastically reduce bandwidth and mobile payload sizes.
 
 ## Migration / Reversal

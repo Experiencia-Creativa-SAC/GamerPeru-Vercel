@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import { normalizePublicCdnBase } from "./src/lib/media/normalize-public-cdn-base";
 
-// Exposes the wrangler.jsonc bindings (IMAGES, R2, Durable Objects) to `next dev` through
+// Exposes the wrangler.jsonc bindings (R2, Durable Objects) to `next dev` through
 // getCloudflareContext(), so local development runs against the same interfaces as the Worker.
 if (process.env.NODE_ENV === "development") {
   void initOpenNextCloudflareForDev();
@@ -38,7 +39,7 @@ const securityHeaders = [
  * that bucket changes, instead of requiring a hardcoded hostname per environment.
  */
 function resolveCdnRemotePattern() {
-  const raw = process.env.NEXT_PUBLIC_CDN_URL?.trim();
+  const raw = normalizePublicCdnBase(process.env.NEXT_PUBLIC_CDN_URL ?? "");
   if (!raw) return null;
 
   try {
@@ -78,7 +79,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "media.gamerperu.com",
+        hostname: "cdn.gamerperu.com",
         port: "",
         pathname: "/**",
         search: "",

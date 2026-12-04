@@ -62,13 +62,14 @@ Véanse [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/
    transformación de imágenes que pertenezca a GamerPerú. Consulta el contador en
    **Images → Transformations** antes y después del lanzamiento, sin invocar una URL de
    transformación para probarlo.
-4. `/_next/image` y `/fotos` seguirán atendiendo HTML antiguo. Una página que ya contenga una
-   URL absoluta de `media.gamerperu.com` requiere conservar ese host mientras haya cachés
-   antiguas. Si sigue sin resolver, configura un alias autorizado en
-   **R2 Object Storage → gamerperu-public-media → Settings → Custom Domains → Add** para
-   `media.gamerperu.com`. Espera estado **Active** y valida `GET` sobre una foto pública
-   conocida, la misma ruta en `cdn.gamerperu.com` y los headers de caché. El código nuevo
-   sigue emitiendo `cdn.gamerperu.com`. El bucket de comprobantes queda fuera de estos dominios.
+4. Conserva `/_next/image` y `/fotos` para el HTML antiguo. Identifica primero los enlaces
+   absolutos a `media.gamerperu.com` que estén en datos públicos y comprueba que los objetos
+   existan en `cdn.gamerperu.com`. Migra únicamente esas referencias tras revisar el inventario.
+   Las claves de objeto relativas ya usan el CDN actual. Si hay enlaces externos o HTML en
+   caché con el host antiguo, propone añadirlo como dominio del bucket ya público
+   `gamerperu-public-media`. Aplica el cambio de DNS solo tras la aprobación. Comprueba
+   HTTPS activo, la misma imagen en ambos hosts y los headers de caché. Mantén los buckets
+   privados fuera de ambos dominios y deja desactivadas las transformaciones.
 
 Véanse [Transform via URL](https://developers.cloudflare.com/images/optimization/transformations/url/),
 [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/)
@@ -155,3 +156,44 @@ Véase [credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/).
    una regresión crítica del catálogo, errores de imágenes sostenidos o pérdida de acceso
    privado, restaura el UUID aprobado con la misma comprobación, detén el workflow de variantes
    si causó el incidente y vuelve a confirmar tráfico y métricas. Conserva objetos e índice de R2.
+
+## Despliegue gradual de imágenes
+
+- Carga el commit integrado y revisado con el comando de Workers Builds que solo ejecuta
+  `versions upload`. Compara la etiqueta SHA completa y los nombres y tipos de los bindings
+  de la candidata con la versión activa. Verifica la presencia de las variables requeridas,
+  el valor público `NEXT_PUBLIC_CDN_URL=https://cdn.gamerperu.com` y la ausencia de `IMAGES`
+  sin imprimir valores de secretos. Confirma que el índice contiene los identificadores de
+  las 4.503 entradas iniciales y registra el resultado de la primera corrida de Sharp.
+- Antes de mover tráfico, ejecuta la comprobación de solo lectura de la candidata y del
+  respaldo. Verifica también los bindings de la versión que ya sirve producción. Mantén
+  los builds por push y las URLs públicas de versión desactivados.
+- Tras la autorización de producción, conserva la versión activa como control y asigna
+  a la candidata **5 %, 25 %, 50 % y 100 %**, una etapa a la vez. Ejemplo para la primera
+  etapa, después de los controles anteriores:
+
+  ```powershell
+  pnpm exec wrangler versions deploy <VERSION_ACTIVA>@95% <CANDIDATA>@5% --name gamerperu-vercel
+  ```
+
+  Usa la credencial autorizada para modificar tráfico solo en este comando. Consulta
+  `wrangler deployments status` tras cada cambio y registra porcentaje, hora y UUID.
+  Mide la línea base en los 30 minutos anteriores. Mantén cada etapa parcial al menos
+  20 minutos y espera al menos 100 solicitudes dinámicas de la candidata para comparar
+  métricas por versión. En el 100 %, observa al menos 60 minutos. Con muestra insuficiente
+  o métricas atrasadas, mantén la etapa y completa una prueba sintética del catálogo.
+
+- Avanza cuando los 5xx de la candidata se mantengan por debajo de **0,5 %** y no excedan
+  a la versión de control en más de **0,2 puntos porcentuales**. La latencia p95 del Worker
+  y el tiempo p95 de las imágenes de la muestra deben quedar dentro de **20 %** de la
+  línea base. Comprueba que catálogo y ficha muestren las imágenes, que las rutas antiguas
+  respondan como se espera y que el contador de transformaciones siga en **0** en el
+  intervalo observado.
+- Si aparece una transformación, una regresión crítica de imágenes o acceso privado,
+  restaura inmediatamente el respaldo autorizado con `pnpm cf:deploy <UUID_RESPALDO> <SHA_RESPALDO>`.
+  Ante errores o latencia por encima de los límites durante dos ventanas consecutivas
+  de cinco minutos, restaura el respaldo y repite las comprobaciones de red y métricas.
+  Si el publicador causó el incidente, pausa su variable de activación y conserva el
+  índice y los objetos para la investigación.
+
+Véase [despliegues graduales de Workers](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/).

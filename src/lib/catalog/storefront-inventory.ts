@@ -7,7 +7,7 @@ import "server-only";
  *
  * Product photos: drop each file at `public${imagePlaceholder}` (e.g.
  * public/media/productos/atk-a9-plus-2-0-black.jpg). `/media` is the local
- * CDN root, so the same object key works against media.gamerperu.com later.
+ * CDN root, so the same object key works against cdn.gamerperu.com later.
  */
 
 export type InventoryCategorySlug = "mouses" | "mousepads" | "accesorios";

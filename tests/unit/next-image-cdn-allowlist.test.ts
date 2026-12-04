@@ -37,19 +37,25 @@ describe("next/image allowlist for the media CDN", () => {
     process.env.NEXT_PUBLIC_CDN_URL = "https://cdn.example.com/bucket";
     const patterns = await loadPatterns();
     const hosts = patterns.map((p) => p.hostname);
-    expect(hosts).toContain("media.gamerperu.com");
+    expect(hosts).toContain("cdn.gamerperu.com");
     expect(hosts).toContain("cdn.example.com");
+  });
+
+  it("maps the legacy production origin to the current CDN", async () => {
+    process.env.NEXT_PUBLIC_CDN_URL = "https://media.gamerperu.com/";
+    const patterns = await loadPatterns();
+    expect(patterns.map((p) => p.hostname)).not.toContain("media.gamerperu.com");
   });
 
   it("does not add a pattern when no CDN is configured", async () => {
     delete process.env.NEXT_PUBLIC_CDN_URL;
     const patterns = await loadPatterns();
-    expect(patterns.map((p) => p.hostname)).toEqual(["media.gamerperu.com"]);
+    expect(patterns.map((p) => p.hostname)).toEqual(["cdn.gamerperu.com"]);
   });
 
   it("ignores a malformed CDN value instead of breaking the build", async () => {
     process.env.NEXT_PUBLIC_CDN_URL = "not a url";
     const patterns = await loadPatterns();
-    expect(patterns.map((p) => p.hostname)).toEqual(["media.gamerperu.com"]);
+    expect(patterns.map((p) => p.hostname)).toEqual(["cdn.gamerperu.com"]);
   });
 });

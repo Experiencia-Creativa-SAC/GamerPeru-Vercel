@@ -100,7 +100,7 @@ This document defines the canonical technology architecture for **Gamer Perú** 
 ```mermaid
 graph TD
     User([Shopper / Customer]) -->|HTTPS gamerperu.com| CFWorker[Cloudflare Worker]
-    User -->|HTTPS media.gamerperu.com| CFEdge[Cloudflare Edge CDN]
+    User -->|HTTPS cdn.gamerperu.com| CFEdge[Cloudflare Edge CDN]
     Admin([Staff / Super Admin]) -->|HTTPS gamerperu.com| CFWorker
 
     subgraph "Application Runtime (Next.js 16 via OpenNext)"
@@ -296,7 +296,7 @@ graph LR
 ## 14. Public Media Storage
 
 - **Storage Provider**: **Cloudflare R2** with **Cloudflare Edge CDN** (ADR-004).
-- **Bucket**: `gamerperu-public-media` (Served via `media.gamerperu.com`).
+- **Bucket**: `gamerperu-public-media` (Served via `cdn.gamerperu.com`).
 - **Image Optimization**: Public WebP variants are written to R2 before use. The responsive delivery release reads a versioned index of measured widths and uses the original when a variant is unavailable. Sharp runs in GitHub Actions. Keep Cloudflare Images Transformations disabled and monitor for unexpected use.
 - **Caching**: `Cache-Control: public, max-age=31536000, immutable` for immutable hashed assets.
 - **Supabase Storage Boundary**: Supabase Storage is explicitly **NOT** used for the product catalog.
@@ -326,7 +326,7 @@ graph LR
 ## 17. Caching Architecture
 
 - **Application Route & Page Caching**: Next.js uses OpenNext's regional cache and R2 incremental cache. Durable Objects coordinate on-demand invalidation and ISR.
-- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `media.gamerperu.com`.
+- **Media Caching**: Product imagery and static assets are cached at the Cloudflare Edge CDN via `cdn.gamerperu.com`.
 - **Authoritative Dynamic Boundary**: Cart calculations, checkout availability, inventory reservations, customer account data, and admin interfaces are strictly excluded from caching (`Cache-Control: no-store`).
 - **Checkout Invariant**: Checkout always queries the database directly with row-level locks before confirming an order.
 
