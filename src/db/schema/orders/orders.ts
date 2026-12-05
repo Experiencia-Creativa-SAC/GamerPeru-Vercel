@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -13,6 +14,7 @@ import {
 import { generateUuidV7 } from "../../utils/uuid";
 import { customerProfiles } from "../identity/customer-profiles";
 import { orderStatusEnum } from "./enums";
+import type { WhatsAppOrderDetails } from "@/lib/checkout/types";
 
 /**
  * Orders Entity
@@ -46,6 +48,7 @@ export const orders = pgTable(
     totalCents: integer("total_cents").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("PEN"),
     customerNotes: text("customer_notes"),
+    whatsappDetails: jsonb("whatsapp_details").$type<WhatsAppOrderDetails>(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: varchar("cancel_reason", { length: 255 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

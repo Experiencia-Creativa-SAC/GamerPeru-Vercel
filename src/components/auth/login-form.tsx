@@ -40,6 +40,7 @@ export function LoginForm() {
   const isReset = searchParams.get("reset") === "true";
   const isSignedOut = searchParams.get("signed_out") === "true";
   const hasOAuthError = searchParams.get("oauth_error") === "true";
+  const destination = searchParams.get("next") === "/checkout" ? "/checkout" : POST_LOGIN_PATH;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -99,9 +100,9 @@ export function LoginForm() {
       }
 
       setWelcomeName(greetingName(data.user));
-      router.prefetch(POST_LOGIN_PATH);
+      router.prefetch(destination);
       redirectTimer.current = setTimeout(() => {
-        router.push(POST_LOGIN_PATH);
+        router.push(destination);
         router.refresh();
       }, WELCOME_PAUSE_MS);
     } catch (err) {

@@ -41,6 +41,7 @@ export type CartDatabaseRow = Cart;
 export type CartItemDatabaseRow = CartItem;
 
 export interface CartHydrationLine {
+  weightGrams?: number | null;
   variantId: string;
   sku: string;
   priceCents: number;

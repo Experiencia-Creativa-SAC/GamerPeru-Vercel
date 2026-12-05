@@ -25,6 +25,7 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       ["overview", "/admin", null],
       ["orders", "/admin/orders", "orders:manage"],
       ["payment-verification", "/admin/pagos", "orders:verify"],
+      ["delivery-settings", "/admin/entregas", "staff:manage"],
       ["inventory", "/admin/inventario", "inventory:manage"],
       ["products", "/admin/products", "catalog:manage"],
       ["ai-product-assistant", "/admin/products/ai-import", "catalog:ai_research"],
@@ -89,7 +90,7 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
     ]);
   });
 
-  it("shows the team screen only with staff:manage", () => {
+  it("shows the team and delivery settings only with staff:manage", () => {
     const operational = new Set<PermissionName>([
       "catalog:manage",
       "catalog:publish",
@@ -100,9 +101,12 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       "support:review_rma",
     ]);
     expect(getAdminNavigation(operational).map((item) => item.href)).not.toContain("/admin/equipo");
+    expect(getAdminNavigation(operational).map((item) => item.href)).not.toContain(
+      "/admin/entregas"
+    );
     expect(
       getAdminNavigation(new Set<PermissionName>(["staff:manage"])).map((item) => item.href)
-    ).toEqual(["/admin", "/admin/equipo"]);
+    ).toEqual(["/admin", "/admin/entregas", "/admin/equipo"]);
   });
 });
 
@@ -114,7 +118,7 @@ describe("Admin navigation sections", () => {
 
   it("groups destinations into four sections in display order", () => {
     expect(shape()).toEqual([
-      ["Operaciones", ["Inicio", "Pedidos", "Pagos", "Inventario"]],
+      ["Operaciones", ["Inicio", "Pedidos", "Pagos", "Entregas", "Inventario"]],
       ["Catálogo", ["Productos", "Importar con IA", "Reseñas", "Categorías y marcas"]],
       ["Tienda online", ["Página de inicio", "Menú y navegación"]],
       ["Administración", ["Equipo", "Inteligencia artificial"]],

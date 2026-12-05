@@ -53,7 +53,8 @@ export interface RequestFingerprintInput {
   shippingMethodCode: string;
   paymentMethodCode: string;
   customerEmail: string;
-  deliveryAddress: CheckoutDeliveryAddressInput;
+  deliveryAddress: CheckoutDeliveryAddressInput | null;
+  whatsapp?: unknown;
 }
 
 function deterministicStringify(obj: unknown): string {
@@ -84,8 +85,10 @@ export function computeRequestFingerprint(input: RequestFingerprintInput, secret
   const normalizedShipping = input.shippingMethodCode.trim();
   const normalizedPayment = input.paymentMethodCode.trim();
 
-  let addressPayload: Record<string, unknown>;
-  if (input.deliveryAddress.mode === "SAVED_ADDRESS") {
+  let addressPayload: Record<string, unknown> | null;
+  if (!input.deliveryAddress) {
+    addressPayload = null;
+  } else if (input.deliveryAddress.mode === "SAVED_ADDRESS") {
     addressPayload = {
       mode: "SAVED_ADDRESS",
       addressId: input.deliveryAddress.addressId.trim(),
@@ -112,6 +115,7 @@ export function computeRequestFingerprint(input: RequestFingerprintInput, secret
     paymentMethodCode: normalizedPayment,
     customerEmail: normalizedEmail,
     deliveryAddress: addressPayload,
+    ...(input.whatsapp ? { whatsapp: input.whatsapp } : {}),
   };
 
   const serialized = deterministicStringify(payloadObject);

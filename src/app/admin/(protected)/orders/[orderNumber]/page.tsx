@@ -10,6 +10,8 @@ import { ORDER_STATUSES, PAYMENT_STATUSES, SHIPMENT_STATUSES } from "../order-st
 import { OrderActivity } from "./order-activity";
 import { OrderCancellation } from "./order-cancellation";
 import { OrderFulfillment } from "./order-fulfillment";
+import { ReceivedAdvance } from "./received-advance";
+import { DELIVERY_NAMES, addressSearch, googleMapsLink } from "@/lib/checkout/delivery";
 import { formatLimaDateTime, formatStoredAmount } from "./order-detail-format";
 import styles from "./order-detail.module.css";
 
@@ -92,9 +94,11 @@ function Unavailable() {
 function DetailBody({
   detail,
   itemPreviews,
+  canVerifyPayment,
 }: {
   detail: AdminOrderDetail;
   itemPreviews: AdminOrderItemPreview[];
+  canVerifyPayment: boolean;
 }) {
   const { order, contact, items, address, pricing, payment, refunds, shipments } = detail;
   const moneyConflict = detail.integrityIssues.some(
@@ -237,6 +241,33 @@ function DetailBody({
           </Section>
 
           <Section title="Envíos">
+            {detail.whatsappDetails && (
+              <dl className={styles.factGrid}>
+                <Fact label="Modalidad">{DELIVERY_NAMES[detail.whatsappDetails.modality]}</Fact>
+                {detail.whatsappDetails.rateDistrict && (
+                  <Fact label="Sector tarifario">{detail.whatsappDetails.rateDistrict}</Fact>
+                )}
+                <Fact label="Fecha estimada">
+                  {detail.whatsappDetails.estimatedDate ?? "Por coordinar"}
+                </Fact>
+                {detail.whatsappDetails.provinceDestination && (
+                  <Fact label="Destino y agencia">
+                    {Object.values(detail.whatsappDetails.provinceDestination).join(" · ")}
+                  </Fact>
+                )}
+                {address && (
+                  <Fact label="Ubicación">
+                    <a
+                      href={googleMapsLink(addressSearch(address))}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Abrir Google Maps
+                    </a>
+                  </Fact>
+                )}
+              </dl>
+            )}
             {shipments.length === 0 ? (
               <p className={styles.muted}>Sin envío registrado.</p>
             ) : (
@@ -274,7 +305,10 @@ function DetailBody({
         <Stagger className={styles.sideColumn}>
           <Section title="Contacto de compra">
             <dl className={styles.factGrid}>
-              <Fact label="Correo electrónico">{contact.customerEmail}</Fact>
+              {detail.whatsappDetails && (
+                <Fact label="Nombre">{detail.whatsappDetails.contactName}</Fact>
+              )}
+              <Fact label="Correo electrónico">{contact.customerEmail || "Sin correo"}</Fact>
               <Fact label="Teléfono">{contact.customerPhone}</Fact>
               {order.customerNote && (
                 <Fact label="Nota de compra">
@@ -294,15 +328,80 @@ function DetailBody({
                   {formatStoredAmount(pricing.discountCents, pricing.currency)}
                 </Fact>
                 <Fact label="Envío">
-                  {formatStoredAmount(pricing.shippingCents, pricing.currency)}
+                  {detail.whatsappDetails?.shippingCents === null
+                    ? "Transporte por cotizar"
+                    : formatStoredAmount(pricing.shippingCents, pricing.currency)}
                 </Fact>
+                {detail.whatsappDetails?.modality === "PROVINCES" && (
+                  <Fact label="Traslado hasta la agencia">
+                    {formatStoredAmount(
+                      detail.whatsappDetails.agencyTransferCents,
+                      pricing.currency
+                    )}
+                  </Fact>
+                )}
                 <Fact label="Total">
-                  <strong>{formatStoredAmount(pricing.totalCents, pricing.currency)}</strong>
+                  <strong>
+                    {formatStoredAmount(pricing.totalCents, pricing.currency)}
+                    {detail.whatsappDetails?.shippingCents === null
+                      ? " + transporte por cotizar"
+                      : ""}
+                  </strong>
                 </Fact>
                 <Fact label="Moneda">{pricing.currency}</Fact>
               </dl>
             ) : (
               <Unavailable />
+            )}
+            {detail.whatsappDetails && (
+              <>
+                <dl className={styles.factGrid}>
+                  {detail.whatsappDetails.baseLogisticsCents !== undefined && (
+                    <Fact label="Coste logístico base de referencia">
+                      {detail.whatsappDetails.baseLogisticsCents === null
+                        ? "Por coordinar"
+                        : formatStoredAmount(
+                            detail.whatsappDetails.baseLogisticsCents,
+                            order.currency
+                          )}
+                    </Fact>
+                  )}
+                  {Boolean(detail.whatsappDetails.urgencySurchargeCents) && (
+                    <Fact label="Recargo por urgencia">
+                      {formatStoredAmount(
+                        detail.whatsappDetails.urgencySurchargeCents ?? 0,
+                        order.currency
+                      )}
+                    </Fact>
+                  )}
+                  <Fact label="Adelanto requerido">
+                    {formatStoredAmount(detail.whatsappDetails.advanceCents, order.currency)}
+                  </Fact>
+                  <Fact label="Adelanto registrado">
+                    {formatStoredAmount(
+                      detail.whatsappDetails.advanceReceivedCents,
+                      order.currency
+                    )}
+                  </Fact>
+                  <Fact
+                    label={
+                      detail.whatsappDetails.payment === "CASH_ON_DELIVERY"
+                        ? "Saldo del producto contraentrega"
+                        : "Saldo tras completar el adelanto"
+                    }
+                  >
+                    {formatStoredAmount(detail.whatsappDetails.balanceCents, order.currency)}
+                  </Fact>
+                </dl>
+                {canVerifyPayment &&
+                  order.status === "PENDING" &&
+                  detail.whatsappDetails.advanceCents > 0 && (
+                    <ReceivedAdvance
+                      orderNumber={order.orderNumber}
+                      receivedCents={detail.whatsappDetails.advanceReceivedCents}
+                    />
+                  )}
+              </>
             )}
           </Section>
 
@@ -410,5 +509,11 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
   }
 
   const itemPreviews = (await getAdminOrderItemPreviews(orderNumber)) ?? [];
-  return <DetailBody detail={result.detail} itemPreviews={itemPreviews} />;
+  return (
+    <DetailBody
+      detail={result.detail}
+      itemPreviews={itemPreviews}
+      canVerifyPayment={auth.permissions.has("orders:verify")}
+    />
+  );
 }

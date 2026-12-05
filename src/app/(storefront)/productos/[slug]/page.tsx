@@ -62,6 +62,7 @@ export default async function ProductDetailPage({
     product: {
       id: product.id,
       name: product.name,
+      slug: product.slug,
       subtitle: product.subtitle,
       pdpConfig: {
         // Stars come from approved reviews only, never from numbers typed in the editor.

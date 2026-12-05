@@ -1,4 +1,5 @@
 import type { OrderStatus, PaymentStatus, shipmentStatusEnum } from "@/db/schema";
+import type { WhatsAppOrderDetails } from "@/lib/checkout/types";
 
 type ShipmentStatus = (typeof shipmentStatusEnum.enumValues)[number];
 
@@ -90,6 +91,7 @@ export interface AdminNotePage {
 }
 
 export interface AdminOrderDetail {
+  whatsappDetails?: WhatsAppOrderDetails;
   order: {
     orderNumber: string;
     status: OrderStatus;

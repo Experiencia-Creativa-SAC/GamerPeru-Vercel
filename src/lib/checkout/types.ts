@@ -1,6 +1,35 @@
 import type { ValidatedBaseAddressData } from "@/lib/account/address-validation";
 import type { CustomerAddressDTO } from "@/lib/account/types";
 import type { CustomerOrderProgressDTO } from "@/lib/account/order-timeline";
+import type { DeliveryModality, DeliveryPolicy, WhatsAppPayment } from "./delivery";
+
+export interface WhatsAppOrderDetails {
+  contactName: string;
+  modality: DeliveryModality;
+  payment: WhatsAppPayment;
+  shippingCents: number | null;
+  agencyTransferCents: number;
+  baseLogisticsCents?: number | null;
+  urgencySurchargeCents?: number;
+  rateDistrict: string | null;
+  advanceCents: number;
+  advanceReceivedCents: number;
+  balanceCents: number;
+  estimatedDate: string | null;
+  provinceDestination: {
+    department: string;
+    province: string;
+    district: string;
+    agency: string;
+  } | null;
+}
+
+export interface WhatsAppCheckoutContext {
+  policies: Partial<Record<DeliveryModality, DeliveryPolicy>>;
+  contact: { name: string; phone: string } | null;
+  cartWeightGrams: number | null;
+  serverNow: string;
+}
 
 export type CheckoutDeliveryAddressInput =
   | { mode: "INLINE"; address: ValidatedBaseAddressData }
@@ -24,6 +53,7 @@ export interface CheckoutSuccessDTO {
   currency: "PEN";
   paymentStatus: "UNPAID";
   replayed: boolean;
+  whatsappHref?: string;
 }
 
 export type CheckoutErrorCode =
@@ -39,6 +69,7 @@ export type CheckoutErrorCode =
   | "CHECKOUT_CONFIGURATION_UNAVAILABLE"
   | "PRODUCT_UNAVAILABLE"
   | "CHECKOUT_REVIEW_CHANGED"
+  | "CHECKOUT_RATE_LIMITED"
   | "INSUFFICIENT_STOCK"
   | "IDEMPOTENCY_CONFLICT"
   | "IDEMPOTENCY_EXPIRED"
@@ -106,6 +137,7 @@ export interface CheckoutContextDTO {
     | { status: "NEEDS_PROFILE"; email: string };
   shippingMethods: CheckoutShippingMethodOption[];
   paymentMethods: CheckoutPaymentMethodOption[];
+  whatsapp?: WhatsAppCheckoutContext;
 }
 
 export interface CheckoutIdempotencyPayload {
@@ -140,6 +172,8 @@ export interface CheckoutConfirmationAddressDTO {
 
 export interface CheckoutConfirmationDTO {
   isGuestOrder?: boolean;
+  whatsappDetails?: WhatsAppOrderDetails;
+  whatsappHref?: string | null;
   orderNumber: string;
   status:
     "PENDING" | "CONFIRMED" | "PROCESSING" | "FULFILLED" | "CANCELLED" | "EXPIRED" | "REFUNDED";

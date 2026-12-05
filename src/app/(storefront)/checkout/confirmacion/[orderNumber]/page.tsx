@@ -6,6 +6,10 @@ import { Container, Icon } from "@/components/ui";
 import { loadCheckoutConfirmation } from "@/lib/checkout/service";
 import { loadAuthorizedPaymentInstructions } from "@/lib/payments/reader";
 import { CheckoutConfirmationView } from "@/components/checkout";
+import { ManualPaymentCard } from "@/components/checkout/manual-payment-card";
+import { DELIVERY_NAMES, PAYMENT_NAMES } from "@/lib/checkout/delivery";
+import { formatCurrency } from "@/lib/utils/currency";
+import styles from "@/components/checkout/checkout-page-client.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +94,71 @@ export default async function CheckoutConfirmationPage({
           </Link>
           <Link href="/checkout/recuperar">Recuperar acceso a mi pedido</Link>
         </div>
+      </Container>
+    );
+  }
+
+  const confirmation = result.confirmation;
+  const whatsapp = confirmation.whatsappDetails;
+  if (whatsapp) {
+    const prepaid = whatsapp.payment !== "CASH_ON_DELIVERY" && whatsapp.payment !== "PAY_ON_PICKUP";
+    const payment =
+      prepaid && confirmation.status === "PENDING"
+        ? await loadAuthorizedPaymentInstructions(orderNumber)
+        : null;
+    return (
+      <Container size="default">
+        <section className={styles.sectionCard}>
+          <h1>Solicitud {confirmation.orderNumber}</h1>
+          {confirmation.status === "PENDING" && (
+            <p>Tu solicitud está pendiente. Coordina la entrega y el pago por WhatsApp.</p>
+          )}
+          {confirmation.status === "EXPIRED" && <p>Esta solicitud ha vencido.</p>}
+          {confirmation.status === "CANCELLED" && <p>Esta solicitud fue cancelada.</p>}
+          <dl className={styles.pricingRows}>
+            <div className={styles.priceRow}>
+              <dt>Entrega</dt>
+              <dd>{DELIVERY_NAMES[whatsapp.modality]}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>Pago</dt>
+              <dd>{PAYMENT_NAMES[whatsapp.payment]}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>Adelanto requerido</dt>
+              <dd>{formatCurrency(whatsapp.advanceCents)}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>Adelanto registrado</dt>
+              <dd>{formatCurrency(whatsapp.advanceReceivedCents)}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>Total</dt>
+              <dd>
+                {formatCurrency(confirmation.totalCents)}
+                {whatsapp.shippingCents === null ? " + transporte por cotizar" : ""}
+              </dd>
+            </div>
+          </dl>
+          {confirmation.whatsappHref && (
+            <a
+              className={styles.continueShoppingButton}
+              href={confirmation.whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Continuar en WhatsApp
+            </a>
+          )}
+          {payment?.success && payment.instructions.accountIdentifier && (
+            <details>
+              <summary>Ya coordiné por WhatsApp y quiero enviar mi comprobante</summary>
+              <p>Registra únicamente el importe acordado para esta solicitud.</p>
+              <ManualPaymentCard instructions={payment.instructions} />
+            </details>
+          )}
+          {confirmation.status !== "PENDING" && <Link href="/productos">Volver al catálogo</Link>}
+        </section>
       </Container>
     );
   }

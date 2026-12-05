@@ -47,6 +47,15 @@ export const CANONICAL_ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Cola de comprobantes Yape/Plin por verificar",
   },
   {
+    id: "delivery-settings",
+    label: "Entregas",
+    href: "/admin/entregas",
+    group: "operations",
+    iconName: "Package",
+    requiredPermission: "staff:manage",
+    description: "Tarifario y horarios de reparto",
+  },
+  {
     id: "inventory",
     label: "Inventario",
     href: "/admin/inventario",

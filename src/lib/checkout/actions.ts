@@ -14,7 +14,22 @@ export async function loadCheckoutContextAction(): Promise<CheckoutContextDTO> {
  * Server Action to submit an atomic checkout purchase.
  */
 export async function submitCheckoutAction(input: unknown): Promise<CheckoutSubmitResult> {
+  if (process.env.NODE_ENV === "production") {
+    return {
+      success: false,
+      code: "INVALID_INPUT",
+      error: "Vuelve a abrir el checkout para registrar tu solicitud.",
+    };
+  }
   return await submitCheckout(input);
+}
+
+export async function submitWhatsAppCheckoutAction(input: unknown): Promise<CheckoutSubmitResult> {
+  return submitCheckout(input, { whatsapp: true });
+}
+
+export async function loadWhatsAppCheckoutContextAction(): Promise<CheckoutContextDTO> {
+  return loadCheckoutContext(true, true);
 }
 
 /**
