@@ -21,7 +21,9 @@ export const readImageIndex = cache(async (origin: string | null): Promise<strin
   try {
     const response = await fetch(`${origin}/${IMAGE_INDEX_KEY}`, {
       next: { revalidate: 300 },
-      redirect: "error",
+      // Older Workers compatibility dates reject `error` before sending the request.
+      // A manual redirect also fails closed because only an OK response is accepted.
+      redirect: "manual",
       signal: AbortSignal.timeout(1500),
     });
     const length = Number(response.headers.get("content-length"));

@@ -3,6 +3,7 @@
   "name": "gamerperu-vercel",
   "main": "image-worker.mjs",
   "preview_urls": false,
+  "version_metadata": { "binding": "RELEASE_VERSION" },
   "images": { "url_transformations": { "enabled": false } },
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
