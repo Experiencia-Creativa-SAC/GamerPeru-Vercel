@@ -222,7 +222,11 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
     return (
       <section className={styles.sectionCard}>
         <h1>Solicitud {placed.orderNumber}</h1>
-        <p>El pedido queda pendiente de coordinación y pago.</p>
+        <p>
+          {selectedPayment === "CASH_ON_DELIVERY"
+            ? "Coordina el pago del delivery por WhatsApp. Reservaremos tus productos al verificar el adelanto."
+            : "El pedido queda pendiente de coordinación y pago."}
+        </p>
         {placed.href && (
           <a href={placed.href} rel="noreferrer">
             Continuar en WhatsApp
@@ -419,28 +423,32 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
                   <button
                     type="button"
                     className={styles.continueShoppingButton}
+                    aria-expanded={verification?.key === addressKey}
                     onClick={() => setVerification({ key: addressKey, confirmed: false })}
                   >
                     Revisar ubicación
                   </button>
                   {verification?.key === addressKey && (
                     <>
-                      {embedKey && (
-                        <iframe
-                          title="Mapa de la dirección de entrega"
-                          width="100%"
-                          height="240"
-                          loading="lazy"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          src={`https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(embedKey)}&q=${encodeURIComponent(query)}`}
-                        />
-                      )}
-                      <a href={googleMapsLink(query)} target="_blank" rel="noreferrer">
-                        Abrir dirección en Google Maps
-                      </a>
+                      <iframe
+                        title="Mapa de la dirección de entrega"
+                        className={styles.deliveryMap}
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        sandbox="allow-same-origin allow-scripts"
+                        src={
+                          embedKey
+                            ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(embedKey)}&q=${encodeURIComponent(query)}`
+                            : `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`
+                        }
+                      />
                       <p className={styles.helpText}>
-                        Si el mapa no encuentra la dirección, revisa el texto y confirma la
-                        ubicación manualmente.
+                        Si el mapa no carga o no ubica tu dirección, puedes revisar los datos y
+                        confirmarlos manualmente o{" "}
+                        <a href={googleMapsLink(query)} target="_blank" rel="noreferrer">
+                          consultar Google Maps en otra pestaña
+                        </a>
+                        .
                       </p>
                       <label>
                         <input
@@ -563,7 +571,7 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
               Resumen del pedido
             </h2>
             <dl className={styles.pricingRows} aria-live="polite">
-              <Summary label="Subtotal" value={money(subtotal)} />
+              <Summary label="Subtotal de productos" value={money(subtotal)} />
               <Summary
                 label={modality === "PROVINCES" ? "Flete a provincias" : "Entrega"}
                 value={
@@ -592,11 +600,18 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
               {quote?.conditions && <Summary label="Condiciones" value={quote.conditions} />}
               {amounts && (
                 <>
-                  <Summary label="Adelanto requerido" value={money(amounts.advance)} />
                   <Summary
                     label={
                       selectedPayment === "CASH_ON_DELIVERY"
-                        ? "Saldo contraentrega"
+                        ? "Delivery a pagar por adelantado"
+                        : "Adelanto requerido"
+                    }
+                    value={money(amounts.advance)}
+                  />
+                  <Summary
+                    label={
+                      selectedPayment === "CASH_ON_DELIVERY"
+                        ? "Solo productos a pagar a Dinsides al recibir"
                         : "Saldo pendiente"
                     }
                     value={money(amounts.balance)}
@@ -621,7 +636,9 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
               {pending ? "Registrando solicitud…" : "Finalizar pedido por WhatsApp"}
             </button>
             <p className={styles.helpText}>
-              Tu solicitud quedará pendiente hasta coordinar la entrega y el pago.
+              {selectedPayment === "CASH_ON_DELIVERY"
+                ? "Confirmaremos el pedido y reservaremos tus productos cuando verifiquemos el pago del delivery."
+                : "Tu solicitud quedará pendiente hasta coordinar la entrega y el pago."}
             </p>
           </section>
         </aside>

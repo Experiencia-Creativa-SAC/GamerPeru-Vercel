@@ -10,7 +10,7 @@ import { ORDER_STATUSES, PAYMENT_STATUSES, SHIPMENT_STATUSES } from "../order-st
 import { OrderActivity } from "./order-activity";
 import { OrderCancellation } from "./order-cancellation";
 import { OrderFulfillment } from "./order-fulfillment";
-import { ReceivedAdvance } from "./received-advance";
+import { CourierAmountsForm, ReceivedAdvance } from "./received-advance";
 import { DELIVERY_NAMES, addressSearch, googleMapsLink } from "@/lib/checkout/delivery";
 import { formatLimaDateTime, formatStoredAmount } from "./order-detail-format";
 import styles from "./order-detail.module.css";
@@ -101,6 +101,10 @@ function DetailBody({
   canVerifyPayment: boolean;
 }) {
   const { order, contact, items, address, pricing, payment, refunds, shipments } = detail;
+  const cashOnDelivery = detail.whatsappDetails?.payment === "CASH_ON_DELIVERY";
+  const courierAmounts = detail.whatsappDetails?.courierAmounts;
+  const courierAmount = (amount: number | null | undefined) =>
+    amount == null ? "Pendiente de registro" : formatStoredAmount(amount, order.currency);
   const moneyConflict = detail.integrityIssues.some(
     (issue) => issue === "CURRENCY_MISMATCH" || issue === "UNSUPPORTED_CURRENCY"
   );
@@ -321,7 +325,7 @@ function DetailBody({
           <Section title="Importes">
             {pricing && !moneyConflict ? (
               <dl className={styles.factGrid}>
-                <Fact label="Subtotal">
+                <Fact label="Subtotal de productos">
                   {formatStoredAmount(pricing.subtotalCents, pricing.currency)}
                 </Fact>
                 <Fact label="Descuento">
@@ -374,31 +378,64 @@ function DetailBody({
                       )}
                     </Fact>
                   )}
-                  <Fact label="Adelanto requerido">
+                  <Fact
+                    label={
+                      cashOnDelivery ? "Delivery a cobrar por adelantado" : "Adelanto requerido"
+                    }
+                  >
                     {formatStoredAmount(detail.whatsappDetails.advanceCents, order.currency)}
                   </Fact>
-                  <Fact label="Adelanto registrado">
-                    {formatStoredAmount(
-                      detail.whatsappDetails.advanceReceivedCents,
-                      order.currency
-                    )}
+                  <Fact
+                    label={cashOnDelivery ? "Delivery cobrado y verificado" : "Adelanto registrado"}
+                  >
+                    {cashOnDelivery && !detail.whatsappDetails.advanceVerifiedAt
+                      ? "Pendiente de verificación"
+                      : formatStoredAmount(
+                          detail.whatsappDetails.advanceReceivedCents,
+                          order.currency
+                        )}
                   </Fact>
                   <Fact
                     label={
-                      detail.whatsappDetails.payment === "CASH_ON_DELIVERY"
-                        ? "Saldo del producto contraentrega"
+                      cashOnDelivery
+                        ? "Saldo de productos a cobrar por Dinsides"
                         : "Saldo tras completar el adelanto"
                     }
                   >
                     {formatStoredAmount(detail.whatsappDetails.balanceCents, order.currency)}
                   </Fact>
+                  {cashOnDelivery && (
+                    <>
+                      <Fact label="Coste real del delivery">
+                        {courierAmount(courierAmounts?.deliveryCents)}
+                      </Fact>
+                      <Fact label="Coste de recojo">
+                        {courierAmount(courierAmounts?.pickupCents)}
+                      </Fact>
+                      <Fact label="Liquidación de Dinsides en BCP">
+                        {courierAmount(courierAmounts?.settlementCents)}
+                      </Fact>
+                    </>
+                  )}
                 </dl>
                 {canVerifyPayment &&
-                  order.status === "PENDING" &&
+                  (order.status === "PENDING" || (cashOnDelivery && order.status === "EXPIRED")) &&
+                  (!cashOnDelivery || payment?.status === "UNPAID") &&
                   detail.whatsappDetails.advanceCents > 0 && (
                     <ReceivedAdvance
                       orderNumber={order.orderNumber}
                       receivedCents={detail.whatsappDetails.advanceReceivedCents}
+                      cashOnDelivery={cashOnDelivery}
+                    />
+                  )}
+                {canVerifyPayment &&
+                  cashOnDelivery &&
+                  detail.whatsappDetails.advanceVerifiedAt &&
+                  ["CONFIRMED", "PROCESSING", "FULFILLED"].includes(order.status) && (
+                    <CourierAmountsForm
+                      orderNumber={order.orderNumber}
+                      amounts={courierAmounts}
+                      delivered={order.status === "FULFILLED"}
                     />
                   )}
               </>
@@ -410,7 +447,14 @@ function DetailBody({
               <dl className={styles.factGrid}>
                 <Fact label="Método">{payment.methodLabel}</Fact>
                 <Fact label="Estado">
-                  <Status value={payment.status} label={paymentLabels[payment.status]} />
+                  <Status
+                    value={payment.status}
+                    label={
+                      cashOnDelivery && payment.status === "PAID"
+                        ? "Adelanto verificado"
+                        : paymentLabels[payment.status]
+                    }
+                  />
                 </Fact>
                 {moneyConflict ? (
                   <Fact label="Importes">
@@ -418,7 +462,7 @@ function DetailBody({
                   </Fact>
                 ) : (
                   <>
-                    <Fact label="Importe">
+                    <Fact label={cashOnDelivery ? "Importe del adelanto" : "Importe"}>
                       {formatStoredAmount(payment.amountCents, payment.currency)}
                     </Fact>
                     <Fact label="Reembolsado">

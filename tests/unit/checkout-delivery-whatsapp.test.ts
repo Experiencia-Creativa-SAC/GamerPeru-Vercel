@@ -81,12 +81,21 @@ describe("checkout comercial", () => {
     });
     expect(paymentAllowed("URGENT", "CASH_ON_DELIVERY", 1800)).toBe(false);
     expect(paymentAllowed("URGENT", "CASH_ON_DELIVERY", 1800, true)).toBe(true);
+    expect(paymentAllowed("SCHEDULED", "CASH_ON_DELIVERY", 1000, true)).toBe(true);
+    expect(paymentAllowed("SCHEDULED", "CASH_ON_DELIVERY", 0, true)).toBe(false);
+    expect(paymentAllowed("URGENT", "CASH_ON_DELIVERY", null, true)).toBe(false);
+    expect(paymentAllowed("PICKUP", "CASH_ON_DELIVERY", 800, true)).toBe(false);
     expect(paymentAllowed("PROVINCES", "CASH_ON_DELIVERY", null, true)).toBe(false);
     expect(paymentAllowed("PICKUP", "PAY_ON_PICKUP", 0)).toBe(true);
     expect(paymentAmounts(10_000, 1800, "CASH_ON_DELIVERY")).toEqual({
       advance: 1800,
       balance: 10_000,
       knownTotal: 11_800,
+    });
+    expect(paymentAmounts(10_000, 1000, "CASH_ON_DELIVERY")).toEqual({
+      advance: 1000,
+      balance: 10_000,
+      knownTotal: 11_000,
     });
     expect(paymentAmounts(10_000, null, "PLIN_MANUAL", 500)).toEqual({
       advance: 10_500,

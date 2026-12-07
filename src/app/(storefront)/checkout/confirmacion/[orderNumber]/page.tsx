@@ -101,7 +101,8 @@ export default async function CheckoutConfirmationPage({
   const confirmation = result.confirmation;
   const whatsapp = confirmation.whatsappDetails;
   if (whatsapp) {
-    const prepaid = whatsapp.payment !== "CASH_ON_DELIVERY" && whatsapp.payment !== "PAY_ON_PICKUP";
+    const cashOnDelivery = whatsapp.payment === "CASH_ON_DELIVERY";
+    const prepaid = !cashOnDelivery && whatsapp.payment !== "PAY_ON_PICKUP";
     const payment =
       prepaid && confirmation.status === "PENDING"
         ? await loadAuthorizedPaymentInstructions(orderNumber)
@@ -109,9 +110,21 @@ export default async function CheckoutConfirmationPage({
     return (
       <Container size="default">
         <section className={styles.sectionCard}>
-          <h1>Solicitud {confirmation.orderNumber}</h1>
+          <h1>
+            {whatsapp.advanceVerifiedAt ? "Pedido" : "Solicitud"} {confirmation.orderNumber}
+          </h1>
           {confirmation.status === "PENDING" && (
-            <p>Tu solicitud está pendiente. Coordina la entrega y el pago por WhatsApp.</p>
+            <p>
+              {cashOnDelivery
+                ? "Coordina el pago completo del delivery por WhatsApp. Confirmaremos el pedido cuando verifiquemos ese adelanto."
+                : "Tu solicitud está pendiente. Coordina la entrega y el pago por WhatsApp."}
+            </p>
+          )}
+          {confirmation.status === "CONFIRMED" && whatsapp.advanceVerifiedAt && (
+            <p>
+              Verificamos el pago del delivery y reservamos tus productos. Pagarás solo los
+              productos a Dinsides al recibirlos.
+            </p>
           )}
           {confirmation.status === "EXPIRED" && <p>Esta solicitud ha vencido.</p>}
           {confirmation.status === "CANCELLED" && <p>Esta solicitud fue cancelada.</p>}
@@ -125,13 +138,29 @@ export default async function CheckoutConfirmationPage({
               <dd>{PAYMENT_NAMES[whatsapp.payment]}</dd>
             </div>
             <div className={styles.priceRow}>
-              <dt>Adelanto requerido</dt>
+              <dt>{cashOnDelivery ? "Delivery a pagar por adelantado" : "Adelanto requerido"}</dt>
               <dd>{formatCurrency(whatsapp.advanceCents)}</dd>
             </div>
             <div className={styles.priceRow}>
-              <dt>Adelanto registrado</dt>
-              <dd>{formatCurrency(whatsapp.advanceReceivedCents)}</dd>
+              <dt>{cashOnDelivery ? "Adelanto del delivery verificado" : "Adelanto registrado"}</dt>
+              <dd>
+                {cashOnDelivery && !whatsapp.advanceVerifiedAt
+                  ? "Pendiente de verificación"
+                  : formatCurrency(whatsapp.advanceReceivedCents)}
+              </dd>
             </div>
+            {cashOnDelivery && (
+              <>
+                <div className={styles.priceRow}>
+                  <dt>Subtotal de productos</dt>
+                  <dd>{formatCurrency(confirmation.subtotalCents)}</dd>
+                </div>
+                <div className={styles.priceRow}>
+                  <dt>Solo productos a pagar a Dinsides al recibir</dt>
+                  <dd>{formatCurrency(whatsapp.balanceCents)}</dd>
+                </div>
+              </>
+            )}
             <div className={styles.priceRow}>
               <dt>Total</dt>
               <dd>

@@ -133,8 +133,10 @@ export function orderWhatsAppHref(
       details.modality === "PROVINCES" &&
         `Traslado hasta la agencia: ${formatCurrency(details.agencyTransferCents)}`,
       `Pago: ${PAYMENT_NAMES[details.payment]}`,
-      `Adelanto: ${formatCurrency(details.advanceCents)}`,
-      `${details.payment === "CASH_ON_DELIVERY" ? "Saldo contraentrega" : "Saldo pendiente"}: ${formatCurrency(details.balanceCents)}`,
+      `${details.payment === "CASH_ON_DELIVERY" ? "Delivery a pagar por adelantado" : "Adelanto requerido"}: ${formatCurrency(details.advanceCents)}`,
+      `${details.payment === "CASH_ON_DELIVERY" ? "Solo productos a pagar a Dinsides al recibir" : "Saldo pendiente"}: ${formatCurrency(details.balanceCents)}`,
+      details.payment === "CASH_ON_DELIVERY" &&
+        "GamerPerú confirmará el pedido y reservará el stock al verificar el adelanto.",
       `Total: ${total}`,
     ]
       .filter(Boolean)

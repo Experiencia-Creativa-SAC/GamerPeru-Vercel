@@ -71,6 +71,7 @@ import type {
 import { validateCheckoutSubmitInput } from "./validation";
 import {
   DELIVERY_CODES,
+  DELIVERY_COURIER,
   addressConfirmationKey,
   deliveryPolicySchema,
   paymentAllowed,
@@ -994,6 +995,9 @@ export async function submitCheckout(
               rateDistrict: whatsapp.rateDistrict,
               advanceCents: amounts.advance,
               advanceReceivedCents: 0,
+              ...(whatsapp.paymentMethodCode === "CASH_ON_DELIVERY"
+                ? { advanceVerifiedAt: null }
+                : {}),
               balanceCents: amounts.balance,
               estimatedDate,
               provinceDestination: whatsapp.provinceDestination,
@@ -1093,7 +1097,7 @@ export async function submitCheckout(
         id: generateUuidV7(),
         orderId,
         shippingMethodId: shippingMethod.id,
-        courierName: whatsapp && whatsapp.modality !== "PICKUP" ? "Dinsides Courier" : null,
+        courierName: whatsapp && whatsapp.modality !== "PICKUP" ? DELIVERY_COURIER : null,
         status: "UNFULFILLED",
       });
 
@@ -1153,7 +1157,10 @@ export async function submitCheckout(
         orderId,
         paymentMethodCode: input.paymentMethodCode,
         instructionVersionId,
-        amountCents: authoritativeTotalCents,
+        amountCents:
+          whatsappDetails?.payment === "CASH_ON_DELIVERY"
+            ? whatsappDetails.advanceCents
+            : authoritativeTotalCents,
         refundedAmountCents: 0,
         currency: "PEN",
         status: "UNPAID",
@@ -1428,19 +1435,22 @@ export async function loadCheckoutConfirmation(
     .where(
       and(eq(inventoryReservations.orderId, order.id), eq(inventoryReservations.status, "ACTIVE"))
     );
+  const publicDetails = order.whatsappDetails
+    ? { ...order.whatsappDetails, courierAmounts: undefined }
+    : null;
   return {
     success: true,
     confirmation: {
       isGuestOrder: order.customerId === null,
-      ...(order.whatsappDetails
+      ...(publicDetails
         ? {
-            whatsappDetails: order.whatsappDetails,
+            whatsappDetails: publicDetails,
             whatsappHref:
               order.status === "PENDING"
                 ? orderWhatsAppHref(
                     order.orderNumber,
                     order.subtotalCents,
-                    order.whatsappDetails,
+                    publicDetails,
                     addressSnapshot ?? null,
                     items
                   )
@@ -1501,7 +1511,8 @@ export async function loadCheckoutConfirmation(
       progress: {
         createdAt: order.createdAt.toISOString(),
         proofSubmittedAt: latestSubmission?.submittedAt.toISOString() ?? null,
-        paymentConfirmedAt: approval?.verifiedAt.toISOString() ?? null,
+        paymentConfirmedAt:
+          publicDetails?.advanceVerifiedAt ?? approval?.verifiedAt.toISOString() ?? null,
         shipmentStatus: shipment?.status ?? null,
         shippedAt: shipment?.shippedAt?.toISOString() ?? null,
         deliveredAt: shipment?.deliveredAt?.toISOString() ?? null,

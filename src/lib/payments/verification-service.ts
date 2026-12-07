@@ -539,6 +539,9 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
       if (!order) {
         return fail("NOT_AVAILABLE", "Pago no disponible.");
       }
+      if (payment.paymentMethodCode === "CASH_ON_DELIVERY") {
+        return fail("INVALID_PAYMENT_STATE", "Verifica el adelanto del delivery desde el pedido.");
+      }
 
       if (testVerificationTransactionHook) {
         await testVerificationTransactionHook("after_lock");

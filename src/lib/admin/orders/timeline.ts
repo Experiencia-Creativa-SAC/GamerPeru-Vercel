@@ -155,7 +155,7 @@ export async function loadAdminTimelinePage(
         FROM (
           SELECT a.id, a.timestamp AS event_at FROM audit_events a
           WHERE (a.target_type = 'Order' AND a.target_id = ${orderId}
-                 AND a.action IN ('orders:approve_payment', 'orders:late_allocate'))
+                 AND a.action IN ('orders:approve_payment', 'orders:late_allocate', 'CHECKOUT_DELIVERY_ADVANCE_VERIFIED'))
              OR (a.target_type = 'Payment' AND a.target_id = ${paymentId ?? ""}
                  AND a.action = 'payments:approve')
           UNION ALL

@@ -23,6 +23,8 @@ export const PAYMENT_NAMES = {
 } as const;
 
 export const AGENCIES = ["Shalom", "Olva Courier", "Marvisur", "Por coordinar"] as const;
+export const DELIVERY_COURIER = "Dinsides Courier";
+export const INDIVIDUAL_COURIER_PICKUP_CENTS = 800;
 export const modalitySchema = z.enum(["SCHEDULED", "URGENT", "PICKUP", "PROVINCES"]);
 export type DeliveryModality = z.infer<typeof modalitySchema>;
 export type WhatsAppPayment = keyof typeof PAYMENT_NAMES;
@@ -173,7 +175,8 @@ export function paymentAllowed(
     return (
       cashOnDeliveryEnabled &&
       (modality === "SCHEDULED" || modality === "URGENT") &&
-      shippingCents !== null
+      shippingCents !== null &&
+      shippingCents > 0
     );
   if (code === "PAY_ON_PICKUP") return modality === "PICKUP";
   return true;

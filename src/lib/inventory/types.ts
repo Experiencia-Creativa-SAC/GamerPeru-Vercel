@@ -108,6 +108,8 @@ export interface TransferInventoryQuarantineResult {
 // ---------------------------------------------------------------------------
 
 export interface AllocateOrderInventoryInput {
+  /** Staff can verify the delivery advance directly while the reservation is active. */
+  allowActiveReservations?: true;
   orderId: string;
   actorId: string;
   referenceId: string; // E.g. Payment ID or Order Number

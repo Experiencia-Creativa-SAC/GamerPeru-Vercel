@@ -14,6 +14,7 @@ export interface WhatsAppOrderDetails {
   rateDistrict: string | null;
   advanceCents: number;
   advanceReceivedCents: number;
+  advanceVerifiedAt?: string | null;
   balanceCents: number;
   estimatedDate: string | null;
   provinceDestination: {
@@ -22,6 +23,11 @@ export interface WhatsAppOrderDetails {
     district: string;
     agency: string;
   } | null;
+  courierAmounts?: {
+    deliveryCents: number | null;
+    pickupCents: number | null;
+    settlementCents: number | null;
+  };
 }
 
 export interface WhatsAppCheckoutContext {
@@ -172,7 +178,7 @@ export interface CheckoutConfirmationAddressDTO {
 
 export interface CheckoutConfirmationDTO {
   isGuestOrder?: boolean;
-  whatsappDetails?: WhatsAppOrderDetails;
+  whatsappDetails?: Omit<WhatsAppOrderDetails, "courierAmounts">;
   whatsappHref?: string | null;
   orderNumber: string;
   status:

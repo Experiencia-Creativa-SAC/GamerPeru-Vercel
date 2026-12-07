@@ -64,6 +64,13 @@ export async function createPaymentProofUploadIntent(
   }
 
   const { payment, authorityBindingDigest } = authResult;
+  if (payment.paymentMethodCode === "CASH_ON_DELIVERY") {
+    return {
+      success: false,
+      code: "INVALID_PAYMENT_STATE",
+      error: "Coordina el adelanto del delivery con GamerPerú por WhatsApp.",
+    };
+  }
 
   // Validate Declared MIME and Size
   const mime = input.declaredMimeType.trim().toLowerCase();
@@ -349,6 +356,13 @@ export async function submitPaymentProof(
     };
   }
   const { order, payment, authorityBindingDigest } = authResult;
+  if (payment.paymentMethodCode === "CASH_ON_DELIVERY") {
+    return {
+      success: false,
+      code: "INVALID_PAYMENT_STATE",
+      error: "Coordina el adelanto del delivery con GamerPerú por WhatsApp.",
+    };
+  }
 
   // 4. Server Runtime Configuration
   const configResult = getPaymentSubmissionConfig();

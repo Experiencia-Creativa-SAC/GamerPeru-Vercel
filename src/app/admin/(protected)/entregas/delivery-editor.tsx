@@ -130,8 +130,7 @@ export function DeliveryEditor({
                     name="cashOnDelivery"
                     defaultChecked={policy.cashOnDeliveryEnabled}
                   />{" "}
-                  Dinsides confirmó el cobro exclusivo del saldo del producto. Habilitar
-                  contraentrega.
+                  Habilitar contraentrega. Dinsides cobra solo los productos al entregar.
                 </label>
               </p>
               <label>
