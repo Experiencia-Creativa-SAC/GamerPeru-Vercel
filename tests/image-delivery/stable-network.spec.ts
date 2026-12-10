@@ -12,7 +12,7 @@ const cdnRequests: string[] = [];
 test.beforeAll(async () => {
   const image = (width: number) =>
     sharp({ create: { width, height: 80, channels: 3, background: "#123456" } });
-  const variants = new Map(
+  const variants = new Map<string, Buffer>(
     await Promise.all(
       [320, 768].map(
         async (width) =>
