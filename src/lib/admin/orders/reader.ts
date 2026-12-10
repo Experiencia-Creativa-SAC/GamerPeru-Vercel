@@ -174,7 +174,7 @@ export async function getAdminOrderList(
              pm.name AS method_label, COALESCE(it.unit_count, 0)::bigint AS unit_count,
              COALESCE(it.line_count, 0)::bigint AS line_count,
              ${orderItemPreviewsSql(sql`o.id`, LIST_THUMBNAIL_LIMIT)} AS item_previews,
-             oas.recipient_name, sub.id AS submission_id, sub.has_proof AS submission_has_proof,
+             COALESCE(o.whatsapp_details->>'contactName', oas.recipient_name) AS recipient_name, sub.id AS submission_id, sub.has_proof AS submission_has_proof,
              EXISTS (
                SELECT 1 FROM notification_deliveries nd
                JOIN outbox_events oe ON oe.id = nd.outbox_event_id
@@ -419,9 +419,15 @@ export async function getAdminOrderDetail(
       pricing?.currency ?? null,
       payment?.currency ?? null
     );
-    if (!address) integrityIssues.push("MISSING_ADDRESS_SNAPSHOT");
+    if (
+      !address &&
+      order.whatsappDetails?.modality !== "PICKUP" &&
+      order.whatsappDetails?.modality !== "PROVINCES"
+    )
+      integrityIssues.push("MISSING_ADDRESS_SNAPSHOT");
     if (shipmentRows.length > 1) integrityIssues.push("MULTIPLE_SHIPMENTS");
     const detail: AdminOrderDetail = {
+      ...(order.whatsappDetails ? { whatsappDetails: order.whatsappDetails } : {}),
       order: {
         orderNumber: order.orderNumber,
         status: order.status,

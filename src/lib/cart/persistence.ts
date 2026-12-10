@@ -444,6 +444,7 @@ export async function queryCartHydrationLines(
     .select({
       variantId: cartItems.variantId,
       sku: productVariants.sku,
+      weightGrams: productVariants.weightGrams,
       priceCents: productVariants.priceCents,
       variantStatus: productVariants.status,
       attributes: productVariants.attributes,

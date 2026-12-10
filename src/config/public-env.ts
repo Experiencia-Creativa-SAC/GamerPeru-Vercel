@@ -10,6 +10,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().default("http://127.0.0.1:54321"),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).default("sb_publishable_placeholder_key"),
   NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
+  NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY: z.string().trim().min(1).optional(),
   /** Store WhatsApp number in international format, digits only (e.g. 51987654321). */
   NEXT_PUBLIC_WHATSAPP_NUMBER: z
     .string()
@@ -76,6 +77,7 @@ function parsePublicEnv(): PublicEnv {
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
       NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY,
       NEXT_PUBLIC_WHATSAPP_NUMBER: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,
     },
     // VERCEL (Vercel) and GP_DEPLOY_TARGET (set by open-next.config.ts for Cloudflare builds) never

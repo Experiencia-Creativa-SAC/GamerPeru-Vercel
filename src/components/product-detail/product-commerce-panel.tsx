@@ -19,6 +19,7 @@ import { useCart } from "@/components/cart";
 import { DomeButton, DomeLink, Icon } from "@/components/ui";
 import { WishlistButton } from "@/components/wishlist";
 import { STOCK_INQUIRY_WHATSAPP } from "@/config/features";
+import { publicEnv } from "@/config/public-env";
 import { buildWhatsAppHref } from "@/lib/support/whatsapp";
 import { MAX_CART_LINE_QUANTITY } from "@/lib/cart/constants";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
@@ -37,6 +38,7 @@ export interface ProductCommercePanelProps {
   product: {
     id: string;
     name: string;
+    slug?: string;
     subtitle: string | null;
     pdpConfig?: ProductCommerceConfig;
   };
@@ -56,11 +58,6 @@ export interface ProductCommercePanelProps {
   accessories?: PdpAccessory[];
   /** Server-rendered detail sections (accordions) placed under the actions. */
   details?: React.ReactNode;
-}
-
-/** wa.me deep link to the store with a prefilled question about this variant. */
-function buildProductWhatsAppHref(productName: string, variantTitle: string): string | null {
-  return buildWhatsAppHref(`Hola, quiero consultar por ${productName} (${variantTitle}).`);
 }
 
 /** Prefilled question for a sold-out variant, sent to whoever handles restocks. */
@@ -140,7 +137,23 @@ export function ProductCommercePanel({
     : null;
 
   const showPdpError = hasAttemptedAdd && Boolean(lastError) && !isPending && !isProfileRequired;
-  const whatsappHref = buildProductWhatsAppHref(product.name, selectedVariant.title);
+  const color = Object.entries(selectedVariant.attributes).find(
+    ([key]) => key.toLowerCase() === "color"
+  )?.[1];
+  const productUrl = product.slug
+    ? new URL(`/productos/${encodeURIComponent(product.slug)}`, publicEnv.NEXT_PUBLIC_SITE_URL).href
+    : null;
+  const whatsappHref = buildWhatsAppHref(
+    [
+      `Hola, quiero comprar ${product.name}.`,
+      `Variante: ${selectedVariant.title}${color ? ` · Color: ${color}` : ""}`,
+      `Cantidad: ${effectiveQuantity}`,
+      `Precio unitario: ${formatCurrency(selectedVariant.priceCents)}`,
+      productUrl,
+    ]
+      .filter(Boolean)
+      .join("\n")
+  );
 
   return (
     <div
@@ -312,7 +325,7 @@ export function ProductCommercePanel({
               data-testid="pdp-whatsapp-button"
             >
               <WhatsAppIcon size={18} />
-              Contactar por WhatsApp
+              Comprar por WhatsApp
             </DomeLink>
           )
         )}
@@ -371,7 +384,7 @@ export function ProductCommercePanel({
         {whatsappHref && (
           <li className={styles.assuranceItem}>
             <Icon icon={MessageCircle} size="md" aria-hidden="true" />
-            <span>Atención directa por WhatsApp.</span>
+            <span>Delivery programado, contraentrega según cobertura y recojo gratuito.</span>
           </li>
         )}
       </ul>

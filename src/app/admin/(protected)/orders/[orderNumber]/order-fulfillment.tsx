@@ -13,7 +13,8 @@ import {
   updateTrackingAction,
 } from "@/lib/admin/orders/fulfillment-actions";
 import type { AdminOrderDetail } from "@/lib/admin/orders/types";
-import { formatLimaDateTime } from "./order-detail-format";
+import { DELIVERY_COURIER } from "@/lib/checkout/delivery";
+import { formatLimaDateTime, formatStoredAmount } from "./order-detail-format";
 import styles from "./order-fulfillment.module.css";
 
 type Shipment = AdminOrderDetail["shipments"][number];
@@ -121,7 +122,9 @@ export function OrderFulfillment({ detail }: { detail: AdminOrderDetail }) {
                   {state === "done" ? <Check size={12} strokeWidth={3} /> : null}
                 </span>
                 <span className={styles.stepLabel}>
-                  {label}
+                  {index === 0 && detail.whatsappDetails?.payment === "CASH_ON_DELIVERY"
+                    ? "Adelanto verificado"
+                    : label}
                   <span className={styles.srOnly}>
                     {state === "done" ? " (completado)" : state === "current" ? " (actual)" : ""}
                   </span>
@@ -371,7 +374,11 @@ function CourierDrawer({
   }) => void;
 }) {
   const titleId = useId();
-  const [courierName, setCourierName] = useState(shipment.courierName ?? "");
+  const cashOnDelivery =
+    detail.whatsappDetails?.payment === "CASH_ON_DELIVERY" ? detail.whatsappDetails : null;
+  const [courierName, setCourierName] = useState(
+    cashOnDelivery ? DELIVERY_COURIER : (shipment.courierName ?? "")
+  );
   const [trackingNumber, setTrackingNumber] = useState(shipment.trackingNumber ?? "");
   const [trackingUrl, setTrackingUrl] = useState(shipment.trackingUrl ?? "");
 
@@ -402,33 +409,41 @@ function CourierDrawer({
 
       <form className={styles.drawerForm} onSubmit={submit} noValidate>
         <div className={styles.drawerBody}>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-courier`} className={styles.label}>
-              Transportista
-            </label>
-            <div className={styles.chips} role="group" aria-label="Transportistas frecuentes">
-              {COURIERS.map((courier) => (
-                <button
-                  key={courier}
-                  type="button"
-                  className={styles.chip}
-                  aria-pressed={courierName === courier}
-                  onClick={() => setCourierName(courier)}
-                >
-                  {courier}
-                </button>
-              ))}
+          {cashOnDelivery ? (
+            <p className={styles.note}>
+              {DELIVERY_COURIER} cobrará únicamente{" "}
+              {formatStoredAmount(cashOnDelivery.balanceCents, detail.order.currency)} por los
+              productos.
+            </p>
+          ) : (
+            <div className={styles.field}>
+              <label htmlFor={`${titleId}-courier`} className={styles.label}>
+                Transportista
+              </label>
+              <div className={styles.chips} role="group" aria-label="Transportistas frecuentes">
+                {COURIERS.map((courier) => (
+                  <button
+                    key={courier}
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={courierName === courier}
+                    onClick={() => setCourierName(courier)}
+                  >
+                    {courier}
+                  </button>
+                ))}
+              </div>
+              <input
+                id={`${titleId}-courier`}
+                className={styles.input}
+                value={courierName}
+                maxLength={100}
+                onChange={(event) => setCourierName(event.target.value)}
+                placeholder="Nombre del transportista"
+                autoComplete="off"
+              />
             </div>
-            <input
-              id={`${titleId}-courier`}
-              className={styles.input}
-              value={courierName}
-              maxLength={100}
-              onChange={(event) => setCourierName(event.target.value)}
-              placeholder="Nombre del transportista"
-              autoComplete="off"
-            />
-          </div>
+          )}
 
           <div className={styles.field}>
             <label htmlFor={`${titleId}-tracking`} className={styles.label}>

@@ -1148,8 +1148,9 @@ export async function allocateOrderInventoryAfterPaymentApproval(
   const allAllocated = reservations.every(
     (r: typeof inventoryReservations.$inferSelect) => r.status === "ALLOCATED"
   );
-  const allVerificationHold = reservations.every(
-    (r: typeof inventoryReservations.$inferSelect) => r.status === "VERIFICATION_HOLD"
+  const sourceStatus = input.allowActiveReservations ? "ACTIVE" : "VERIFICATION_HOLD";
+  const allReadyForAllocation = reservations.every(
+    (r: typeof inventoryReservations.$inferSelect) => r.status === sourceStatus
   );
 
   // Case B: ALL ALLOCATED -> Potential Idempotent Replay
@@ -1219,11 +1220,11 @@ export async function allocateOrderInventoryAfterPaymentApproval(
   }
 
   // Case C: Any mixed or invalid state fails closed
-  if (!allVerificationHold) {
+  if (!allReadyForAllocation) {
     return {
       success: false,
       code: "INVALID_RESERVATION_STATE_FOR_ALLOCATION",
-      error: "El conjunto de reservas del pedido no es homogéneo en estado VERIFICATION_HOLD.",
+      error: `El conjunto de reservas del pedido no es homogéneo en estado ${sourceStatus}.`,
     };
   }
 

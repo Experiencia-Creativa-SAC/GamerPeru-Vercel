@@ -16,6 +16,7 @@ import {
 import { generateUuidV7 } from "@/db/utils/uuid";
 import { requireOrdersAdmin } from "@/lib/admin/orders/guard";
 import { normalizeOrderNumber } from "@/lib/admin/orders/validation";
+import { DELIVERY_COURIER } from "@/lib/checkout/delivery";
 import type { DbTransaction } from "@/lib/inventory/service";
 import { logger } from "@/lib/logger";
 
@@ -272,7 +273,13 @@ export async function updateShipmentTracking(
   }
 
   return withLockedOrder(input.orderNumber, "update_tracking", async (tx, context) => {
-    const { shipment } = context;
+    const { order, shipment } = context;
+    if (
+      order.whatsappDetails?.payment === "CASH_ON_DELIVERY" &&
+      tracking.courierName !== DELIVERY_COURIER
+    ) {
+      return fail("INVALID_INPUT", "Dinsides Courier gestiona este pedido contraentrega.");
+    }
     if (!PREPARING.includes(shipment.status) && shipment.status !== "SHIPPED") {
       return fail(
         "INVALID_SHIPMENT_STATE",
@@ -313,6 +320,12 @@ export async function dispatchOrder(input: { orderNumber: string } & ShipmentTra
 
   return withLockedOrder(input.orderNumber, "dispatch", async (tx, context) => {
     const { order, shipment, now } = context;
+    if (
+      order.whatsappDetails?.payment === "CASH_ON_DELIVERY" &&
+      tracking.courierName !== DELIVERY_COURIER
+    ) {
+      return fail("INVALID_INPUT", "Dinsides Courier gestiona este pedido contraentrega.");
+    }
     if (order.status !== "CONFIRMED") {
       return fail("INVALID_ORDER_STATE", "Este pedido no se puede despachar en su estado actual.");
     }

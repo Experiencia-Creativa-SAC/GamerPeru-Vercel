@@ -83,16 +83,14 @@ export async function requestGuestOrderAccessAction(raw: unknown) {
       recent.some((row) => Date.now() - row.createdAt.getTime() < 15 * 60 * 1000)
     )
       return;
-    await tx
-      .insert(outboxEvents)
-      .values({
-        aggregateType: "order",
-        aggregateId: order.id,
-        eventName: "GuestOrderAccessRequested",
-        eventVersion: 1,
-        payload: { orderId: order.id },
-        status: "PENDING",
-      });
+    await tx.insert(outboxEvents).values({
+      aggregateType: "order",
+      aggregateId: order.id,
+      eventName: "GuestOrderAccessRequested",
+      eventVersion: 1,
+      payload: { orderId: order.id },
+      status: "PENDING",
+    });
   });
   return reply;
 }

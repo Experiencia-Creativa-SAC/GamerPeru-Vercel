@@ -6,6 +6,10 @@ import { Container, Icon } from "@/components/ui";
 import { loadCheckoutConfirmation } from "@/lib/checkout/service";
 import { loadAuthorizedPaymentInstructions } from "@/lib/payments/reader";
 import { CheckoutConfirmationView } from "@/components/checkout";
+import { ManualPaymentCard } from "@/components/checkout/manual-payment-card";
+import { DELIVERY_NAMES, PAYMENT_NAMES } from "@/lib/checkout/delivery";
+import { formatCurrency } from "@/lib/utils/currency";
+import styles from "@/components/checkout/checkout-page-client.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +94,100 @@ export default async function CheckoutConfirmationPage({
           </Link>
           <Link href="/checkout/recuperar">Recuperar acceso a mi pedido</Link>
         </div>
+      </Container>
+    );
+  }
+
+  const confirmation = result.confirmation;
+  const whatsapp = confirmation.whatsappDetails;
+  if (whatsapp) {
+    const cashOnDelivery = whatsapp.payment === "CASH_ON_DELIVERY";
+    const prepaid = !cashOnDelivery && whatsapp.payment !== "PAY_ON_PICKUP";
+    const payment =
+      prepaid && confirmation.status === "PENDING"
+        ? await loadAuthorizedPaymentInstructions(orderNumber)
+        : null;
+    return (
+      <Container size="default">
+        <section className={styles.sectionCard}>
+          <h1>
+            {whatsapp.advanceVerifiedAt ? "Pedido" : "Solicitud"} {confirmation.orderNumber}
+          </h1>
+          {confirmation.status === "PENDING" && (
+            <p>
+              {cashOnDelivery
+                ? "Coordina el pago completo del delivery por WhatsApp. Confirmaremos el pedido cuando verifiquemos ese adelanto."
+                : "Tu solicitud está pendiente. Coordina la entrega y el pago por WhatsApp."}
+            </p>
+          )}
+          {confirmation.status === "CONFIRMED" && whatsapp.advanceVerifiedAt && (
+            <p>
+              Verificamos el pago del delivery y reservamos tus productos. Pagarás solo los
+              productos a Dinsides al recibirlos.
+            </p>
+          )}
+          {confirmation.status === "EXPIRED" && <p>Esta solicitud ha vencido.</p>}
+          {confirmation.status === "CANCELLED" && <p>Esta solicitud fue cancelada.</p>}
+          <dl className={styles.pricingRows}>
+            <div className={styles.priceRow}>
+              <dt>Entrega</dt>
+              <dd>{DELIVERY_NAMES[whatsapp.modality]}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>Pago</dt>
+              <dd>{PAYMENT_NAMES[whatsapp.payment]}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>{cashOnDelivery ? "Delivery a pagar por adelantado" : "Adelanto requerido"}</dt>
+              <dd>{formatCurrency(whatsapp.advanceCents)}</dd>
+            </div>
+            <div className={styles.priceRow}>
+              <dt>{cashOnDelivery ? "Adelanto del delivery verificado" : "Adelanto registrado"}</dt>
+              <dd>
+                {cashOnDelivery && !whatsapp.advanceVerifiedAt
+                  ? "Pendiente de verificación"
+                  : formatCurrency(whatsapp.advanceReceivedCents)}
+              </dd>
+            </div>
+            {cashOnDelivery && (
+              <>
+                <div className={styles.priceRow}>
+                  <dt>Subtotal de productos</dt>
+                  <dd>{formatCurrency(confirmation.subtotalCents)}</dd>
+                </div>
+                <div className={styles.priceRow}>
+                  <dt>Solo productos a pagar a Dinsides al recibir</dt>
+                  <dd>{formatCurrency(whatsapp.balanceCents)}</dd>
+                </div>
+              </>
+            )}
+            <div className={styles.priceRow}>
+              <dt>Total</dt>
+              <dd>
+                {formatCurrency(confirmation.totalCents)}
+                {whatsapp.shippingCents === null ? " + transporte por cotizar" : ""}
+              </dd>
+            </div>
+          </dl>
+          {confirmation.whatsappHref && (
+            <a
+              className={styles.continueShoppingButton}
+              href={confirmation.whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Continuar en WhatsApp
+            </a>
+          )}
+          {payment?.success && payment.instructions.accountIdentifier && (
+            <details>
+              <summary>Ya coordiné por WhatsApp y quiero enviar mi comprobante</summary>
+              <p>Registra únicamente el importe acordado para esta solicitud.</p>
+              <ManualPaymentCard instructions={payment.instructions} />
+            </details>
+          )}
+          {confirmation.status !== "PENDING" && <Link href="/productos">Volver al catálogo</Link>}
+        </section>
       </Container>
     );
   }

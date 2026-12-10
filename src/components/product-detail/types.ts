@@ -13,6 +13,7 @@ export interface CommerceHeroProjection {
   product: {
     id: string;
     name: string;
+    slug?: string;
     subtitle: string | null;
     pdpConfig?: ProductCommerceConfig;
   };

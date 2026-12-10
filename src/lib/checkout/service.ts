@@ -40,6 +40,7 @@ import {
   setGuestPaymentSessionCookie,
 } from "@/lib/payments/guest-session";
 import { getCurrentCustomerAddresses } from "@/lib/account/addresses";
+import { getCurrentCustomerProfile } from "@/lib/account/profile";
 import type { ValidatedBaseAddressData } from "@/lib/account/address-validation";
 import { getVerifiedIdentity } from "@/lib/auth/claims";
 import {
@@ -65,8 +66,21 @@ import type {
   CheckoutPaymentMethodOption,
   CheckoutShippingMethodOption,
   CheckoutSubmitResult,
+  WhatsAppOrderDetails,
 } from "./types";
 import { validateCheckoutSubmitInput } from "./validation";
+import {
+  DELIVERY_CODES,
+  DELIVERY_COURIER,
+  addressConfirmationKey,
+  deliveryPolicySchema,
+  paymentAllowed,
+  paymentAmounts,
+  quoteDelivery,
+  type DeliveryModality,
+} from "./delivery";
+import { orderWhatsAppHref, whatsappCheckoutSchema } from "./whatsapp-checkout";
+import { storeWhatsAppNumber } from "@/lib/support/whatsapp";
 
 /**
  * Loads current Checkout context for customer-facing display.
@@ -77,7 +91,10 @@ import { validateCheckoutSubmitInput } from "./validation";
  * 3. Privacy: Exposes zero payment instruction text, account identifiers, or QR images.
  * 4. Authoritative Pricing: Returns current database base prices for shipping methods.
  */
-export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
+export async function loadCheckoutContext(
+  whatsapp = false,
+  canWriteCookies = false
+): Promise<CheckoutContextDTO> {
   const verified = await getVerifiedIdentity();
   const auth = await resolveCheckoutAuthority();
 
@@ -98,7 +115,7 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
           shouldClear = true;
         }
       });
-      if (shouldClear) {
+      if (shouldClear && (!whatsapp || canWriteCookies)) {
         await clearAnonymousCartCookie();
       }
     }
@@ -124,6 +141,7 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
   }
 
   let publicCart: CheckoutContextDTO["cart"] = null;
+  let cartWeightGrams: number | null = null;
   if (activeCartId) {
     const lines = await queryCartHydrationLines(activeCartId, db);
     const validLines = lines.filter(
@@ -131,6 +149,12 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
     );
     const subtotalCents = validLines.reduce((acc, l) => acc + l.priceCents * l.quantity, 0);
     const itemCount = validLines.reduce((acc, l) => acc + l.quantity, 0);
+    if (validLines.every((line) => line.weightGrams != null && line.weightGrams > 0)) {
+      cartWeightGrams = validLines.reduce(
+        (sum, line) => sum + (line.weightGrams ?? 0) * line.quantity,
+        0
+      );
+    }
 
     publicCart = {
       items: validLines.map((l) => ({
@@ -166,9 +190,15 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
       basePriceCents: shippingMethods.basePriceCents,
       estimatedDaysMin: shippingMethods.estimatedDaysMin,
       estimatedDaysMax: shippingMethods.estimatedDaysMax,
+      checkoutPolicy: shippingMethods.checkoutPolicy,
     })
     .from(shippingMethods)
-    .where(eq(shippingMethods.isActive, true))
+    .where(
+      and(
+        eq(shippingMethods.isActive, true),
+        whatsapp ? undefined : sql`${shippingMethods.checkoutPolicy} IS NULL`
+      )
+    )
     .orderBy(asc(shippingMethods.basePriceCents), asc(shippingMethods.code));
 
   const shippingOptions: CheckoutShippingMethodOption[] = shippingRows.map((r) => ({
@@ -216,11 +246,38 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
     };
   }
 
+  const policies: NonNullable<CheckoutContextDTO["whatsapp"]>["policies"] = {};
+  if (whatsapp) {
+    for (const [modality, code] of Object.entries(DELIVERY_CODES)) {
+      const policy = deliveryPolicySchema.safeParse(
+        shippingRows.find((row) => row.code === code)?.checkoutPolicy
+      );
+      if (policy.success) policies[modality as DeliveryModality] = policy.data;
+    }
+  }
+  const profile =
+    whatsapp && auth.status === "AUTHENTICATED" ? await getCurrentCustomerProfile() : null;
   return {
     cart: publicCart,
     auth: authDto,
     shippingMethods: shippingOptions,
     paymentMethods: paymentOptions,
+    ...(whatsapp
+      ? {
+          whatsapp: {
+            policies,
+            contact:
+              profile?.status === "READY"
+                ? {
+                    name: `${profile.profile.firstName} ${profile.profile.lastName}`,
+                    phone: profile.profile.phone ?? "",
+                  }
+                : null,
+            cartWeightGrams,
+            serverNow: new Date().toISOString(),
+          },
+        }
+      : {}),
   };
 }
 
@@ -237,6 +294,7 @@ export async function loadCheckoutContext(): Promise<CheckoutContextDTO> {
  */
 export interface SubmitCheckoutOptions {
   orderNumberGenerator?: () => string;
+  whatsapp?: boolean;
 }
 
 export async function submitCheckout(
@@ -244,7 +302,28 @@ export async function submitCheckout(
   options?: SubmitCheckoutOptions
 ): Promise<CheckoutSubmitResult> {
   // 1. Input Validation
-  const inputValidation = validateCheckoutSubmitInput(rawInput);
+  const parsedWhatsApp = options?.whatsapp ? whatsappCheckoutSchema.safeParse(rawInput) : null;
+  if (parsedWhatsApp && !parsedWhatsApp.success) {
+    return {
+      success: false,
+      code: "INVALID_INPUT",
+      error: parsedWhatsApp.error.issues[0]?.message ?? "Revisa tus datos.",
+    };
+  }
+  const whatsapp = parsedWhatsApp?.success ? parsedWhatsApp.data : null;
+  if (whatsapp && !storeWhatsAppNumber()) {
+    return {
+      success: false,
+      code: "CHECKOUT_CONFIGURATION_UNAVAILABLE",
+      error: "El canal de pedidos no está disponible.",
+    };
+  }
+  const inputValidation = whatsapp
+    ? {
+        success: true as const,
+        data: { ...whatsapp, shippingMethodCode: DELIVERY_CODES[whatsapp.modality] },
+      }
+    : validateCheckoutSubmitInput(rawInput);
   if (!inputValidation.success) {
     return {
       success: false,
@@ -253,6 +332,15 @@ export async function submitCheckout(
     };
   }
   const input = inputValidation.data;
+  const fingerprintDetails = whatsapp
+    ? {
+        name: whatsapp.contactName,
+        phone: whatsapp.contactPhone,
+        destination: whatsapp.provinceDestination,
+        confirmedAddress: whatsapp.confirmedAddress,
+        rateDistrict: whatsapp.rateDistrict,
+      }
+    : null;
 
   // 2. Server Runtime Configuration
   const configResult = getCheckoutConfig();
@@ -335,6 +423,7 @@ export async function submitCheckout(
             paymentMethodCode: input.paymentMethodCode,
             customerEmail: input.customerEmail,
             deliveryAddress: input.deliveryAddress,
+            whatsapp: fingerprintDetails,
           },
           config.hmacSecret
         );
@@ -414,6 +503,40 @@ export async function submitCheckout(
         }
       }
 
+      if (whatsapp) {
+        const subject =
+          auth.status === "AUTHENTICATED" ? auth.customerProfileId : guestSession?.sessionId;
+        if (subject) {
+          await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${subject}, 31194418::bigint))`
+          );
+          const since = new Date(now.getTime() - 10 * 60 * 1000);
+          const owner =
+            auth.status === "AUTHENTICATED"
+              ? eq(orders.customerId, auth.customerProfileId)
+              : inArray(
+                  orders.id,
+                  tx
+                    .select({ id: payments.orderId })
+                    .from(guestPaymentAccessGrants)
+                    .innerJoin(payments, eq(payments.id, guestPaymentAccessGrants.paymentId))
+                    .where(eq(guestPaymentAccessGrants.sessionId, subject))
+                );
+          const recent = await tx
+            .select({ id: orders.id })
+            .from(orders)
+            .where(and(owner, eq(orders.status, "PENDING"), gt(orders.createdAt, since)))
+            .limit(3);
+          if (recent.length >= 3)
+            return {
+              success: false as const,
+              code: "CHECKOUT_RATE_LIMITED" as const,
+              error:
+                "Tienes varias solicitudes recientes. Espera unos minutos o continúa por WhatsApp con tu pedido anterior.",
+            };
+        }
+      }
+
       // Step B: Cart Authority & Locking
       let activeCart: typeof carts.$inferSelect | undefined;
 
@@ -476,6 +599,7 @@ export async function submitCheckout(
           quantity: cartItems.quantity,
           sku: productVariants.sku,
           priceCents: productVariants.priceCents,
+          weightGrams: productVariants.weightGrams,
           variantStatus: productVariants.status,
           variantAttributes: productVariants.attributes,
           productId: products.id,
@@ -507,8 +631,8 @@ export async function submitCheckout(
       }
 
       // Step D: Delivery Address Resolution
-      let resolvedAddress: ValidatedBaseAddressData;
-      if (input.deliveryAddress.mode === "SAVED_ADDRESS") {
+      let resolvedAddress: ValidatedBaseAddressData | null = null;
+      if (input.deliveryAddress?.mode === "SAVED_ADDRESS") {
         if (auth.status !== "AUTHENTICATED") {
           return {
             success: false as const,
@@ -544,8 +668,32 @@ export async function submitCheckout(
           postalCode: saved.postalCode ?? null,
           referenceNotes: saved.referenceNotes ?? null,
         };
-      } else {
+      } else if (input.deliveryAddress?.mode === "INLINE") {
         resolvedAddress = input.deliveryAddress.address;
+      }
+      if (
+        whatsapp &&
+        resolvedAddress &&
+        addressConfirmationKey(resolvedAddress) !== whatsapp.confirmedAddress
+      ) {
+        return {
+          success: false as const,
+          code: "ADDRESS_UNAVAILABLE" as const,
+          error: "La dirección cambió. Confírmala de nuevo.",
+        };
+      }
+      if (
+        whatsapp &&
+        resolvedAddress &&
+        (resolvedAddress.department !==
+          (resolvedAddress.province === "Callao" ? "Callao" : "Lima") ||
+          (input.deliveryAddress?.mode === "INLINE" && !resolvedAddress.referenceNotes?.trim()))
+      ) {
+        return {
+          success: false as const,
+          code: "ADDRESS_UNAVAILABLE" as const,
+          error: "Revisa el departamento y la referencia de entrega.",
+        };
       }
 
       // Step E: Shipping Method Validation
@@ -553,7 +701,11 @@ export async function submitCheckout(
         .select()
         .from(shippingMethods)
         .where(
-          sql`${shippingMethods.code} = ${input.shippingMethodCode} AND ${shippingMethods.isActive} = true`
+          and(
+            eq(shippingMethods.code, input.shippingMethodCode),
+            eq(shippingMethods.isActive, true),
+            whatsapp ? undefined : sql`${shippingMethods.checkoutPolicy} IS NULL`
+          )
         )
         .limit(1);
 
@@ -564,7 +716,53 @@ export async function submitCheckout(
           error: "El método de envío seleccionado no está disponible.",
         };
       }
-      const authoritativeShippingCents = shippingMethod.basePriceCents;
+      let quotedShippingCents: number | null = shippingMethod.basePriceCents;
+      let agencyTransferCents = 0;
+      let baseLogisticsCents: number | null = null;
+      let urgencySurchargeCents = 0;
+      let estimatedDate: string | null = null;
+      if (whatsapp) {
+        const parsed = deliveryPolicySchema.safeParse(shippingMethod.checkoutPolicy);
+        const weight = lines.every((line) => line.weightGrams != null && line.weightGrams > 0)
+          ? lines.reduce((sum, line) => sum + (line.weightGrams ?? 0) * line.quantity, 0)
+          : null;
+        const quote = parsed.success
+          ? quoteDelivery(
+              whatsapp.modality,
+              parsed.data,
+              resolvedAddress,
+              weight,
+              now,
+              whatsapp.rateDistrict
+            )
+          : null;
+        if (!quote)
+          return {
+            success: false as const,
+            code: "SHIPPING_METHOD_UNAVAILABLE" as const,
+            error: "La modalidad no tiene cobertura confirmada para esa dirección.",
+          };
+        quotedShippingCents = quote.shippingCents;
+        agencyTransferCents = quote.agencyTransferCents;
+        baseLogisticsCents = quote.baseLogisticsCents;
+        urgencySurchargeCents = quote.urgencySurchargeCents;
+        estimatedDate = quote.estimatedDate;
+        if (
+          !paymentAllowed(
+            whatsapp.modality,
+            whatsapp.paymentMethodCode,
+            quotedShippingCents,
+            parsed.success && parsed.data.cashOnDeliveryEnabled
+          )
+        ) {
+          return {
+            success: false as const,
+            code: "PAYMENT_METHOD_UNAVAILABLE" as const,
+            error: "Elige un pago compatible con la entrega.",
+          };
+        }
+      }
+      const authoritativeShippingCents = quotedShippingCents ?? agencyTransferCents;
 
       // Step F: Payment Method Configuration & Instruction Version Validation
       const [paymentConfig] = await tx
@@ -575,7 +773,11 @@ export async function submitCheckout(
         )
         .limit(1);
 
-      if (!paymentConfig || !paymentConfig.currentInstructionVersionId) {
+      if (
+        !paymentConfig ||
+        !paymentConfig.currentInstructionVersionId ||
+        (!whatsapp && ["CASH_ON_DELIVERY", "PAY_ON_PICKUP"].includes(input.paymentMethodCode))
+      ) {
         return {
           success: false as const,
           code: "PAYMENT_METHOD_UNAVAILABLE" as const,
@@ -610,7 +812,9 @@ export async function submitCheckout(
 
       if (
         input.reviewedSubtotalCents !== authoritativeSubtotalCents ||
-        input.reviewedShippingCents !== authoritativeShippingCents ||
+        input.reviewedShippingCents !== quotedShippingCents ||
+        (whatsapp !== null && whatsapp.reviewedAgencyTransferCents !== agencyTransferCents) ||
+        (whatsapp !== null && whatsapp.reviewedDeliveryDate !== estimatedDate) ||
         input.reviewedTotalCents !== authoritativeTotalCents
       ) {
         return {
@@ -694,6 +898,7 @@ export async function submitCheckout(
           paymentMethodCode: input.paymentMethodCode,
           customerEmail: input.customerEmail,
           deliveryAddress: input.deliveryAddress,
+          whatsapp: fingerprintDetails,
         },
         config.hmacSecret
       );
@@ -769,6 +974,35 @@ export async function submitCheckout(
       let orderInserted = false;
 
       const orderNumberGen = options?.orderNumberGenerator ?? generateOrderNumber;
+      const amounts = whatsapp
+        ? paymentAmounts(
+            authoritativeSubtotalCents,
+            quotedShippingCents,
+            whatsapp.paymentMethodCode,
+            agencyTransferCents
+          )
+        : null;
+      const whatsappDetails: WhatsAppOrderDetails | null =
+        whatsapp && amounts
+          ? {
+              contactName: whatsapp.contactName,
+              modality: whatsapp.modality,
+              payment: whatsapp.paymentMethodCode,
+              shippingCents: quotedShippingCents,
+              agencyTransferCents,
+              baseLogisticsCents,
+              urgencySurchargeCents,
+              rateDistrict: whatsapp.rateDistrict,
+              advanceCents: amounts.advance,
+              advanceReceivedCents: 0,
+              ...(whatsapp.paymentMethodCode === "CASH_ON_DELIVERY"
+                ? { advanceVerifiedAt: null }
+                : {}),
+              balanceCents: amounts.balance,
+              estimatedDate,
+              provinceDestination: whatsapp.provinceDestination,
+            }
+          : null;
 
       for (let attempt = 0; attempt < 3; attempt++) {
         orderNumber = orderNumberGen();
@@ -779,7 +1013,8 @@ export async function submitCheckout(
             orderNumber,
             customerId: auth.status === "AUTHENTICATED" ? auth.customerProfileId : null,
             customerEmail: input.customerEmail.trim().toLowerCase(),
-            customerPhone: resolvedAddress.phone.trim(),
+            customerPhone: whatsapp?.contactPhone ?? resolvedAddress!.phone.trim(),
+            whatsappDetails,
             status: "PENDING",
             subtotalCents: authoritativeSubtotalCents,
             discountCents: authoritativeDiscountCents,
@@ -831,19 +1066,20 @@ export async function submitCheckout(
       }
 
       // Step L: Order Address Snapshot Creation
-      await tx.insert(orderAddressSnapshots).values({
-        id: generateUuidV7(),
-        orderId,
-        recipientName: resolvedAddress.recipientName.trim(),
-        phone: resolvedAddress.phone.trim(),
-        streetAddress: resolvedAddress.streetAddress.trim(),
-        apartmentSuite: resolvedAddress.apartmentSuite?.trim() ?? null,
-        department: resolvedAddress.department.trim(),
-        province: resolvedAddress.province.trim(),
-        district: resolvedAddress.district.trim(),
-        postalCode: resolvedAddress.postalCode?.trim() ?? null,
-        referenceNotes: resolvedAddress.referenceNotes?.trim() ?? null,
-      });
+      if (resolvedAddress)
+        await tx.insert(orderAddressSnapshots).values({
+          id: generateUuidV7(),
+          orderId,
+          recipientName: resolvedAddress.recipientName.trim(),
+          phone: resolvedAddress.phone.trim(),
+          streetAddress: resolvedAddress.streetAddress.trim(),
+          apartmentSuite: resolvedAddress.apartmentSuite?.trim() ?? null,
+          department: resolvedAddress.department.trim(),
+          province: resolvedAddress.province.trim(),
+          district: resolvedAddress.district.trim(),
+          postalCode: resolvedAddress.postalCode?.trim() ?? null,
+          referenceNotes: resolvedAddress.referenceNotes?.trim() ?? null,
+        });
 
       // Step M: Order Pricing Snapshot Creation
       await tx.insert(orderPricingSnapshots).values({
@@ -861,6 +1097,7 @@ export async function submitCheckout(
         id: generateUuidV7(),
         orderId,
         shippingMethodId: shippingMethod.id,
+        courierName: whatsapp && whatsapp.modality !== "PICKUP" ? DELIVERY_COURIER : null,
         status: "UNFULFILLED",
       });
 
@@ -920,7 +1157,10 @@ export async function submitCheckout(
         orderId,
         paymentMethodCode: input.paymentMethodCode,
         instructionVersionId,
-        amountCents: authoritativeTotalCents,
+        amountCents:
+          whatsappDetails?.payment === "CASH_ON_DELIVERY"
+            ? whatsappDetails.advanceCents
+            : authoritativeTotalCents,
         refundedAmountCents: 0,
         currency: "PEN",
         status: "UNPAID",
@@ -955,20 +1195,21 @@ export async function submitCheckout(
         .where(eq(carts.id, activeCart.id));
 
       // Step R: Outbox Event Creation
-      await tx.insert(outboxEvents).values({
-        id: generateUuidV7(),
-        eventName: "OrderPlaced",
-        eventVersion: 1,
-        aggregateType: "Order",
-        aggregateId: orderId,
-        payload: {
-          orderId,
-          orderNumber,
-          totalCents: authoritativeTotalCents,
-          currency: "PEN",
-        },
-        status: "PENDING",
-      });
+      if (!whatsapp && input.customerEmail)
+        await tx.insert(outboxEvents).values({
+          id: generateUuidV7(),
+          eventName: "OrderPlaced",
+          eventVersion: 1,
+          aggregateType: "Order",
+          aggregateId: orderId,
+          payload: {
+            orderId,
+            orderNumber,
+            totalCents: authoritativeTotalCents,
+            currency: "PEN",
+          },
+          status: "PENDING",
+        });
 
       // Step S: Persist Idempotency Success Response Payload
       const responsePayload: CheckoutIdempotencyPayload = {
@@ -1006,6 +1247,12 @@ export async function submitCheckout(
       await setGuestPaymentSessionCookie(guestSession.rawToken);
     }
 
+    if (result.success && whatsapp) {
+      const confirmation = await loadCheckoutConfirmation(result.orderNumber);
+      if (confirmation.success && confirmation.confirmation.whatsappHref) {
+        return { ...result, whatsappHref: confirmation.confirmation.whatsappHref };
+      }
+    }
     return result;
   } catch (_err: unknown) {
     logger.error({ event: "checkout_submit_failed" });
@@ -1188,10 +1435,28 @@ export async function loadCheckoutConfirmation(
     .where(
       and(eq(inventoryReservations.orderId, order.id), eq(inventoryReservations.status, "ACTIVE"))
     );
+  const publicDetails = order.whatsappDetails
+    ? { ...order.whatsappDetails, courierAmounts: undefined }
+    : null;
   return {
     success: true,
     confirmation: {
       isGuestOrder: order.customerId === null,
+      ...(publicDetails
+        ? {
+            whatsappDetails: publicDetails,
+            whatsappHref:
+              order.status === "PENDING"
+                ? orderWhatsAppHref(
+                    order.orderNumber,
+                    order.subtotalCents,
+                    publicDetails,
+                    addressSnapshot ?? null,
+                    items
+                  )
+                : null,
+          }
+        : {}),
       reservationExpiresAt: activeReservation?.expiresAt
         ? new Date(activeReservation.expiresAt).toISOString()
         : null,
@@ -1246,7 +1511,8 @@ export async function loadCheckoutConfirmation(
       progress: {
         createdAt: order.createdAt.toISOString(),
         proofSubmittedAt: latestSubmission?.submittedAt.toISOString() ?? null,
-        paymentConfirmedAt: approval?.verifiedAt.toISOString() ?? null,
+        paymentConfirmedAt:
+          publicDetails?.advanceVerifiedAt ?? approval?.verifiedAt.toISOString() ?? null,
         shipmentStatus: shipment?.status ?? null,
         shippedAt: shipment?.shippedAt?.toISOString() ?? null,
         deliveredAt: shipment?.deliveredAt?.toISOString() ?? null,
