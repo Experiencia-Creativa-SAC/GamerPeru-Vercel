@@ -38,6 +38,8 @@ it.each(["wrangler.jsonc", "wrangler.dev.jsonc"])(
     const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
     const parsed = parseConfigFileTextToJson(file, source);
     expect(parsed.error).toBeUndefined();
-    expect(parsed.config).not.toHaveProperty("images");
+    expect(parsed.config.images).toEqual({ url_transformations: { enabled: false } });
+    expect(parsed.config.preview_urls).toBe(false);
+    expect(source).not.toMatch(/"(?:binding|name)"\s*:\s*"IMAGES"|"type"\s*:\s*"images"/i);
   }
 );
