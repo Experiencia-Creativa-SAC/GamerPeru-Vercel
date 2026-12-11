@@ -8,12 +8,14 @@ import {
   inventoryLedgerEntries,
   inventoryLocations,
   inventoryReservations,
+  orderItems,
   orders,
   payments,
   productVariants,
   type InventoryItem,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/utils/uuid";
+import { getCheckoutConfig } from "@/lib/checkout/config";
 import { getInventoryConfig } from "./config";
 import {
   computeInventoryAdjustmentFingerprint,
@@ -1136,7 +1138,10 @@ export async function allocateOrderInventoryAfterPaymentApproval(
     .orderBy(asc(inventoryReservations.id))
     .for("update");
 
-  if (!reservations || reservations.length === 0) {
+  if (reservations.length === 0) {
+    if (input.allowUnreservedOrder) {
+      return allocateUnreservedOrderInventory(tx, input, orderId);
+    }
     return {
       success: false,
       code: "RESERVATIONS_NOT_FOUND",
@@ -1447,9 +1452,91 @@ export async function reacquireOrderInventoryAfterLatePayment(
     };
   }
 
-  // Case A: ALL RELEASED -> Recheck ATS atomically and acquire
+  return allocateAvailableOrderInventory(tx, input, orderId, reservations);
+}
+
+async function allocateUnreservedOrderInventory(
+  tx: DbTransaction,
+  input: AllocateOrderInventoryInput,
+  orderId: string
+): Promise<AllocateOrderInventoryResult> {
+  const { config } = getCheckoutConfig();
+  if (!config) {
+    return {
+      success: false,
+      code: "INVENTORY_CONFIGURATION_UNAVAILABLE",
+      error: "La ubicación de inventario no está configurada.",
+    };
+  }
+
+  const orderLines = await tx
+    .select({
+      inventoryItemId: inventoryItems.id,
+      orderItemId: orderItems.id,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .leftJoin(
+      inventoryLocations,
+      and(
+        eq(inventoryLocations.code, config.primaryLocationCode),
+        eq(inventoryLocations.isActive, true)
+      )
+    )
+    .leftJoin(
+      inventoryItems,
+      and(
+        eq(inventoryItems.variantId, orderItems.variantId),
+        eq(inventoryItems.locationId, inventoryLocations.id)
+      )
+    )
+    .where(eq(orderItems.orderId, orderId))
+    .orderBy(asc(orderItems.id));
+
+  const lines: InventoryAllocationLine[] = [];
+  const now = new Date();
+  for (const line of orderLines) {
+    if (!line.inventoryItemId) {
+      return {
+        success: false,
+        code: "INSUFFICIENT_STOCK_FOR_REACQUISITION",
+        error: "Un producto del pedido ya no está disponible en la ubicación de venta.",
+      };
+    }
+    lines.push({ ...line, inventoryItemId: line.inventoryItemId, expiresAt: now });
+  }
+  if (lines.length === 0) {
+    return {
+      success: false,
+      code: "ORDER_ITEMS_NOT_FOUND",
+      error: "El pedido no tiene productos para asignar.",
+    };
+  }
+
+  if (testInventoryTransactionHook) await testInventoryTransactionHook("before_lock");
+
+  const { reacquiredLinesCount, ...allocation } = await allocateAvailableOrderInventory(
+    tx,
+    input,
+    orderId,
+    lines
+  );
+  return { ...allocation, allocatedLinesCount: reacquiredLinesCount };
+}
+
+type InventoryAllocationLine = Pick<
+  typeof inventoryReservations.$inferSelect,
+  "inventoryItemId" | "orderItemId" | "quantity" | "expiresAt"
+>;
+
+async function allocateAvailableOrderInventory(
+  tx: DbTransaction,
+  input: ReacquireOrderInventoryInput,
+  orderId: string,
+  lines: InventoryAllocationLine[]
+): Promise<ReacquireOrderInventoryResult> {
   const itemQtyMap = new Map<string, number>();
-  for (const line of reservations) {
+  for (const line of lines) {
     const current = itemQtyMap.get(line.inventoryItemId) ?? 0;
     itemQtyMap.set(line.inventoryItemId, current + line.quantity);
   }
@@ -1494,7 +1581,7 @@ export async function reacquireOrderInventoryAfterLatePayment(
 
   const ledgerEntryIds: string[] = [];
 
-  for (const line of reservations) {
+  for (const line of lines) {
     const it = itemMap.get(line.inventoryItemId)!;
     const newAllocated = it.quantityAllocated + line.quantity;
 
@@ -1508,7 +1595,6 @@ export async function reacquireOrderInventoryAfterLatePayment(
 
     it.quantityAllocated = newAllocated;
 
-    // Replacement ALLOCATED reservation preserves original authoritative expires_at (lineage-compatible)
     const newResId = generateUuidV7();
     await tx.insert(inventoryReservations).values({
       id: newResId,
@@ -1550,11 +1636,8 @@ export async function reacquireOrderInventoryAfterLatePayment(
     success: true,
     alreadyAllocated: false,
     orderId,
-    reacquiredLinesCount: reservations.length,
-    totalQuantityAllocated: reservations.reduce(
-      (acc: number, r: typeof inventoryReservations.$inferSelect) => acc + r.quantity,
-      0
-    ),
+    reacquiredLinesCount: lines.length,
+    totalQuantityAllocated: lines.reduce((acc, line) => acc + line.quantity, 0),
     ledgerEntryIds,
   };
 }

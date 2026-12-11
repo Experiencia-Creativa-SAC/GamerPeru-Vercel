@@ -3,6 +3,10 @@ import postgres from "postgres";
 import { generateUuidV7 } from "@/db/utils/uuid";
 import { generateAnonymousSessionToken } from "@/lib/cart/session";
 import { submitCheckout, loadCheckoutContext, loadCheckoutConfirmation } from "@/lib/checkout";
+import { recordWhatsAppAdvance } from "@/lib/checkout/admin-delivery-actions";
+import { addressConfirmationKey } from "@/lib/checkout/delivery";
+import { cancelPaidPreShipmentAndRefund } from "@/lib/orders/service";
+import { __setTestInventoryTransactionHook } from "@/lib/inventory/service";
 
 // Safety check for local PostgreSQL
 export function assertAuthorizedLocalPostgresTarget(rawUrl: string | undefined): string {
@@ -66,6 +70,16 @@ vi.mock("next/headers", () => ({
       }),
     });
   }),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+vi.mock("@/lib/auth/rbac", () => ({
+  getVerifiedAuthContext: vi.fn(async () => ({
+    status: "READY",
+    authUserId: "0191c500-0000-7000-8000-000000000042",
+    permissions: new Set(["orders:verify", "orders:manage"]),
+  })),
 }));
 
 vi.mock("@/lib/auth/claims", () => ({
@@ -167,7 +181,15 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
     await sqlClient`DELETE FROM payment_proof_upload_intents WHERE payment_id IN (SELECT id FROM payments WHERE payment_method_code IN (${paymentMethodCode1}, ${paymentMethodCodeInactive}))`;
     await sqlClient`DELETE FROM guest_payment_access_grants WHERE payment_id IN (SELECT id FROM payments WHERE payment_method_code IN (${paymentMethodCode1}, ${paymentMethodCodeInactive}))`;
     await sqlClient`DELETE FROM payments WHERE payment_method_code IN (${paymentMethodCode1}, ${paymentMethodCodeInactive})`;
-    await sqlClient`DELETE FROM shipments WHERE shipping_method_id IN (${shippingMethodId1}, ${shippingMethodId2})`;
+    // Commercial orders use the seeded delivery and payment methods.
+    const commercialOrderIds = sqlClient`SELECT id FROM orders WHERE customer_email LIKE 'cod-%@testchk5.pe'`;
+    const commercialPaymentIds = sqlClient`SELECT id FROM payments WHERE order_id IN (${commercialOrderIds})`;
+    await sqlClient`DELETE FROM outbox_events WHERE aggregate_type = 'Payment' AND aggregate_id IN (SELECT id::text FROM payments WHERE order_id IN (${commercialOrderIds}))`;
+    await sqlClient`DELETE FROM audit_events WHERE target_id IN (SELECT id::text FROM orders WHERE id IN (${commercialOrderIds}))`;
+    await sqlClient`DELETE FROM guest_payment_access_grants WHERE payment_id IN (${commercialPaymentIds})`;
+    await sqlClient`DELETE FROM refunds WHERE order_id IN (${commercialOrderIds})`;
+    await sqlClient`DELETE FROM payments WHERE id IN (${commercialPaymentIds})`;
+    await sqlClient`DELETE FROM shipments WHERE shipping_method_id IN (${shippingMethodId1}, ${shippingMethodId2}) OR order_id IN (${commercialOrderIds})`;
     await sqlClient`DELETE FROM order_pricing_snapshots WHERE order_id IN (SELECT id FROM orders WHERE customer_email LIKE '%@testchk5.pe' OR customer_phone = '998877665')`;
     await sqlClient`DELETE FROM order_address_snapshots WHERE order_id IN (SELECT id FROM orders WHERE customer_email LIKE '%@testchk5.pe' OR customer_phone = '998877665')`;
     await sqlClient`DELETE FROM order_items WHERE variant_id IN (${variantId1}, ${variantId2}, ${variantIdSingleStock}, ${variantIdOutOfStock}, ${variantIdArchived})`;
@@ -1519,6 +1541,170 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
           );
         }
       });
+    });
+  });
+
+  describe("Inventario de solicitudes por WhatsApp", () => {
+    beforeAll(() => {
+      process.env.ORDER_MANAGEMENT_IDEMPOTENCY_TTL_MINUTES = "60";
+    });
+
+    async function requestCashOnDelivery(email: string) {
+      const cookieValue = await createGuestCart([{ variantId: variantIdSingleStock, quantity: 1 }]);
+      const result = await testContextStorage.run(
+        { cookieValue, identity: { success: false } },
+        () =>
+          submitCheckout(
+            {
+              checkoutAttemptId: generateUuidV7(),
+              contactName: "Persona de prueba",
+              contactPhone: "998877665",
+              customerEmail: email,
+              modality: "URGENT",
+              paymentMethodCode: "CASH_ON_DELIVERY",
+              deliveryAddress: { mode: "INLINE", address: validInlineAddress },
+              confirmedAddress: addressConfirmationKey(validInlineAddress),
+              rateDistrict: "Miraflores",
+              provinceDestination: null,
+              reviewedSubtotalCents: 15000,
+              reviewedShippingCents: 1800,
+              reviewedAgencyTransferCents: 0,
+              reviewedTotalCents: 16800,
+              reviewedDeliveryDate: null,
+            },
+            { whatsapp: true }
+          )
+      );
+      if (!result.success) throw new Error(result.code + ": " + result.error);
+      expect(result.paymentStatus).toBe("UNPAID");
+      return result.orderNumber;
+    }
+
+    function verifyAdvance(orderNumber: string, soles = "18") {
+      const data = new FormData();
+      data.set("orderNumber", orderNumber);
+      data.set("soles", soles);
+      return recordWhatsAppAdvance({ ok: false, message: "" }, data);
+    }
+
+    async function stock() {
+      const [item] = await sqlClient`
+        SELECT quantity_reserved AS reserved, quantity_allocated AS allocated,
+          quantity_on_hand - quantity_reserved - quantity_allocated AS available
+        FROM inventory_items WHERE id = ${inventoryItemIdSingleStock}`;
+      return item;
+    }
+
+    async function orderInventory(orderNumber: string) {
+      const [state] = await sqlClient`
+        SELECT o.status, p.status AS payment,
+          o.whatsapp_details->>'advanceVerifiedAt' AS verified,
+          (o.whatsapp_details->>'advanceReceivedCents')::int AS advance,
+          (SELECT count(*)::int FROM inventory_reservations r WHERE r.order_id = o.id AND r.status = 'ALLOCATED') AS allocations,
+          (SELECT count(*)::int FROM inventory_ledger_entries l WHERE l.reference_id = o.id::text AND l.movement_type = 'ALLOCATION_CONFIRMED') AS ledger_allocations,
+          (SELECT count(*)::int FROM audit_events a WHERE a.target_id = o.id::text AND a.action = 'CHECKOUT_DELIVERY_ADVANCE_VERIFIED') AS verifications
+        FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.order_number = ${orderNumber}`;
+      return state;
+    }
+
+    it("conserva la última unidad hasta el adelanto completo, rechaza la segunda solicitud y libera al cancelar", async () => {
+      await resetInventoryBalances();
+      const first = await requestCashOnDelivery("cod-first@testchk5.pe");
+      const second = await requestCashOnDelivery("cod-second@testchk5.pe");
+      expect(await stock()).toEqual({ reserved: 0, allocated: 0, available: 1 });
+      expect(await orderInventory(first)).toMatchObject({
+        status: "PENDING",
+        payment: "UNPAID",
+        allocations: 0,
+      });
+      expect(await orderInventory(second)).toMatchObject({
+        status: "PENDING",
+        payment: "UNPAID",
+        allocations: 0,
+      });
+
+      expect(await verifyAdvance(first, "17")).toMatchObject({ ok: false });
+      expect(await stock()).toEqual({ reserved: 0, allocated: 0, available: 1 });
+      expect(await verifyAdvance(first)).toMatchObject({ ok: true });
+      expect(await stock()).toEqual({ reserved: 0, allocated: 1, available: 0 });
+      expect(await orderInventory(first)).toMatchObject({
+        status: "CONFIRMED",
+        payment: "PAID",
+        verified: expect.any(String),
+        advance: 1800,
+        allocations: 1,
+        ledger_allocations: 1,
+        verifications: 1,
+      });
+
+      expect(await verifyAdvance(second)).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/sin stock.*devolución manual/i),
+      });
+      expect(await orderInventory(second)).toMatchObject({
+        status: "PENDING",
+        payment: "UNPAID",
+        verified: null,
+        advance: 0,
+        allocations: 0,
+        ledger_allocations: 0,
+        verifications: 0,
+      });
+      expect(await verifyAdvance(first)).toMatchObject({ ok: true });
+      expect(await orderInventory(first)).toMatchObject({
+        allocations: 1,
+        ledger_allocations: 1,
+        verifications: 1,
+      });
+
+      expect(
+        await cancelPaidPreShipmentAndRefund({
+          orderNumber: first,
+          reason: "Prueba de devolución antes del despacho",
+          cancellationAttemptId: generateUuidV7(),
+          externalReference: "COD-PRUEBA-DEVOLUCION",
+        })
+      ).toMatchObject({ success: true, status: "REFUNDED", refundedAmountCents: 1800 });
+      expect(await stock()).toEqual({ reserved: 0, allocated: 0, available: 1 });
+      expect(await orderInventory(first)).toMatchObject({
+        status: "REFUNDED",
+        payment: "REFUNDED",
+        allocations: 0,
+        ledger_allocations: 1,
+        verifications: 1,
+      });
+    });
+
+    it("asigna la última unidad solo una vez cuando se confirman dos adelantos simultáneos", async () => {
+      await resetInventoryBalances();
+      const first = await requestCashOnDelivery("cod-race-first@testchk5.pe");
+      const second = await requestCashOnDelivery("cod-race-second@testchk5.pe");
+      const ready = Promise.withResolvers<void>();
+      const timeout = setTimeout(
+        () => ready.reject(new Error("Las confirmaciones no se solaparon")),
+        3000
+      );
+      let confirmations = 0;
+      __setTestInventoryTransactionHook(async (stage) => {
+        if (stage !== "before_lock") return;
+        if (++confirmations === 2) ready.resolve();
+        await ready.promise;
+      });
+      const decision = await Promise.all([verifyAdvance(first), verifyAdvance(second)]).finally(
+        () => {
+          clearTimeout(timeout);
+          __setTestInventoryTransactionHook(null);
+        }
+      );
+      expect(confirmations).toBe(2);
+      expect(decision.filter((x) => x.ok)).toHaveLength(1);
+      expect(decision.find((x) => !x.ok)?.message).toMatch(/sin stock/i);
+      const outcomes = await Promise.all([orderInventory(first), orderInventory(second)]);
+      expect(outcomes.filter((x) => x?.allocations === 1 && x?.payment === "PAID")).toHaveLength(1);
+      expect(outcomes.filter((x) => x?.allocations === 0 && x?.payment === "UNPAID")).toHaveLength(
+        1
+      );
+      expect(await stock()).toEqual({ reserved: 0, allocated: 1, available: 0 });
     });
   });
 });
