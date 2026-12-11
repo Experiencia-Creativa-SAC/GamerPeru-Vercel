@@ -355,13 +355,15 @@ export function ReviewDrawer({ item, renderedAt, onClose, notify }: ReviewDrawer
           {(item.submission.isLate || stockBlocked) && (
             <section
               className={`${styles.notice} ${stockBlocked ? styles.noticeCritical : ""}`}
-              aria-label={stockBlocked ? "Disponibilidad de inventario" : "Pago tardío"}
+              aria-label={item.submission.isLate ? "Pago tardío" : "Disponibilidad de inventario"}
             >
               <AlertTriangle size={16} aria-hidden="true" />
               <div>
                 <p className={styles.noticeTitle}>
                   {stockBlocked
-                    ? "Sin stock disponible para este pedido"
+                    ? item.submission.isLate
+                      ? "Sin stock disponible para este pago tardío"
+                      : "Sin stock disponible para este pedido"
                     : "Pago tardío: la reserva ya había vencido"}
                 </p>
                 <p className={styles.noticeText}>
