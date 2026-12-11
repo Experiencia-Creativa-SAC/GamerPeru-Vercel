@@ -184,4 +184,49 @@ describe("checkout comercial", () => {
     expect(text).toContain("transporte por cotizar");
     expect(text).not.toMatch(/correo|DNI/);
   });
+
+  it("separa las secciones de contraentrega y conserva el mapa y el adelanto", () => {
+    const href = orderWhatsAppHref(
+      "GP-TEST0002",
+      10_900,
+      {
+        contactName: "Cliente de prueba",
+        modality: "URGENT",
+        payment: "CASH_ON_DELIVERY",
+        shippingCents: 1800,
+        agencyTransferCents: 0,
+        rateDistrict: "Miraflores",
+        advanceCents: 1800,
+        advanceReceivedCents: 0,
+        balanceCents: 10_900,
+        estimatedDate: "2026-12-12",
+        provinceDestination: null,
+      },
+      {
+        streetAddress: "Av. Larco 400",
+        apartmentSuite: null,
+        district: "Miraflores",
+        province: "Lima",
+        department: "Lima",
+        referenceNotes: "Puerta principal",
+      },
+      [{ productNameSnapshot: "Mouse", variantTitleSnapshot: "Negro", quantity: 1 }]
+    );
+    const text = new URL(href!).searchParams.get("text")!;
+    expect(text.split("\n\n").map((section) => section.split("\n")[0])).toEqual([
+      "*Pedido:* GP-TEST0002",
+      "*Cliente:* Cliente de prueba",
+      "*Productos*",
+      expect.stringContaining("*Subtotal:*"),
+      "*Datos de entrega*",
+      "*Método de pago*",
+    ]);
+    expect(text).toMatch(/\*Delivery:\* S\/\s*18\.00/);
+    expect(text).toMatch(/\*Total:\* S\/\s*127\.00/);
+    expect(text).toMatch(/Delivery a pagar por adelantado: S\/\s*18\.00/);
+    expect(text).toContain("https://www.google.com/maps/");
+    expect(text).not.toMatch(
+      /Fecha estimada|Solo productos a pagar|confirmará el pedido|2026-12-12/
+    );
+  });
 });

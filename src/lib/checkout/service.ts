@@ -1037,17 +1037,13 @@ export async function submitCheckout(
       }
 
       // Step K: Order Items Snapshot Creation
-      const createdOrderItems: Array<{ orderItemId: string; variantId: string; quantity: number }> =
-        [];
-      for (const line of lines) {
-        const orderItemId = generateUuidV7();
-        const lineTotal = line.quantity * line.priceCents;
+      const createdOrderItems = lines.map((line) => {
         const variantTitle = line.variantAttributes
           ? Object.values(line.variantAttributes).join(" / ")
           : "Estándar";
 
-        await tx.insert(orderItems).values({
-          id: orderItemId,
+        return {
+          id: generateUuidV7(),
           orderId,
           variantId: line.variantId,
           skuSnapshot: line.sku,
@@ -1055,31 +1051,30 @@ export async function submitCheckout(
           variantTitleSnapshot: variantTitle || "Estándar",
           unitPriceCentsSnapshot: line.priceCents,
           quantity: line.quantity,
-          lineTotalCents: lineTotal,
-        });
-
-        createdOrderItems.push({
-          orderItemId,
-          variantId: line.variantId,
-          quantity: line.quantity,
-        });
+          lineTotalCents: line.quantity * line.priceCents,
+        };
+      });
+      for (const item of createdOrderItems) {
+        await tx.insert(orderItems).values(item);
       }
 
       // Step L: Order Address Snapshot Creation
-      if (resolvedAddress)
-        await tx.insert(orderAddressSnapshots).values({
-          id: generateUuidV7(),
-          orderId,
-          recipientName: resolvedAddress.recipientName.trim(),
-          phone: resolvedAddress.phone.trim(),
-          streetAddress: resolvedAddress.streetAddress.trim(),
-          apartmentSuite: resolvedAddress.apartmentSuite?.trim() ?? null,
-          department: resolvedAddress.department.trim(),
-          province: resolvedAddress.province.trim(),
-          district: resolvedAddress.district.trim(),
-          postalCode: resolvedAddress.postalCode?.trim() ?? null,
-          referenceNotes: resolvedAddress.referenceNotes?.trim() ?? null,
-        });
+      const addressSnapshot = resolvedAddress
+        ? {
+            id: generateUuidV7(),
+            orderId,
+            recipientName: resolvedAddress.recipientName.trim(),
+            phone: resolvedAddress.phone.trim(),
+            streetAddress: resolvedAddress.streetAddress.trim(),
+            apartmentSuite: resolvedAddress.apartmentSuite?.trim() ?? null,
+            department: resolvedAddress.department.trim(),
+            province: resolvedAddress.province.trim(),
+            district: resolvedAddress.district.trim(),
+            postalCode: resolvedAddress.postalCode?.trim() ?? null,
+            referenceNotes: resolvedAddress.referenceNotes?.trim() ?? null,
+          }
+        : null;
+      if (addressSnapshot) await tx.insert(orderAddressSnapshots).values(addressSnapshot);
 
       // Step M: Order Pricing Snapshot Creation
       await tx.insert(orderPricingSnapshots).values({
@@ -1115,7 +1110,7 @@ export async function submitCheckout(
             id: generateUuidV7(),
             inventoryItemId: inventoryItem.id,
             orderId,
-            orderItemId: itemRecord.orderItemId,
+            orderItemId: itemRecord.id,
             quantity: itemRecord.quantity,
             status: "ACTIVE",
             expiresAt: reservationExpiresAt,
@@ -1236,6 +1231,14 @@ export async function submitCheckout(
         currency: "PEN" as const,
         paymentStatus: "UNPAID" as const,
         replayed: false,
+        whatsappMessage: whatsappDetails
+          ? {
+              details: whatsappDetails,
+              address: addressSnapshot,
+              items: createdOrderItems,
+              subtotal: authoritativeSubtotalCents,
+            }
+          : null,
       };
     });
 
@@ -1249,11 +1252,27 @@ export async function submitCheckout(
       await setGuestPaymentSessionCookie(guestSession.rawToken);
     }
 
-    if (result.success && whatsapp) {
-      const confirmation = await loadCheckoutConfirmation(result.orderNumber);
-      if (confirmation.success && confirmation.confirmation.whatsappHref) {
-        return { ...result, whatsappHref: confirmation.confirmation.whatsappHref };
+    if (result.success) {
+      const { whatsappMessage, ...response } = result;
+      if (whatsappMessage) {
+        const { details, address, items, subtotal } = whatsappMessage;
+        const whatsappHref = orderWhatsAppHref(
+          response.orderNumber,
+          subtotal,
+          details,
+          address,
+          items
+        );
+        return whatsappHref ? { ...response, whatsappHref } : response;
       }
+      if (!whatsapp) return response;
+
+      // Replays still use the authorized confirmation read and the current order status.
+      const confirmation = await loadCheckoutConfirmation(response.orderNumber);
+      if (confirmation.success && confirmation.confirmation.whatsappHref) {
+        return { ...response, whatsappHref: confirmation.confirmation.whatsappHref };
+      }
+      return response;
     }
     return result;
   } catch (_err: unknown) {

@@ -34,6 +34,7 @@ import styles from "./checkout-page-client.module.css";
 
 const modalities = Object.keys(DELIVERY_NAMES) as DeliveryModality[];
 const paymentCodes = Object.keys(PAYMENT_NAMES) as WhatsAppPayment[];
+const preparingOrderLabel = "Preparando tu pedido...";
 const methodNotes = {
   SCHEDULED: "Reparto en días programados. Cobertura sujeta a la dirección.",
   URGENT: "Horario y disponibilidad por coordinar.",
@@ -155,7 +156,7 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || placed) return;
     setError("");
     if (
       !modality ||
@@ -632,9 +633,17 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
                 {error}
               </p>
             )}
-            <button className={styles.submitButton} type="submit" disabled={pending}>
-              {pending ? "Registrando solicitud…" : "Finalizar pedido por WhatsApp"}
+            <button
+              className={styles.submitButton}
+              type="submit"
+              disabled={pending}
+              aria-busy={pending}
+            >
+              {pending ? preparingOrderLabel : "Finalizar pedido por WhatsApp"}
             </button>
+            <p role="status" className={styles.visuallyHidden}>
+              {pending ? preparingOrderLabel : ""}
+            </p>
             <p className={styles.helpText}>
               {selectedPayment === "CASH_ON_DELIVERY"
                 ? "Confirmaremos el pedido y reservaremos tus productos cuando verifiquemos el pago del delivery."
