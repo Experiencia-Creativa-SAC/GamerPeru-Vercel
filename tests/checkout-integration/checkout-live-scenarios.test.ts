@@ -1549,14 +1549,14 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
       process.env.ORDER_MANAGEMENT_IDEMPOTENCY_TTL_MINUTES = "60";
     });
 
-    async function requestCashOnDelivery(email: string) {
+    async function requestCashOnDelivery(email: string, verifyRetry = false) {
       const cookieValue = await createGuestCart([{ variantId: variantIdSingleStock, quantity: 1 }]);
-      const result = await testContextStorage.run(
-        { cookieValue, identity: { success: false } },
-        () =>
+      return testContextStorage.run({ cookieValue, identity: { success: false } }, async () => {
+        const checkoutAttemptId = generateUuidV7();
+        const submit = () =>
           submitCheckout(
             {
-              checkoutAttemptId: generateUuidV7(),
+              checkoutAttemptId,
               contactName: "Persona de prueba",
               contactPhone: "998877665",
               customerEmail: email,
@@ -1573,11 +1573,21 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
               reviewedDeliveryDate: null,
             },
             { whatsapp: true }
-          )
-      );
-      if (!result.success) throw new Error(result.code + ": " + result.error);
-      expect(result.paymentStatus).toBe("UNPAID");
-      return result.orderNumber;
+          );
+        const result = await submit();
+        if (!result.success) throw new Error(result.code + ": " + result.error);
+        expect(result.paymentStatus).toBe("UNPAID");
+        if (verifyRetry) {
+          expect(result.whatsappHref).toMatch(/^https:\/\/wa\.me\//);
+          const confirmation = await loadCheckoutConfirmation(result.orderNumber);
+          expect(confirmation).toMatchObject({
+            success: true,
+            confirmation: { whatsappHref: result.whatsappHref },
+          });
+          expect(await submit()).toEqual({ ...result, replayed: true });
+        }
+        return result.orderNumber;
+      });
     }
 
     function verifyAdvance(orderNumber: string, soles = "18") {
@@ -1609,7 +1619,7 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
 
     it("conserva la última unidad hasta el adelanto completo, rechaza la segunda solicitud y libera al cancelar", async () => {
       await resetInventoryBalances();
-      const first = await requestCashOnDelivery("cod-first@testchk5.pe");
+      const first = await requestCashOnDelivery("cod-first@testchk5.pe", true);
       const second = await requestCashOnDelivery("cod-second@testchk5.pe");
       expect(await stock()).toEqual({ reserved: 0, allocated: 0, available: 1 });
       expect(await orderInventory(first)).toMatchObject({

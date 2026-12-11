@@ -111,35 +111,47 @@ export function orderWhatsAppHref(
     details.shippingCents === null
       ? `${formatCurrency(subtotalCents + details.agencyTransferCents)} + transporte por cotizar`
       : formatCurrency(subtotalCents + details.shippingCents);
+  const delivery = [
+    "*Datos de entrega*",
+    DELIVERY_NAMES[details.modality],
+    address &&
+      `Dirección: ${[address.streetAddress, address.apartmentSuite, address.district, address.province, address.department].filter(Boolean).join(", ")}`,
+    address?.referenceNotes && `Referencia: ${address.referenceNotes}`,
+    address && googleMapsLink(addressSearch(address)),
+    details.rateDistrict && `Distrito o sector tarifario: ${details.rateDistrict}`,
+    destination &&
+      `Destino: ${destination.district}, ${destination.province}, ${destination.department} · Agencia: ${destination.agency}`,
+  ];
+  const payment = [
+    "*Método de pago*",
+    PAYMENT_NAMES[details.payment],
+    details.advanceCents > 0 &&
+      `${details.payment === "CASH_ON_DELIVERY" ? "Delivery a pagar por adelantado" : "Adelanto requerido"}: ${formatCurrency(details.advanceCents)}`,
+    details.payment !== "CASH_ON_DELIVERY" &&
+      `Saldo pendiente: ${formatCurrency(details.balanceCents)}`,
+  ];
   return buildWhatsAppHref(
     [
-      `Hola, quisiera coordinar el pedido ${orderNumber}.`,
-      `Cliente: ${details.contactName}`,
-      ...items.map(
-        (item) =>
-          `• ${item.quantity} × ${item.productNameSnapshot} (${item.variantTitleSnapshot ?? "Estándar"})`
-      ),
-      `Subtotal: ${formatCurrency(subtotalCents)}`,
-      `Entrega: ${DELIVERY_NAMES[details.modality]}`,
-      address &&
-        `Dirección: ${[address.streetAddress, address.apartmentSuite, address.district, address.province, address.department].filter(Boolean).join(", ")}`,
-      address?.referenceNotes && `Referencia: ${address.referenceNotes}`,
-      address && googleMapsLink(addressSearch(address)),
-      details.rateDistrict && `Distrito o sector tarifario: ${details.rateDistrict}`,
-      destination &&
-        `Destino: ${destination.district}, ${destination.province}, ${destination.department} · Agencia: ${destination.agency}`,
-      `Fecha estimada: ${details.estimatedDate ?? "Por coordinar"}`,
-      `Transporte: ${shipping}`,
-      details.modality === "PROVINCES" &&
-        `Traslado hasta la agencia: ${formatCurrency(details.agencyTransferCents)}`,
-      `Pago: ${PAYMENT_NAMES[details.payment]}`,
-      `${details.payment === "CASH_ON_DELIVERY" ? "Delivery a pagar por adelantado" : "Adelanto requerido"}: ${formatCurrency(details.advanceCents)}`,
-      `${details.payment === "CASH_ON_DELIVERY" ? "Solo productos a pagar a Dinsides al recibir" : "Saldo pendiente"}: ${formatCurrency(details.balanceCents)}`,
-      details.payment === "CASH_ON_DELIVERY" &&
-        "GamerPerú confirmará el pedido y reservará el stock al verificar el adelanto.",
-      `Total: ${total}`,
+      [`*Pedido:* ${orderNumber}`],
+      [`*Cliente:* ${details.contactName}`],
+      [
+        "*Productos*",
+        ...items.map(
+          (item) =>
+            `• ${item.quantity} × ${item.productNameSnapshot} (${item.variantTitleSnapshot ?? "Estándar"})`
+        ),
+      ],
+      [
+        `*Subtotal:* ${formatCurrency(subtotalCents)}`,
+        `*Delivery:* ${shipping}`,
+        details.modality === "PROVINCES" &&
+          `Traslado hasta la agencia: ${formatCurrency(details.agencyTransferCents)}`,
+        `*Total:* ${total}`,
+      ],
+      delivery,
+      payment,
     ]
-      .filter(Boolean)
-      .join("\n")
+      .map((section) => section.filter(Boolean).join("\n"))
+      .join("\n\n")
   );
 }
