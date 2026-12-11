@@ -108,8 +108,10 @@ export interface TransferInventoryQuarantineResult {
 // ---------------------------------------------------------------------------
 
 export interface AllocateOrderInventoryInput {
-  /** Staff can verify the delivery advance directly while the reservation is active. */
+  /** Staff can verify the delivery advance on older orders with an active reservation. */
   allowActiveReservations?: true;
+  /** WhatsApp orders can be created without inventory reservations. */
+  allowUnreservedOrder?: boolean;
   orderId: string;
   actorId: string;
   referenceId: string; // E.g. Payment ID or Order Number

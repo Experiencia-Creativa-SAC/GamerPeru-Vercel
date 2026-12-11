@@ -112,7 +112,7 @@ export async function recordWhatsAppAdvance(
       }
       const confirmed = {
         ok: true,
-        message: "Adelanto verificado. Pedido confirmado y productos reservados.",
+        message: "Adelanto verificado. Pedido confirmado e inventario asignado.",
       };
       if (details.advanceVerifiedAt && previous === received && payment?.status === "PAID") {
         return confirmed;
@@ -143,12 +143,15 @@ export async function recordWhatsAppAdvance(
           : await allocateOrderInventoryAfterPaymentApproval(tx, {
               ...inventoryInput,
               allowActiveReservations: true,
+              allowUnreservedOrder: true,
             });
       if (!allocation.success) {
         return {
           ok: false,
           message:
-            "No se pudo reservar todo el stock. Revisa la disponibilidad antes de confirmar el adelanto.",
+            allocation.code === "INSUFFICIENT_STOCK_FOR_REACQUISITION"
+              ? "Sin stock disponible. Si ya recibiste el adelanto, coordina la devolución manual y deja constancia en las notas del pedido."
+              : "No se pudo asignar el inventario. Revisa el pedido antes de verificar el adelanto.",
         };
       }
 

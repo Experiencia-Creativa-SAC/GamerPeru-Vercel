@@ -581,9 +581,10 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
           return fail("INVALID_ORDER_STATE", "El pedido no admite aprobar este pago.");
         }
 
+        const allowUnreservedOrder = order.whatsappDetails != null;
         if (command.refundExternalReference) {
           if (
-            !latestSubmission.isLate ||
+            (!latestSubmission.isLate && !allowUnreservedOrder) ||
             payment.refundedAmountCents !== 0 ||
             payment.amountCents <= 0
           ) {
@@ -592,13 +593,16 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
               "Este pago no admite la devolución por falta de stock."
             );
           }
-          if (!(await hasOnlyReleasedReservations(tx, order.id))) {
+          if (!(await canRefundUnallocatedOrder(tx, order.id, allowUnreservedOrder))) {
             return fail(
               "INVENTORY_STATE_CONFLICT",
               "Las reservas del pedido requieren revisión manual."
             );
           }
 
+          const refundReason = latestSubmission.isLate
+            ? LATE_REFUND_REASON
+            : "Pago sin stock; operador declara reembolso externo completado";
           await tx
             .update(payments)
             .set({
@@ -616,7 +620,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
             orderId: order.id,
             paymentId,
             amountCents: payment.amountCents,
-            reason: LATE_REFUND_REASON,
+            reason: refundReason,
             externalReference: command.refundExternalReference,
             actorAuthUserId: actorId,
             createdAt: now,
@@ -634,7 +638,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
             .set({
               status: "REFUNDED",
               cancelledAt: now,
-              cancelReason: LATE_REFUND_REASON,
+              cancelReason: refundReason,
               updatedAt: now,
             })
             .where(eq(orders.id, order.id));
@@ -652,7 +656,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
               orderNumber: order.orderNumber,
               paymentId,
               submissionId,
-              isLate: true,
+              isLate: latestSubmission.isLate,
               immediatelyRefunded: true,
               approvedAt: now.toISOString(),
             },
@@ -671,7 +675,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
               refundAmountCents: payment.amountCents,
               totalRefundedCents: payment.amountCents,
               currency: payment.currency,
-              reason: LATE_REFUND_REASON,
+              reason: refundReason,
               issuedAt: now.toISOString(),
             },
             status: "PENDING",
@@ -681,7 +685,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
             timestamp: now,
             actorType: "ADMIN",
             actorId,
-            action: "orders:late_refund",
+            action: latestSubmission.isLate ? "orders:late_refund" : "orders:refund",
             targetType: "Refund",
             targetId: refundId,
             metadata: {
@@ -697,6 +701,7 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
             paymentId,
             actorId,
             isLate: latestSubmission.isLate,
+            allowUnreservedOrder,
           });
 
           await tx
@@ -890,19 +895,32 @@ async function decidePayment(command: DecisionCommand): Promise<PaymentVerificat
   }
 }
 
-async function hasOnlyReleasedReservations(tx: DbTransaction, orderId: string): Promise<boolean> {
+async function canRefundUnallocatedOrder(
+  tx: DbTransaction,
+  orderId: string,
+  allowUnreservedOrder: boolean
+): Promise<boolean> {
   const reservations = await tx
     .select()
     .from(inventoryReservations)
     .where(eq(inventoryReservations.orderId, orderId))
     .orderBy(asc(inventoryReservations.id))
     .for("update");
-  return reservations.length > 0 && reservations.every((row) => row.status === "RELEASED");
+  return (
+    (allowUnreservedOrder || reservations.length > 0) &&
+    reservations.every((row) => row.status === "RELEASED")
+  );
 }
 
 async function commitApprovalInventory(
   tx: DbTransaction,
-  params: { orderId: string; paymentId: string; actorId: string; isLate: boolean }
+  params: {
+    orderId: string;
+    paymentId: string;
+    actorId: string;
+    isLate: boolean;
+    allowUnreservedOrder: boolean;
+  }
 ): Promise<void> {
   const inventoryInput = {
     orderId: params.orderId,
@@ -915,7 +933,10 @@ async function commitApprovalInventory(
 
   const result = params.isLate
     ? await reacquireOrderInventoryAfterLatePayment(tx, inventoryInput)
-    : await allocateOrderInventoryAfterPaymentApproval(tx, inventoryInput);
+    : await allocateOrderInventoryAfterPaymentApproval(tx, {
+        ...inventoryInput,
+        allowUnreservedOrder: params.allowUnreservedOrder,
+      });
 
   if (result.success) return;
 

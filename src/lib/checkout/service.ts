@@ -846,19 +846,19 @@ export async function submitCheckout(
         };
       }
 
-      // Deterministic sorted locking by variantId
+      // WhatsApp checks availability here. Staff lock the items when they verify payment.
       const uniqueVariantIds = Array.from(new Set(lines.map((l) => l.variantId))).sort();
-      const lockedInventoryRows = await tx
+      const inventoryQuery = tx
         .select()
         .from(inventoryItems)
         .where(
           sql`${inventoryItems.locationId} = ${location.id} AND ${inArray(inventoryItems.variantId, uniqueVariantIds)}`
         )
-        .orderBy(asc(inventoryItems.variantId))
-        .for("update");
+        .orderBy(asc(inventoryItems.id));
+      const inventoryRows = await (whatsapp ? inventoryQuery : inventoryQuery.for("update"));
 
       const inventoryItemMap = new Map<string, typeof inventoryItems.$inferSelect>();
-      for (const item of lockedInventoryRows) {
+      for (const item of inventoryRows) {
         inventoryItemMap.set(item.variantId, item);
       }
 
@@ -1101,53 +1101,55 @@ export async function submitCheckout(
         status: "UNFULFILLED",
       });
 
-      // Step O: Inventory Reservations, Item quantity_reserved Updates & Ledger Entries
-      const reservationExpiresAt = new Date(
-        now.getTime() + config.reservationTtlMinutes * 60 * 1000
-      );
+      if (!whatsapp) {
+        // Step O: Inventory Reservations, Item quantity_reserved Updates & Ledger Entries
+        const reservationExpiresAt = new Date(
+          now.getTime() + config.reservationTtlMinutes * 60 * 1000
+        );
 
-      for (const itemRecord of createdOrderItems) {
-        const inventoryItem = inventoryItemMap.get(itemRecord.variantId)!;
+        for (const itemRecord of createdOrderItems) {
+          const inventoryItem = inventoryItemMap.get(itemRecord.variantId)!;
 
-        // 1. Create Reservation
-        await tx.insert(inventoryReservations).values({
-          id: generateUuidV7(),
-          inventoryItemId: inventoryItem.id,
-          orderId,
-          orderItemId: itemRecord.orderItemId,
-          quantity: itemRecord.quantity,
-          status: "ACTIVE",
-          expiresAt: reservationExpiresAt,
-        });
+          // 1. Create Reservation
+          await tx.insert(inventoryReservations).values({
+            id: generateUuidV7(),
+            inventoryItemId: inventoryItem.id,
+            orderId,
+            orderItemId: itemRecord.orderItemId,
+            quantity: itemRecord.quantity,
+            status: "ACTIVE",
+            expiresAt: reservationExpiresAt,
+          });
 
-        // 2. Increment quantity_reserved
-        const newReserved = inventoryItem.quantityReserved + itemRecord.quantity;
-        await tx
-          .update(inventoryItems)
-          .set({
-            quantityReserved: newReserved,
-            updatedAt: now,
-          })
-          .where(eq(inventoryItems.id, inventoryItem.id));
+          // 2. Increment quantity_reserved
+          const newReserved = inventoryItem.quantityReserved + itemRecord.quantity;
+          await tx
+            .update(inventoryItems)
+            .set({
+              quantityReserved: newReserved,
+              updatedAt: now,
+            })
+            .where(eq(inventoryItems.id, inventoryItem.id));
 
-        // Update local map to reflect mutated balance for subsequent lines of same variant
-        inventoryItem.quantityReserved = newReserved;
+          // Update local map to reflect mutated balance for subsequent lines of same variant
+          inventoryItem.quantityReserved = newReserved;
 
-        // 3. Create Ledger Entry
-        await tx.insert(inventoryLedgerEntries).values({
-          id: generateUuidV7(),
-          inventoryItemId: inventoryItem.id,
-          movementType: "RESERVATION_CREATED",
-          onHandDelta: 0,
-          reservedDelta: itemRecord.quantity,
-          allocatedDelta: 0,
-          quantityOnHandAfter: inventoryItem.quantityOnHand,
-          quantityReservedAfter: newReserved,
-          quantityAllocatedAfter: inventoryItem.quantityAllocated,
-          referenceType: "ORDER",
-          referenceId: orderId,
-          actorId: "SYSTEM",
-        });
+          // 3. Create Ledger Entry
+          await tx.insert(inventoryLedgerEntries).values({
+            id: generateUuidV7(),
+            inventoryItemId: inventoryItem.id,
+            movementType: "RESERVATION_CREATED",
+            onHandDelta: 0,
+            reservedDelta: itemRecord.quantity,
+            allocatedDelta: 0,
+            quantityOnHandAfter: inventoryItem.quantityOnHand,
+            quantityReservedAfter: newReserved,
+            quantityAllocatedAfter: inventoryItem.quantityAllocated,
+            referenceType: "ORDER",
+            referenceId: orderId,
+            actorId: "SYSTEM",
+          });
+        }
       }
 
       // Step P: Payment Creation (Status: UNPAID)
