@@ -41,6 +41,15 @@ import type { AdminProductUiDetail } from "@/lib/admin/catalog/ui-dto";
 import type { BrandReference, CategoryReference, CatalogStatus } from "@/lib/admin/catalog/types";
 import type { VariantStockRow } from "@/lib/admin/inventory/readers";
 import { findWeightSpecField } from "@/lib/admin/catalog/weight-spec";
+import { parseProductPdpConfig } from "@/lib/catalog/product-pdp-config";
+import {
+  EMPTY_MOUSE_SPEC_SETTINGS,
+  MOUSE_HIGHLIGHTS,
+  MOUSE_SPEC_CATEGORY,
+  formatMouseSpec,
+  mouseLegacyValues,
+  type MouseSpecSettings,
+} from "@/lib/catalog/mouse-specifications";
 import { VariantBoard } from "@/components/admin/products/variant-board";
 import { AutofillBar } from "@/components/admin/products/autofill-bar";
 import type { ProductAutofillContextDto } from "@/lib/ai/admin/readers";
@@ -272,6 +281,12 @@ function ProductEditorBody({
   });
 
   const [savedSpecValues, setSavedSpecValues] = useState(specValues);
+  const isMouse = category.slug === MOUSE_SPEC_CATEGORY;
+  const [mouseSettings, setMouseSettings] = useState<MouseSpecSettings>(
+    () => parseProductPdpConfig(product.pdpConfig).mouseSpecSettings ?? EMPTY_MOUSE_SPEC_SETTINGS
+  );
+  const [savedMouseSettings, setSavedMouseSettings] = useState(mouseSettings);
+  const [specVariantId, setSpecVariantId] = useState("");
   const dirtyDetails =
     JSON.stringify([
       name.trim(),
@@ -291,8 +306,11 @@ function ProductEditorBody({
       product.description ?? "",
       product.isFeatured,
     ]);
-  const dirtySpecs =
+  const dirtyCommonSpecs =
     specificationDraftVersion(specValues) !== specificationDraftVersion(savedSpecValues);
+  const dirtyMouseSettings =
+    isMouse && JSON.stringify(mouseSettings) !== JSON.stringify(savedMouseSettings);
+  const dirtySpecs = dirtyCommonSpecs || dirtyMouseSettings;
   useEditorDirty("basics", dirtyDetails);
   useEditorDirty("specifications", dirtySpecs);
   const dirtyAuthoring = dirtyDetails || dirtySpecs;
@@ -500,6 +518,14 @@ function ProductEditorBody({
     setIsFeatured(initialDetail.product.isFeatured);
     setSpecValues((initialDetail.specifications?.specValues as Record<string, unknown>) ?? {});
     setSavedSpecValues((initialDetail.specifications?.specValues as Record<string, unknown>) ?? {});
+    const incomingMouseSpecs =
+      parseProductPdpConfig(initialDetail.product.pdpConfig).mouseSpecSettings ??
+      EMPTY_MOUSE_SPEC_SETTINGS;
+    setMouseSettings(incomingMouseSpecs);
+    setSavedMouseSettings(incomingMouseSpecs);
+    setSpecVariantId((current) =>
+      initialDetail.variants.some(({ id }) => id === current) ? current : ""
+    );
     setDuplicateName(`${initialDetail.product.name} (Copia)`);
     setDuplicateSlug(`${initialDetail.product.slug}-copia`);
   }, [initialDetail]);
@@ -573,7 +599,19 @@ function ProductEditorBody({
     const payload = {
       productId: product.id,
       expectedUpdatedAt: new Date(product.updatedAt).toISOString(),
-      specValues: cleaned,
+      ...(!isMouse || dirtyCommonSpecs ? { specValues: cleaned } : {}),
+      ...(dirtyMouseSettings
+        ? {
+            mouseSpecSettings: {
+              ...mouseSettings,
+              variants: Object.fromEntries(
+                Object.entries(mouseSettings.variants).filter(([id]) =>
+                  variants.some((variant) => variant.id === id)
+                )
+              ),
+            },
+          }
+        : {}),
     };
 
     const mutationRequestId = specsTracker.current.getRequestId(payload);
@@ -593,6 +631,10 @@ function ProductEditorBody({
         }));
         setSpecValues(cleaned);
         setSavedSpecValues(cleaned);
+        if (payload.mouseSpecSettings) {
+          setMouseSettings(payload.mouseSpecSettings);
+          setSavedMouseSettings(payload.mouseSpecSettings);
+        }
         setGeneralSuccess("Especificaciones técnicas guardadas exitosamente.");
         router.refresh();
       } else {
@@ -608,12 +650,35 @@ function ProductEditorBody({
     }
   };
 
-  const handleSpecFieldChange = (key: string, value: unknown) => {
+  const handleSpecFieldChange = (key: string, value: string | number | boolean | null) => {
+    if (isMouse && specVariantId) {
+      setMouseSettings((previous) => {
+        const overrides = { ...previous.variants[specVariantId] };
+        if (value === "") delete overrides[key];
+        else overrides[key] = value;
+        const next = { ...previous.variants };
+        if (Object.keys(overrides).length) next[specVariantId] = overrides;
+        else delete next[specVariantId];
+        return { ...previous, variants: next };
+      });
+      return;
+    }
+    const highlight = isMouse && MOUSE_HIGHLIGHTS.find((field) => field.key === key);
+    if (highlight) {
+      setMouseSettings((previous) => {
+        const remaining = previous.omitted.filter((entry) => entry !== highlight.key);
+        return { ...previous, omitted: value === "" ? [...remaining, highlight.key] : remaining };
+      });
+    }
     setSpecValues((prev) => ({
       ...prev,
       [key]: value,
     }));
   };
+
+  const legacyMouseSpecs = isMouse
+    ? mouseLegacyValues(parseProductPdpConfig(product.pdpConfig).specifications)
+    : {};
 
   const executeTransitionStatus = async (targetStatus: CatalogStatus) => {
     setIsTransitioning(true);
@@ -1406,6 +1471,7 @@ function ProductEditorBody({
           brand={brands.find((brand) => brand.id === brandId)?.name ?? detail.brand.name}
           category={categories.find((item) => item.id === categoryId)?.name ?? category.name}
           specValues={specValues}
+          mouseSpecSettings={isMouse ? mouseSettings : undefined}
           onEdit={openStep}
           editingSection={editorOpen ? activeSection : null}
         />
@@ -1960,100 +2026,211 @@ function ProductEditorBody({
 
                       {currentSpecSchema && currentSpecSchema.fieldDefinitions ? (
                         <form onSubmit={handleSaveSpecs} className={styles.specForm}>
-                          <div className={styles.specGrid}>
-                            {currentSpecSchema.fieldDefinitions.map((field) => {
-                              const val = specValues[field.key];
+                          {isMouse && (
+                            <div className={styles.field}>
+                              <label className={styles.label} htmlFor="spec-variant">
+                                Editar datos de
+                              </label>
+                              <select
+                                id="spec-variant"
+                                className={styles.select}
+                                value={specVariantId}
+                                onChange={(event) => setSpecVariantId(event.target.value)}
+                              >
+                                <option value="">Valores comunes del producto</option>
+                                {variants.map((variant) => (
+                                  <option key={variant.id} value={variant.id}>
+                                    {variant.title} · {variant.sku}
+                                  </option>
+                                ))}
+                              </select>
+                              {specVariantId && (
+                                <p className={styles.cardDescription}>
+                                  Los campos vacíos usan el valor común. Puedes ocultar un dato para
+                                  esta variante.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          <div
+                            className={
+                              isMouse
+                                ? `${styles.specGrid} ${styles.mouseSpecGrid}`
+                                : styles.specGrid
+                            }
+                          >
+                            {currentSpecSchema.fieldDefinitions.map((field, index) => {
+                              const val =
+                                isMouse && specVariantId
+                                  ? mouseSettings.variants[specVariantId]?.[field.key]
+                                  : specValues[field.key];
+                              const highlight =
+                                isMouse && MOUSE_HIGHLIGHTS.find(({ key }) => key === field.key);
+                              const omitted = Boolean(
+                                highlight && mouseSettings.omitted.includes(highlight.key)
+                              );
+                              const formerValue =
+                                isMouse &&
+                                formatMouseSpec(
+                                  { ...field, unit: field.unit ?? undefined },
+                                  (specVariantId ? specValues[field.key] : undefined) ??
+                                    legacyMouseSpecs[field.key]
+                                );
 
                               return (
-                                <div key={field.key} className={styles.field}>
-                                  <label
-                                    htmlFor={`spec-${field.key}`}
-                                    className={`${styles.label} ${styles.specLabel}`}
-                                  >
-                                    <span className={styles.specLabelText} title={field.label}>
-                                      {field.label}
-                                    </span>
-                                    {field.unit && (
-                                      <span className={styles.specUnit}>({field.unit})</span>
+                                <React.Fragment key={field.key}>
+                                  {isMouse &&
+                                    (index === 0 || index === MOUSE_HIGHLIGHTS.length) && (
+                                      <h3 className={styles.specGroupTitle}>
+                                        {index === 0
+                                          ? "Especificaciones destacadas"
+                                          : "Ficha técnica completa"}
+                                      </h3>
                                     )}
-                                  </label>
-
-                                  {/* STRING / TEXT Field */}
-                                  {field.dataType === "string" && (
-                                    <input
-                                      id={`spec-${field.key}`}
-                                      type="text"
-                                      value={typeof val === "string" ? val : ""}
-                                      onChange={(e) =>
-                                        handleSpecFieldChange(field.key, e.target.value)
-                                      }
-                                      className={styles.input}
-                                      data-testid={`spec-input-${field.key}`}
-                                    />
-                                  )}
-
-                                  {/* NUMBER Field */}
-                                  {field.dataType === "number" && (
-                                    <input
-                                      id={`spec-${field.key}`}
-                                      type="number"
-                                      min={field.min ?? undefined}
-                                      max={field.max ?? undefined}
-                                      step={field.step ?? "any"}
-                                      value={val !== undefined && val !== null ? String(val) : ""}
-                                      onChange={(e) => {
-                                        const num =
-                                          e.target.value === "" ? "" : Number(e.target.value);
-                                        handleSpecFieldChange(field.key, num);
-                                      }}
-                                      className={styles.input}
-                                      data-testid={`spec-input-${field.key}`}
-                                    />
-                                  )}
-
-                                  {/* BOOLEAN Field */}
-                                  {field.dataType === "boolean" && (
-                                    <select
-                                      id={`spec-${field.key}`}
-                                      value={val === true ? "true" : val === false ? "false" : ""}
-                                      onChange={(e) => {
-                                        const boolVal =
-                                          e.target.value === "true"
-                                            ? true
-                                            : e.target.value === "false"
-                                              ? false
-                                              : "";
-                                        handleSpecFieldChange(field.key, boolVal);
-                                      }}
-                                      className={styles.select}
-                                      data-testid={`spec-input-${field.key}`}
+                                  <div key={field.key} className={styles.field}>
+                                    <label
+                                      htmlFor={`spec-${field.key}`}
+                                      className={`${styles.label} ${styles.specLabel}`}
                                     >
-                                      <option value="">(No especificado)</option>
-                                      <option value="true">Sí</option>
-                                      <option value="false">No</option>
-                                    </select>
-                                  )}
+                                      <span className={styles.specLabelText} title={field.label}>
+                                        {field.label}
+                                      </span>
+                                      {field.unit && (
+                                        <span className={styles.specUnit}>({field.unit})</span>
+                                      )}
+                                    </label>
 
-                                  {/* ENUM Field (Always single-choice string selection for all enum specifications) */}
-                                  {field.dataType === "enum" && (
-                                    <select
-                                      id={`spec-${field.key}`}
-                                      value={typeof val === "string" ? val : ""}
-                                      onChange={(e) =>
-                                        handleSpecFieldChange(field.key, e.target.value || "")
-                                      }
-                                      className={styles.select}
-                                      data-testid={`spec-input-${field.key}`}
-                                    >
-                                      <option value="">(Seleccionar opción)</option>
-                                      {field.options?.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                          {opt.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
-                                </div>
+                                    {/* STRING / TEXT Field */}
+                                    {field.dataType === "string" && (
+                                      <input
+                                        id={`spec-${field.key}`}
+                                        type="text"
+                                        disabled={Boolean(specVariantId && val === null)}
+                                        value={typeof val === "string" ? val : ""}
+                                        onChange={(e) =>
+                                          handleSpecFieldChange(field.key, e.target.value)
+                                        }
+                                        className={styles.input}
+                                        data-testid={`spec-input-${field.key}`}
+                                      />
+                                    )}
+
+                                    {/* NUMBER Field */}
+                                    {field.dataType === "number" && (
+                                      <input
+                                        id={`spec-${field.key}`}
+                                        type="number"
+                                        disabled={Boolean(specVariantId && val === null)}
+                                        min={field.min ?? undefined}
+                                        max={field.max ?? undefined}
+                                        step={field.step ?? "any"}
+                                        value={val !== undefined && val !== null ? String(val) : ""}
+                                        onChange={(e) => {
+                                          const num =
+                                            e.target.value === "" ? "" : Number(e.target.value);
+                                          handleSpecFieldChange(field.key, num);
+                                        }}
+                                        className={styles.input}
+                                        data-testid={`spec-input-${field.key}`}
+                                      />
+                                    )}
+
+                                    {/* BOOLEAN Field */}
+                                    {field.dataType === "boolean" && (
+                                      <select
+                                        id={`spec-${field.key}`}
+                                        disabled={Boolean(specVariantId && val === null)}
+                                        value={val === true ? "true" : val === false ? "false" : ""}
+                                        onChange={(e) => {
+                                          const boolVal =
+                                            e.target.value === "true"
+                                              ? true
+                                              : e.target.value === "false"
+                                                ? false
+                                                : "";
+                                          handleSpecFieldChange(field.key, boolVal);
+                                        }}
+                                        className={styles.select}
+                                        data-testid={`spec-input-${field.key}`}
+                                      >
+                                        <option value="">(No especificado)</option>
+                                        <option value="true">Sí</option>
+                                        <option value="false">No</option>
+                                      </select>
+                                    )}
+
+                                    {/* ENUM Field (Always single-choice string selection for all enum specifications) */}
+                                    {field.dataType === "enum" && (
+                                      <select
+                                        id={`spec-${field.key}`}
+                                        disabled={Boolean(specVariantId && val === null)}
+                                        value={typeof val === "string" ? val : ""}
+                                        onChange={(e) =>
+                                          handleSpecFieldChange(field.key, e.target.value)
+                                        }
+                                        className={styles.select}
+                                        data-testid={`spec-input-${field.key}`}
+                                      >
+                                        <option value="">(Seleccionar opción)</option>
+                                        {field.options?.map((opt) => (
+                                          <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
+                                    {formerValue &&
+                                      (val === undefined || val === null || val === "") &&
+                                      !omitted &&
+                                      !(specVariantId && val === null) && (
+                                        <span className={styles.specUnit}>
+                                          {specVariantId ? "Común" : "Dato anterior"} ·{" "}
+                                          {formerValue}
+                                        </span>
+                                      )}
+                                    {isMouse &&
+                                      specVariantId &&
+                                      (Boolean(formerValue) || val === null) && (
+                                        <button
+                                          type="button"
+                                          className={styles.specValueAction}
+                                          onClick={() =>
+                                            handleSpecFieldChange(
+                                              field.key,
+                                              val === null ? "" : null
+                                            )
+                                          }
+                                        >
+                                          {val === null
+                                            ? "Usar valor común"
+                                            : "Ocultar en esta variante"}
+                                        </button>
+                                      )}
+                                    {highlight &&
+                                      !specVariantId &&
+                                      (Boolean(formerValue) || omitted) &&
+                                      (val === "" || val == null) && (
+                                        <button
+                                          type="button"
+                                          className={styles.specValueAction}
+                                          onClick={() =>
+                                            setMouseSettings((previous) => ({
+                                              ...previous,
+                                              omitted: omitted
+                                                ? previous.omitted.filter(
+                                                    (key) => key !== highlight.key
+                                                  )
+                                                : [...previous.omitted, highlight.key],
+                                            }))
+                                          }
+                                        >
+                                          {omitted
+                                            ? "Mostrar dato anterior"
+                                            : "Ocultar dato anterior"}
+                                        </button>
+                                      )}
+                                  </div>
+                                </React.Fragment>
                               );
                             })}
                           </div>

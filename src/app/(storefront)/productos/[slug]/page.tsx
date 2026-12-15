@@ -13,6 +13,8 @@ import { PdpReviews } from "@/components/product-detail/pdp-reviews";
 import { PDP_SPEC_GRID_LIMIT } from "@/components/product-detail/pdp-spec-grid";
 import { PdpTechnicalDetails } from "@/components/product-detail/pdp-technical-details";
 import { EMPTY_PRODUCT_PDP_CONFIG, projectPdpVariants } from "@/lib/catalog/product-pdp-config";
+import { buildMousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
+import { MOUSE_SPEC_CATEGORY } from "@/lib/catalog/mouse-specifications";
 import { getPreviewExtras } from "@/components/product-detail/pdp-preview-extras";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { getApprovedProductReviews } from "@/lib/reviews/reader";
@@ -86,6 +88,10 @@ export default async function ProductDetailPage({
   };
 
   const specRows = product.specifications ? buildSpecRows(product.specifications) : [];
+  const mouseSpecifications =
+    product.category.slug === MOUSE_SPEC_CATEGORY
+      ? buildMousePdpSpecifications(product.specifications, pdpConfig, heroProjection.variants)
+      : undefined;
   // One template for every category (mouses, teclados, mousepads, audio…);
   // only the showcase extras vary with the product type.
   const previewExtras =
@@ -119,19 +125,23 @@ export default async function ProductDetailPage({
 
         <CommerceHeroContainer
           projection={heroProjection}
-          specHighlights={specRows}
+          specHighlights={mouseSpecifications ? undefined : specRows}
+          mouseSpecifications={mouseSpecifications}
+          previewContents={previewExtras?.packageContents}
           accessories={pdpConfig.accessories.enabled ? product.accessories : undefined}
           details={
-            <PdpTechnicalDetails
-              config={pdpConfig}
-              specRows={specRows}
-              highlightedKeys={
-                pdpConfig.highlightsEnabled !== false
-                  ? specRows.slice(0, PDP_SPEC_GRID_LIMIT).map((row) => row.key)
-                  : []
-              }
-              previewContents={previewExtras?.packageContents}
-            />
+            !mouseSpecifications && (
+              <PdpTechnicalDetails
+                config={pdpConfig}
+                specRows={specRows}
+                highlightedKeys={
+                  pdpConfig.highlightsEnabled !== false
+                    ? specRows.slice(0, PDP_SPEC_GRID_LIMIT).map((row) => row.key)
+                    : []
+                }
+                previewContents={previewExtras?.packageContents}
+              />
+            )
           }
         />
       </div>

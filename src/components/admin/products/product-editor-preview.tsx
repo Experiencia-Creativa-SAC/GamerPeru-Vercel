@@ -5,6 +5,8 @@ import { ImagePlus, Pencil, Settings2, Star } from "lucide-react";
 import type { AdminProductUiDetail } from "@/lib/admin/catalog/ui-dto";
 import type { ProductEditorSection } from "@/lib/admin/catalog/readiness-guidance";
 import { parseProductPdpConfig } from "@/lib/catalog/product-pdp-config";
+import { buildMousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
+import { MOUSE_SPEC_CATEGORY, type MouseSpecSettings } from "@/lib/catalog/mouse-specifications";
 import { formatCurrency } from "@/lib/utils/currency";
 import styles from "./product-editor-preview.module.css";
 
@@ -16,6 +18,7 @@ interface Props {
   brand: string;
   category: string;
   specValues: Record<string, unknown>;
+  mouseSpecSettings?: MouseSpecSettings;
   onEdit: (section: ProductEditorSection) => void;
   editingSection?: ProductEditorSection | null;
 }
@@ -28,6 +31,7 @@ export function ProductEditorPreview({
   brand,
   category,
   specValues,
+  mouseSpecSettings,
   onEdit,
   editingSection = null,
 }: Props) {
@@ -46,7 +50,17 @@ export function ProductEditorPreview({
         detail.currentSpecSchema?.fieldDefinitions.find((field) => field.key === key)?.label ?? key,
       value: Array.isArray(value) ? value.join(" · ") : String(value),
     }));
-  const specs = technical.length ? technical : config.specifications;
+  const schema = detail.currentSpecSchema;
+  const specs =
+    detail.category.slug === MOUSE_SPEC_CATEGORY && schema
+      ? buildMousePdpSpecifications(
+          { schema, specValues },
+          { ...config, mouseSpecSettings: mouseSpecSettings ?? config.mouseSpecSettings },
+          []
+        ).common.highlights.map(({ label, formattedValue }) => ({ label, value: formattedValue }))
+      : technical.length
+        ? technical
+        : config.specifications;
   const variants = detail.variants.filter((variant) => variant.status === "ACTIVE");
   const prices = variants.map((variant) => variant.priceCents);
   const reviewsVisible = config.contentSections.includes("reviews");

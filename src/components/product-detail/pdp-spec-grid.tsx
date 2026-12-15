@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Activity,
   Wifi,
   Mouse,
   BatteryCharging,
@@ -7,6 +8,7 @@ import {
   Cpu,
   Crosshair,
   Headphones,
+  Gauge,
   Keyboard,
   Layers,
   Maximize2,
@@ -41,6 +43,16 @@ const SPEC_ICON_RULES: ReadonlyArray<[RegExp, LucideIcon]> = [
   [/conex|connection|connectivity|inal.mbr/i, Wifi],
   [/largo|ancho|alto|length|width|height|dimens/i, Ruler],
 ];
+const MOUSE_SPEC_ICONS: Record<string, LucideIcon> = {
+  sensor: Radar,
+  polling: Activity,
+  dpi_max: Gauge,
+  switches: MousePointerClick,
+  peso: Scale,
+  capacidad_bateria: BatteryCharging,
+  recubrimiento: Layers,
+  forma: Mouse,
+};
 
 function iconFor(row: FormattedSpecRow): LucideIcon {
   const haystack = `${row.key} ${row.label}`;
@@ -54,18 +66,31 @@ export interface PdpSpecGridProps {
   rows: FormattedSpecRow[];
   /** Highlights shown in the grid; the full list lives in the specifications accordion. */
   limit?: number;
+  mouse?: boolean;
 }
 
 /** Two-column highlights box: gray icon + label + value per cell. */
-export function PdpSpecGrid({ rows, limit = PDP_SPEC_GRID_LIMIT }: PdpSpecGridProps) {
+export function PdpSpecGrid({
+  rows,
+  limit = PDP_SPEC_GRID_LIMIT,
+  mouse = false,
+}: PdpSpecGridProps) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className={styles.specGrid} data-testid="pdp-spec-grid">
+    <dl
+      className={mouse ? `${styles.specGrid} ${styles.mouseGrid}` : styles.specGrid}
+      data-testid="pdp-spec-grid"
+    >
       {rows.slice(0, limit).map((row) => (
         <div key={row.key} className={styles.specCell}>
           <dt className={styles.specLabel}>
-            <Icon icon={iconFor(row)} size="md" className={styles.specIcon} aria-hidden="true" />
+            <Icon
+              icon={(mouse ? MOUSE_SPEC_ICONS[row.key] : undefined) ?? iconFor(row)}
+              size="md"
+              className={styles.specIcon}
+              aria-hidden="true"
+            />
             {row.label}
           </dt>
           <dd className={styles.specValue}>{row.formattedValue}</dd>

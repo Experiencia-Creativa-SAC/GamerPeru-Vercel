@@ -54,6 +54,7 @@ export interface ProductCommercePanelProps {
   thumbnailKey?: string | null;
   /** Formatted spec rows for the highlights grid (already display-ready). */
   specHighlights?: FormattedSpecRow[];
+  mouseWeight?: string | null;
   /** Optional add-on list; omitted when the catalog has no accessories to offer. */
   accessories?: PdpAccessory[];
   /** Server-rendered detail sections (accordions) placed under the actions. */
@@ -75,6 +76,7 @@ export function ProductCommercePanel({
   onSelectVariant,
   thumbnailKey = null,
   specHighlights = [],
+  mouseWeight,
   accessories,
   details,
 }: ProductCommercePanelProps): React.JSX.Element {
@@ -86,6 +88,10 @@ export function ProductCommercePanel({
     () => new Set()
   );
   const pdpConfig = product.pdpConfig;
+  const displayedWeight =
+    mouseWeight === undefined && selectedVariant.weightGrams !== null
+      ? `${selectedVariant.weightGrams} g`
+      : mouseWeight;
 
   const isPending = isMutating || pendingVariantIds.has(selectedVariant.id);
   const isSoldOut = selectedVariant.inStock === false;
@@ -209,15 +215,17 @@ export function ProductCommercePanel({
           <span className={styles.skuTag} data-testid="variant-sku">
             SKU: {selectedVariant.sku}
           </span>
-          {selectedVariant.weightGrams !== null && (
+          {displayedWeight && (
             <span className={styles.weightTag} data-testid="variant-weight">
-              Peso: {selectedVariant.weightGrams} g
+              Peso: {displayedWeight}
             </span>
           )}
         </div>
       </div>
 
-      {pdpConfig?.highlightsEnabled !== false && <PdpSpecGrid rows={specHighlights} />}
+      {pdpConfig?.highlightsEnabled !== false && (
+        <PdpSpecGrid rows={specHighlights} mouse={mouseWeight !== undefined} />
+      )}
 
       {pdpConfig?.gift.enabled && pdpConfig.gift.title && (
         <section className={styles.giftBox}>

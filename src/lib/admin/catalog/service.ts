@@ -41,6 +41,11 @@ import { loadInternalProductDetail } from "./readers";
 import { isPlainRecord } from "./record";
 import { validatePdpConfig, validatePdpReferences, syncPdpVariantAttributes } from "./pdp-config";
 import { parseProductPdpConfig, type ProductPdpConfig } from "@/lib/catalog/product-pdp-config";
+import {
+  MOUSE_SPEC_CATEGORY,
+  mouseSpecSettingsSchema,
+  type MouseSpecSettings,
+} from "@/lib/catalog/mouse-specifications";
 
 export interface ServiceOptions {
   authContext?: VerifiedAuthContextReady;
@@ -639,6 +644,7 @@ interface NormalizedUpdateProductInput {
   description?: string | null;
   isFeatured?: boolean;
   specValues?: Record<string, unknown>;
+  mouseSpecSettings?: MouseSpecSettings;
   pdpConfig?: ProductPdpConfig;
 }
 
@@ -690,6 +696,17 @@ function normalizeUpdateProductInput(input: UpdateProductInput): NormalizedUpdat
     normalized.specValues = Object.fromEntries(
       Object.entries(input.specValues).filter(([, value]) => value !== null && value !== undefined)
     );
+  }
+  if (input.mouseSpecSettings !== undefined) {
+    const parsed = mouseSpecSettingsSchema.safeParse(input.mouseSpecSettings);
+    if (!parsed.success) {
+      throw new CatalogDomainError(
+        "Revisa las especificaciones por variante.",
+        "INVALID_SPECS",
+        422
+      );
+    }
+    normalized.mouseSpecSettings = parsed.data;
   }
 
   return normalized;
@@ -980,6 +997,60 @@ export async function updateProduct(
         await validatePdpReferences(config, current.id, tx);
         await syncPdpVariantAttributes(config, current.id, tx);
       }
+      const nextPdpConfig = normalizedInput.pdpConfig
+        ? { ...normalizedInput.pdpConfig, mouseSpecSettings: current.pdpConfig.mouseSpecSettings }
+        : { ...current.pdpConfig };
+      if (normalizedInput.mouseSpecSettings) {
+        const settings = normalizedInput.mouseSpecSettings;
+        const [scope] = (await tx.execute(sql`
+          SELECT slug FROM categories WHERE id = ${targetCategoryId}::uuid
+        `)) as { slug: string }[];
+        if (scope?.slug !== MOUSE_SPEC_CATEGORY) {
+          throw new CatalogDomainError(
+            "Estas especificaciones corresponden a Mouses.",
+            "INVALID_SPECS",
+            422
+          );
+        }
+        const { schema } = await resolveAuthoritativeCategorySpecificationSchema(
+          targetCategoryId,
+          tx
+        );
+        const variantIds = Object.keys(settings.variants);
+        if (!schema)
+          throw new CatalogDomainError("Falta el esquema de Mouses.", "NO_SPEC_SCHEMA", 422);
+        if (variantIds.length) {
+          const ids = sql.join(
+            variantIds.map((id) => sql`${id}::uuid`),
+            sql`, `
+          );
+          const members = (await tx.execute(sql`
+            SELECT id FROM product_variants WHERE product_id = ${current.id}::uuid AND id IN (${ids})
+          `)) as { id: string }[];
+          if (members.length !== variantIds.length) {
+            throw new CatalogDomainError(
+              "Una variante no pertenece a este producto.",
+              "INVALID_SPECS",
+              422
+            );
+          }
+        }
+        const allowed = new Set(schema.fieldDefinitions.map(({ key }) => key));
+        for (const values of Object.values(settings.variants)) {
+          if (Object.keys(values).some((key) => !allowed.has(key))) {
+            throw new CatalogDomainError("Hay un campo técnico desconocido.", "INVALID_SPECS", 422);
+          }
+          const result = validateProductSpecificationValues(schema.fieldDefinitions, values);
+          if (!result.success) {
+            throw new CatalogDomainError(
+              result.error ?? "Revisa los valores técnicos.",
+              "INVALID_SPECS",
+              422
+            );
+          }
+        }
+        nextPdpConfig.mouseSpecSettings = settings;
+      }
 
       // Update Product
       const [rawUpdated] = (await tx.execute(sql`
@@ -991,7 +1062,7 @@ export async function updateProduct(
           subtitle = ${targetSubtitle},
           description = ${targetDescription},
           is_featured = ${targetIsFeatured},
-          pdp_config = ${JSON.stringify(normalizedInput.pdpConfig ?? current.pdpConfig)}::jsonb,
+          pdp_config = ${JSON.stringify(nextPdpConfig)}::jsonb,
           updated_at = NOW()
         WHERE id = ${current.id}::uuid
         RETURNING *;
@@ -1911,6 +1982,14 @@ export async function duplicateProduct(
             return newId ? [[newId, presentation]] : [];
           })
         );
+        if (config.mouseSpecSettings) {
+          config.mouseSpecSettings.variants = Object.fromEntries(
+            Object.entries(config.mouseSpecSettings.variants).flatMap(([id, specs]) => {
+              const newId = variantIdMap.get(id);
+              return newId ? [[newId, specs]] : [];
+            })
+          );
+        }
         await tx.execute(
           sql`UPDATE products SET pdp_config = ${JSON.stringify(config)}::jsonb WHERE id = ${newProductId}::uuid`
         );

@@ -484,6 +484,33 @@
   gap: 0.875rem 1rem;
 }
 
+.mouseSpecGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.specGroupTitle {
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.specValueAction {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: var(--space-2) 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.specValueAction:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--color-border-focus));
+  outline-offset: 2px;
+}
+
 .specLabel {
   display: flex;
   align-items: baseline;

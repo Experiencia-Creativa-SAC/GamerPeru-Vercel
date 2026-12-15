@@ -48,6 +48,16 @@
   white-space: nowrap;
 }
 
+.mouseGrid .specValue {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mouseGrid .specCell:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 /* Phone columns are too narrow to truncate a value to one line; let it wrap instead. */
 @media (max-width: 767px) {
   .specGrid {
