@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ProductVariantDetail } from "./product-detail-types";
+import { mouseSpecSettingsSchema } from "./mouse-specifications";
 
 const shortText = (max = 180) => z.string().trim().max(max).default("");
 const supportUrl = z
@@ -59,6 +60,7 @@ export const productPdpConfigSchema = z.object({
   highlightsEnabled: z.boolean().default(true),
   dimensionsEnabled: z.boolean().default(true),
   specificationsEnabled: z.boolean().default(true),
+  mouseSpecSettings: mouseSpecSettingsSchema.optional(),
   specifications: z
     .array(z.object({ label: shortText(80), value: shortText(300), note: shortText(180) }))
     .max(60)
@@ -128,6 +130,10 @@ export type ProductCommerceConfig = Pick<
   ProductPdpConfig,
   "rating" | "gift" | "support" | "highlightsEnabled"
 >;
+export type TechnicalDetailsConfig = Pick<
+  ProductPdpConfig,
+  "sizeGuide" | "packageContents" | "dimensionsEnabled" | "specificationsEnabled" | "specifications"
+>;
 export type PdpSize = z.infer<typeof pdpSizeSchema>;
 export const EMPTY_PRODUCT_PDP_CONFIG = productPdpConfigSchema.parse({});
 
@@ -140,7 +146,7 @@ export function parseProductPdpConfig(value: unknown): ProductPdpConfig {
   const safe: Record<string, unknown> = {};
   for (const [key, schema] of Object.entries(productPdpConfigSchema.shape)) {
     const parsed = schema.safeParse(root[key]);
-    if (parsed.success) safe[key] = parsed.data;
+    if (parsed.success && parsed.data !== undefined) safe[key] = parsed.data;
   }
   return productPdpConfigSchema.parse(safe);
 }

@@ -159,6 +159,7 @@ export interface UpdateProductInput {
   isFeatured?: boolean;
   specValues?: Record<string, unknown> | null;
   pdpConfig?: Record<string, unknown>;
+  mouseSpecSettings?: unknown;
   mutationRequestId?: string;
 }
 

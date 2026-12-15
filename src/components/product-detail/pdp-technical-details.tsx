@@ -1,5 +1,5 @@
 import React from "react";
-import { formatDimensions, type ProductPdpConfig } from "@/lib/catalog/product-pdp-config";
+import { formatDimensions, type TechnicalDetailsConfig } from "@/lib/catalog/product-pdp-config";
 import type { FormattedSpecRow } from "./hardware-specifications";
 import { PdpAccordion, type PdpAccordionItem } from "./pdp-accordion";
 import { PdpSizeGuide } from "./pdp-size-guide";
@@ -11,7 +11,7 @@ export function PdpTechnicalDetails({
   highlightedKeys = [],
   previewContents = [],
 }: {
-  config: ProductPdpConfig;
+  config: TechnicalDetailsConfig;
   specRows: FormattedSpecRow[];
   /** Spec keys already shown in the highlights box above; listing them again only repeats them. */
   highlightedKeys?: string[];

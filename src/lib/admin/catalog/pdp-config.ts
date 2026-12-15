@@ -13,7 +13,9 @@ export function validatePdpConfig(input: unknown): ProductPdpConfig {
       422
     );
   }
-  return result.data;
+  // Specifications have their own validated save path in the product editor.
+  const { mouseSpecSettings: _mouseSpecSettings, ...config } = result.data;
+  return config;
 }
 
 export async function validatePdpReferences(

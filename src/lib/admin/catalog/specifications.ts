@@ -4,6 +4,7 @@ import { validateSpecificationFieldDefinitions } from "@/lib/discovery-filters/s
 import type { CategorySpecificationSchema, SpecificationFieldDefinition } from "@/db/schema";
 import { CatalogDomainError, SpecificationSchemaIntegrityError } from "./types";
 import { isPlainRecord } from "./record";
+import { MOUSE_SPEC_CATEGORY, mouseSpecificationFields } from "@/lib/catalog/mouse-specifications";
 
 export interface SpecificationValidationResult {
   success: boolean;
@@ -305,8 +306,8 @@ export async function resolveAuthoritativeCategorySpecificationSchema(
   executor: { execute: (query: SQLWrapper) => Promise<unknown> } = db
 ): Promise<AuthoritativeSpecificationSchemaResult> {
   const catRows = (await executor.execute(sql`
-    SELECT id, current_spec_schema_id FROM categories WHERE id = ${categoryId}::uuid LIMIT 1;
-  `)) as { id: string; current_spec_schema_id: string | null }[];
+    SELECT id, slug, current_spec_schema_id FROM categories WHERE id = ${categoryId}::uuid LIMIT 1;
+  `)) as { id: string; slug: string; current_spec_schema_id: string | null }[];
 
   if (!catRows[0]) {
     throw new CatalogDomainError("La categoría seleccionada no existe.", "INVALID_CATEGORY", 404);
@@ -364,7 +365,9 @@ export async function resolveAuthoritativeCategorySpecificationSchema(
     id: String(rawSchema.id),
     categoryId: String(rawSchema.category_id),
     schemaVersion: Number(rawSchema.schema_version),
-    fieldDefinitions: validatedFields as unknown as SpecificationFieldDefinition[],
+    fieldDefinitions: (catRows[0].slug === MOUSE_SPEC_CATEGORY
+      ? mouseSpecificationFields(validatedFields)
+      : validatedFields) as SpecificationFieldDefinition[],
     isActive: Boolean(rawSchema.is_active),
     createdAt: new Date(String(rawSchema.created_at)),
   };

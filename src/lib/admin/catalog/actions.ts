@@ -72,6 +72,7 @@ export interface UpdateProductActionInput {
   description?: string | null;
   isFeatured?: boolean;
   specValues?: Record<string, unknown> | null;
+  mouseSpecSettings?: unknown;
   pdpConfig?: Record<string, unknown>;
   mutationRequestId?: string;
 }
@@ -299,6 +300,7 @@ export async function updateProductAction(
         description: input.description,
         isFeatured: input.isFeatured,
         specValues: input.specValues,
+        mouseSpecSettings: input.mouseSpecSettings,
         pdpConfig: input.pdpConfig,
         mutationRequestId: input.mutationRequestId,
       },
