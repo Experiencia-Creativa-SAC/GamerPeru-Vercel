@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import type { MousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
-import { mouseLegacyKey } from "@/lib/catalog/mouse-specifications";
 import type { FormattedSpecRow } from "./hardware-specifications";
 import type { PdpAccessory } from "./pdp-accessories";
 import type { CommerceHeroProjection } from "./types";
@@ -135,9 +134,7 @@ export function ProductDetailHero({
                 <PdpTechnicalDetails
                   config={{
                     ...mouseSpecifications.details,
-                    specifications: mouseSpecifications.details.specifications.filter(
-                      (row) => !mouseSpecs.overriddenKeys.includes(mouseLegacyKey(row) ?? "")
-                    ),
+                    specifications: mouseSpecs.legacyDetails,
                   }}
                   specRows={
                     product.pdpConfig?.highlightsEnabled === false

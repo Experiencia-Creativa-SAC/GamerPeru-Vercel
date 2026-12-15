@@ -30,6 +30,8 @@ import {
   type CommerceHeroProjection,
 } from "@/components/product-detail";
 import { CartProvider } from "@/components/cart";
+import { buildMousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
+import { parseProductPdpConfig } from "@/lib/catalog/product-pdp-config";
 
 const MOCK_VARIANT_1: ProductVariantDetail = {
   id: "var-1",
@@ -566,6 +568,44 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
   });
 
   describe("CommerceHeroProjection Boundary Isolation", () => {
+    it("renders the corrected mouse weight and only compatible legacy details in the PDP", () => {
+      const selected = { ...MOCK_VARIANT_1, weightGrams: 59 };
+      const config = parseProductPdpConfig({
+        specifications: [
+          { label: "Weight", value: "59 g", note: "" },
+          { label: "DPI Range", value: "100–30,000 DPI", note: "" },
+          { label: "Polling rate", value: "8,000 Hz", note: "" },
+        ],
+      });
+      const mouseSpecifications = buildMousePdpSpecifications(
+        {
+          schema: { id: "mouse", categoryId: "mouses", schemaVersion: 1, fieldDefinitions: [] },
+          specValues: { peso: 56, peso_tolerancia: 3, dpi_max: 30_000, polling: 1000 },
+        },
+        config,
+        [selected]
+      );
+      const html = renderToStaticMarkup(
+        <CartProvider>
+          <ProductDetailHero
+            projection={{
+              product: { id: "prod-1", name: "Gaming mouse", subtitle: null },
+              brand: { name: "WLMOUSE", slug: "wlmouse" },
+              variants: [selected],
+              primaryMedia: MOCK_GLOBAL_MEDIA,
+              media: [MOCK_GLOBAL_MEDIA],
+            }}
+            mouseSpecifications={mouseSpecifications}
+          />
+        </CartProvider>
+      );
+      expect(html).toContain("56 ± 3 g");
+      expect(html).toContain("pdp-accordion-especificaciones");
+      expect(html).toContain("100–30,000 DPI");
+      expect(html).not.toContain("59 g");
+      expect(html).not.toContain("8,000 Hz");
+    });
+
     it("renders ProductDetailHero and ProductMediaGallery with narrow projection without requiring story or specifications", () => {
       const projection: CommerceHeroProjection = {
         product: { id: "prod-1", name: "Beast X Pro", subtitle: null },

@@ -3,25 +3,29 @@ import type { ProductSpecificationDetail, ProductVariantDetail } from "./product
 import type { ProductPdpConfig, TechnicalDetailsConfig } from "./product-pdp-config";
 import {
   MOUSE_HIGHLIGHTS,
+  comparableMouseSpec,
   formatMouseSpec,
+  hasMouseBatteryHours,
   invalidMouseLegacyWeight,
   mouseLegacyKey,
   mouseLegacyValues,
   mouseSpecificationFields,
+  parseMouseLegacyValue,
   validMouseSpecText,
+  type MouseLegacyRow,
 } from "./mouse-specifications";
 
 interface MouseSpecPresentation {
   highlights: FormattedSpecRow[];
   secondary: FormattedSpecRow[];
   weight: string | null;
-  overriddenKeys: string[];
+  legacyDetails: MouseLegacyRow[];
 }
 
 export interface MousePdpSpecifications {
   common: MouseSpecPresentation;
   variants: Record<string, MouseSpecPresentation>;
-  details: TechnicalDetailsConfig;
+  details: Omit<TechnicalDetailsConfig, "specifications">;
 }
 
 export function buildMousePdpSpecifications(
@@ -33,66 +37,121 @@ export function buildMousePdpSpecifications(
   const stored = specifications?.specValues ?? {};
   const legacy = mouseLegacyValues(config.specifications);
   const settings = config.mouseSpecSettings;
-  const distinctWeights =
-    new Set(variants.map(({ weightGrams }) => weightGrams).filter((weight) => weight !== null))
-      .size > 1;
+  const fieldsByKey = new Map(fields.map((field) => [field.key, field]));
+  const keysByLabel = new Map(fields.map(({ key, label }) => [label.toLowerCase(), key]));
+  const toleranceField = fieldsByKey.get("peso_tolerancia")!;
+  const legacyGroups = new Map<string, { key?: string; rows: MouseLegacyRow[] }>();
+  for (const row of config.specifications) {
+    const label = validMouseSpecText(row.label);
+    const value = validMouseSpecText(row.value);
+    if (!label || !value) continue;
+    const labelKey = label.toLowerCase();
+    const key = mouseLegacyKey(row) ?? keysByLabel.get(labelKey);
+    if (key === "peso" && invalidMouseLegacyWeight(value)) continue;
+    const group = key ?? labelKey;
+    const entry = legacyGroups.get(group) ?? { key, rows: [] };
+    if (!entry.rows.some((existing) => existing.value.toLowerCase() === value.toLowerCase())) {
+      entry.rows.push({ ...row, label: key === "bateria" ? "Autonomía" : label, value });
+    }
+    legacyGroups.set(group, entry);
+  }
 
   function present(variant?: ProductVariantDetail): MouseSpecPresentation {
     const overrides = settings?.variants[variant?.id ?? ""] ?? {};
     const rows = new Map<string, FormattedSpecRow>();
+    const omitted = new Set<string>();
     for (const field of fields) {
       const key = field.key;
       if (key === "peso_tolerancia") continue;
-      const hasOverride = Object.hasOwn(overrides, key);
-      if (!hasOverride && settings?.omitted.some((entry) => entry === key)) continue;
-      const raw = hasOverride ? overrides[key] : stored[key];
-      const formatted = formatMouseSpec(field, raw);
-      let value = formatted ?? (!hasOverride ? formatMouseSpec(field, legacy[key]) : null);
+      const override = formatMouseSpec(field, overrides[key]);
+      if (
+        overrides[key] === null ||
+        (!override && settings?.omitted.some((entry) => entry === key))
+      ) {
+        omitted.add(key);
+        continue;
+      }
+      const common = formatMouseSpec(field, stored[key]);
+      // The logistics weight is a fallback when the technical sheet has no weight.
+      const recordedWeight = key === "peso" ? formatMouseSpec(field, variant?.weightGrams) : null;
+      const legacyValue = formatMouseSpec(field, legacy[key]);
+      let value = override ?? common ?? legacyValue ?? recordedWeight;
+      if (!value) continue;
       if (key === "peso") {
-        const grams = variant?.weightGrams;
-        const variantWeight = !hasOverride && (distinctWeights || !value) && grams != null;
-        if (variantWeight) value = formatMouseSpec(field, grams) ?? value;
-        const tolerance = hasOverride
-          ? overrides.peso_tolerancia
-          : variantWeight
-            ? undefined
-            : formatted
-              ? (overrides.peso_tolerancia ??
-                stored.peso_tolerancia ??
-                (stored.peso === legacy.peso ? legacy.peso_tolerancia : undefined))
-              : (overrides.peso_tolerancia ?? legacy.peso_tolerancia);
-        if (value && typeof tolerance === "number" && Number.isFinite(tolerance) && tolerance > 0) {
+        const variantTolerance = overrides.peso_tolerancia;
+        let tolerance: unknown;
+        if (variantTolerance !== null) {
+          if (override || common) {
+            tolerance = formatMouseSpec(toleranceField, variantTolerance)
+              ? variantTolerance
+              : override
+                ? undefined
+                : stored.peso_tolerancia;
+          } else if (legacyValue) {
+            tolerance = legacy.peso_tolerancia;
+          }
+        }
+        if (
+          typeof tolerance === "number" &&
+          tolerance > 0 &&
+          formatMouseSpec(toleranceField, tolerance)
+        ) {
           value = `${value.replace(/ g$/, "")} ± ${tolerance.toLocaleString("en-US")} g`;
         }
       }
-      if (!value) continue;
-      const highlight = MOUSE_HIGHLIGHTS.some((spec) => spec.key === key);
-      if (
-        highlight &&
-        ["sensor", "switches", "recubrimiento"].includes(key) &&
-        /\s\/\s/.test(value)
-      ) {
-        if (!hasOverride)
-          rows.set(`${key}_variantes`, {
-            key: `${key}_variantes`,
-            label: field.label,
-            formattedValue: value,
-          });
+      const alternative =
+        ["sensor", "switches", "recubrimiento"].includes(key) && /\s\/\s/.test(value);
+      rows.set(key, {
+        key: alternative ? `${key}_variantes` : key,
+        label: field.label,
+        formattedValue: value,
+      });
+    }
+
+    const legacyDetails: MouseLegacyRow[] = [];
+    for (const { key, rows: legacyRows } of legacyGroups.values()) {
+      if (!key) {
+        legacyDetails.push(...legacyRows);
         continue;
       }
-      rows.set(key, { key, label: field.label, formattedValue: value });
+      if (
+        omitted.has(key) ||
+        (key === "peso_tolerancia" && (omitted.has("peso") || rows.has("peso")))
+      )
+        continue;
+      const current = rows.get(key);
+      const field = fieldsByKey.get(key);
+      const compatible = legacyRows.filter(({ value }) => {
+        // A combined battery row can also make a conflicting or omitted claim about autonomy.
+        if (
+          key === "capacidad_bateria" &&
+          hasMouseBatteryHours(value) &&
+          (omitted.has("bateria") || rows.has("bateria"))
+        )
+          return false;
+        if (!current) return true;
+        const parsed = parseMouseLegacyValue(key, value);
+        if (!parsed?.complementary || !field) return false;
+        const formatted = formatMouseSpec(field, parsed.value);
+        return (
+          formatted !== null &&
+          comparableMouseSpec(key, formatted) === comparableMouseSpec(key, current.formattedValue)
+        );
+      });
+      // Multiple distinct supplier details can disagree even when their primary value matches.
+      if (compatible.length === 1 && compatible[0]) legacyDetails.push(compatible[0]);
     }
 
     return {
       highlights: MOUSE_HIGHLIGHTS.flatMap(({ key }) => {
         const row = rows.get(key);
-        return row ? [row] : [];
+        return row?.key === key ? [row] : [];
       }),
       secondary: [...rows.values()].filter(
         (row) => !MOUSE_HIGHLIGHTS.some(({ key }) => key === row.key)
       ),
       weight: rows.get("peso")?.formattedValue ?? null,
-      overriddenKeys: Object.keys(overrides),
+      legacyDetails,
     };
   }
 
@@ -104,32 +163,10 @@ export function buildMousePdpSpecifications(
     if (JSON.stringify(result) !== JSON.stringify(common)) byVariant[variant.id] = result;
   }
 
-  const seen = new Set<string>();
-  const extras = config.specifications.flatMap((row) => {
-    const label = validMouseSpecText(row.label);
-    const value = validMouseSpecText(row.value);
-    if (!label || !value) return [];
-    const key = mouseLegacyKey(row);
-    // A legacy weight row describing connectivity is not a technical weight.
-    if (key === "peso" && invalidMouseLegacyWeight(value)) return [];
-    const normalized = mouseLegacyValues([row]);
-    // Keep qualifiers such as native DPI range and battery chemistry in the full sheet.
-    if (key && normalized[key] !== undefined && normalized[key] === legacy[key]) {
-      const existing = [...common.highlights, ...common.secondary].find((item) => item.key === key);
-      const comparable = (text: string) => text.toLowerCase().replace(/[\s,]/g, "");
-      if (existing && comparable(existing.formattedValue) === comparable(value)) return [];
-    }
-    if (key && settings?.omitted.some((entry) => entry === key)) return [];
-    const identity = `${label.toLowerCase()}\n${value.toLowerCase()}\n${row.note}`;
-    if (seen.has(identity)) return [];
-    seen.add(identity);
-    return [{ ...row, label: key === "bateria" ? "Autonomía" : label, value }];
-  });
   return {
     common,
     variants: byVariant,
     details: {
-      specifications: extras,
       specificationsEnabled: config.specificationsEnabled,
       dimensionsEnabled: config.dimensionsEnabled,
       sizeGuide: config.sizeGuide,

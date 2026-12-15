@@ -100,25 +100,32 @@ export interface MouseLegacyRow {
 
 const aliases: Record<string, string> = {
   sensor: "sensor",
+  "sensor optico": "sensor",
   "optical sensor": "sensor",
   "new-gen flagship sensor": "sensor",
   "polling rate": "polling",
   "max polling rate": "polling",
+  "tasa de sondeo": "polling",
   dpi: "dpi_max",
   "dpi maximo": "dpi_max",
   "dpi range": "dpi_max",
+  "rango de dpi": "dpi_max",
   switches: "switches",
   "main switches": "switches",
   "micro switch": "switches",
   peso: "peso",
   weight: "peso",
+  "peso neto": "peso",
+  "net weight": "peso",
   bateria: "capacidad_bateria",
+  "battery capacity": "capacidad_bateria",
   "capacidad de bateria": "capacidad_bateria",
   recubrimiento: "recubrimiento",
   "surface coating": "recubrimiento",
   forma: "forma",
   shape: "forma",
   autonomia: "bateria",
+  "battery life": "bateria",
 };
 
 const fold = (value: string) =>
@@ -127,6 +134,13 @@ const fold = (value: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .trim()
     .toLowerCase();
+
+export function comparableMouseSpec(key: string, value: string | number): string {
+  const normalized = fold(String(value)).replace(/\s+/g, " ");
+  return key === "sensor"
+    ? normalized.replace(/^pixart\s+/, "").replace(/^(pa[wmt]|pmw)[ -](?=\d)/, "$1")
+    : normalized;
+}
 
 export function mouseSpecLabelKey(label: string): string | undefined {
   const normalized = fold(label);
@@ -147,28 +161,31 @@ export function validMouseSpecText(value: unknown): string | null {
 const integer = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)";
 const quantity = (value: string) => Number(value.replaceAll(",", ""));
 const pollingPattern = new RegExp(
-  `^(${integer}(?:\\.\\d+)?)[ ]*(k?hz)(?:\\s*\\(\\d+(?:\\.\\d+)?\\s*ms(?: response time)?\\))?$`,
+  `^(${integer}(?:\\.\\d+)?)[ ]*(k?hz)(\\s*\\(\\d+(?:\\.\\d+)?\\s*ms(?: response time)?\\))?$`,
   "i"
 );
 const dpiPattern = new RegExp(
-  `^(?:${integer}\\s*[-––]\\s*)?(${integer})\\s*(?:dpi)?(?:\\s*\\(\\d+\\s*dpi steps?\\))?$`,
+  `^(${integer}\\s*[-–—]\\s*)?(${integer})\\s*(?:dpi)?(\\s*\\(\\d+\\s*dpi steps?\\))?$`,
   "i"
 );
 const capacityPattern = new RegExp(
-  `^(${integer})\\s*mAh(?:\\s+(?:Rechargeable )?Li-ion Battery)?$`,
+  `^(${integer})\\s*mAh(\\s+(?:Rechargeable )?Li-ion Battery)?$`,
   "i"
 );
-const hoursPattern = new RegExp(`^(${integer})\\s*(?:h|hours?|horas?)(?:\\s+battery)?$`, "i");
+const hoursPattern = new RegExp(
+  `^(${integer})\\s*(?:h|hours?|horas?)(?:\\s+battery)?(\\s*&\\s*auto-sleep)?$`,
+  "i"
+);
 const weightPattern = /^(\d+(?:[.,]\d+)?)(?:\s*(?:±|\+\/-)\s*(\d+(?:[.,]\d+)?))?\s*g$/i;
 const mixedConnectivity = /wireless|wired|bluetooth|conectividad|inalámbric|cablead|usb/i;
 
+export function hasMouseBatteryHours(value: string): boolean {
+  return /\d\s*(?:h|hours?|horas?)\b/i.test(value);
+}
+
 export function mouseLegacyKey(row: MouseLegacyRow): string | undefined {
   const key = mouseSpecLabelKey(row.label);
-  if (
-    key === "capacidad_bateria" &&
-    /\d\s*(?:h\b|hours?\b|horas?\b)/i.test(row.value) &&
-    !/mAh/i.test(row.value)
-  )
+  if (key === "capacidad_bateria" && hasMouseBatteryHours(row.value) && !/mAh/i.test(row.value))
     return "bateria";
   return key;
 }
@@ -189,9 +206,9 @@ function shape(value: string): string | null {
   return null;
 }
 
-type LegacyValue = { value: string | number; tolerance?: number };
+type LegacyValue = { value: string | number; tolerance?: number; complementary?: boolean };
 
-function parseLegacy(key: string, value: string): LegacyValue | null {
+export function parseMouseLegacyValue(key: string, value: string): LegacyValue | null {
   if (key === "peso") {
     const match = value.match(weightPattern);
     if (match?.[1]) {
@@ -214,10 +231,13 @@ function parseLegacy(key: string, value: string): LegacyValue | null {
             : null;
   if (numeric) {
     const match = value.match(numeric);
-    if (!match?.[1]) return null;
-    const result =
-      quantity(match[1]) * (key === "polling" && /^k/i.test(match[2] ?? "") ? 1000 : 1);
-    return Number.isSafeInteger(result) && result > 0 ? { value: result } : null;
+    if (!match) return null;
+    const amount = key === "dpi_max" ? match[2] : match[1];
+    if (!amount) return null;
+    const result = quantity(amount) * (key === "polling" && /^k/i.test(match[2] ?? "") ? 1000 : 1);
+    if (!Number.isSafeInteger(result) || result <= 0) return null;
+    const complementary = key === "dpi_max" ? (match[1] ?? match[3]) : match.at(-1);
+    return { value: result, complementary: Boolean(complementary) };
   }
   if (key === "forma") {
     const canonical = shape(value);
@@ -225,13 +245,16 @@ function parseLegacy(key: string, value: string): LegacyValue | null {
   }
   // Supplier rows may contain multi-model summaries. Only promote short, single technical values.
   if (/[\/;]|\d\s*(?:dpi|hz|mAh)\b/i.test(value) || value.length > 85) return null;
-  if (
-    key === "sensor" &&
-    !/^(?:(?:PixArt|Razer|Logitech)\s+)?(?:PA[WMT]|PMW)[ -]?\d{4}[\w +.-]*$|^(?:HERO|Focus|TrueMove)\b[\w +.-]+$/i.test(
-      value
-    )
-  ) {
-    return null;
+  if (key === "sensor") {
+    const model = value.replace(/\s+(?:(?:optical|óptico)\s+sensor|sensor(?:\s+óptico)?)$/i, "");
+    if (
+      !/^(?:(?:PixArt|Razer|Logitech)\s+)?(?:PA[WMT]|PMW)[ -]?\d{4}[\w +.-]*$|^(?:HERO|Focus|TrueMove)\b[\w +.-]+$/i.test(
+        model
+      )
+    ) {
+      return null;
+    }
+    return { value: model, complementary: model !== value };
   }
   return { value };
 }
@@ -245,7 +268,7 @@ export function mouseLegacyValues(
     const value = validMouseSpecText(row.value);
     if (!key || !value || (key === "peso" && invalidMouseLegacyWeight(value))) continue;
     const values = candidates.get(key) ?? [];
-    values.push(parseLegacy(key, value));
+    values.push(parseMouseLegacyValue(key, value));
     candidates.set(key, values);
   }
   const output: Record<string, string | number> = {};
@@ -256,7 +279,7 @@ export function mouseLegacyValues(
       !values.every(
         (value) =>
           value &&
-          fold(String(value.value)) === fold(String(first.value)) &&
+          comparableMouseSpec(key, value.value) === comparableMouseSpec(key, first.value) &&
           value.tolerance === first.tolerance
       )
     )
