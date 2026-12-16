@@ -9,6 +9,7 @@ export default defineConfig({
     "**/admin-foundation.spec.ts",
     "**/admin-product-manager.spec.ts",
     "**/admin-product-bulk.spec.ts",
+    "**/admin-media-library.spec.ts",
     "**/admin-ai-product-assistant.spec.ts",
     "**/admin-story-builder.spec.ts",
     "**/admin-orders-list.spec.ts",

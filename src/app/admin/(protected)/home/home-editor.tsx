@@ -4,6 +4,7 @@ import type { ProductOption } from "@/components/admin/product-selection";
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { sectionHeadline } from "@/lib/home/section-headline";
 import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Lock, Pencil } from "lucide-react";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AnimatePresence } from "framer-motion";
@@ -26,23 +27,6 @@ export interface HomeEditorProps {
   products?: readonly ProductOption[];
   initialState: AdminHomeState | null;
   categories: readonly CategoryOption[];
-}
-
-/** The most recognizable line of a section, to tell repeated types apart in the list. */
-export function sectionHeadline(section: AdminHomeSection): string {
-  const content = section.content;
-  const pick = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
-  const title = Array.isArray(content.title) ? content.title.join(" ") : content.title;
-  const firstItem = Array.isArray(content.items)
-    ? (content.items[0] as { title?: unknown } | undefined)?.title
-    : undefined;
-  return (
-    pick(title) ??
-    pick(content.heading) ??
-    pick(content.eyebrow) ??
-    pick(firstItem) ??
-    HOME_SECTION_GUIDES[section.type].label
-  );
 }
 
 interface PendingVisibility {
@@ -263,6 +247,7 @@ export function HomeEditor({ initialState, categories, products = [] }: HomeEdit
             <li
               key={section.id}
               className={`${styles.card} ${section.isVisible ? "" : styles.cardHidden}`}
+              id={`home-section-${section.id}`}
               data-testid={`home-section-${section.id}`}
             >
               <div className={styles.cardRow}>

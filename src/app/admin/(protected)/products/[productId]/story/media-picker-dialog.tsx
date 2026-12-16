@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Check, ImageUp, LoaderCircle, Search, Trash2, Video, X } from "lucide-react";
+import { StoryLibrarySelection } from "@/components/admin/media/media-selection";
 import type { AdminStorySelectableMedia } from "@/lib/admin/catalog/story-reader";
 import { useVideoHoverPreview, VideoThumb } from "./block-editors/editor-field";
 import {
@@ -151,6 +152,15 @@ export function MediaPickerDialog({
   onDeleteFromProduct,
 }: MediaPickerDialogProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const libraryTrigger = useRef<HTMLButtonElement | null>(null);
+  const libraryMode = useRef(false);
+
+  function closeLibrary() {
+    libraryMode.current = false;
+    setShowLibrary(false);
+    requestAnimationFrame(() => libraryTrigger.current?.focus());
+  }
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
@@ -245,6 +255,10 @@ export function MediaPickerDialog({
           window.setTimeout(() => deleteTriggerRefs.current.get(confirmingId)?.focus(), 0);
           return;
         }
+        if (libraryMode.current) {
+          closeLibrary();
+          return;
+        }
         onClose();
         window.setTimeout(() => triggerRef.current?.focus(), 10);
         return;
@@ -321,186 +335,223 @@ export function MediaPickerDialog({
           </button>
         </div>
 
-        <div className={styles.storyUpload}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={mediaType === "VIDEO" ? STORY_VIDEO_ACCEPT : STORY_IMAGE_ACCEPT}
-            className={styles.visuallyHiddenInput}
-            onChange={(event) => void handleFile(event.target.files?.[0])}
-            data-testid="story-image-upload-input"
-            tabIndex={-1}
-            aria-hidden="true"
+        {showLibrary ? (
+          <StoryLibrarySelection
+            productId={productId}
+            onCancel={closeLibrary}
+            onSelected={(media) => {
+              if (!selectableMedia.some((item) => item.productMediaId === media.productMediaId))
+                onUploaded(media);
+              onSelect(media.productMediaId);
+              onClose();
+              requestAnimationFrame(() => triggerRef.current?.focus());
+            }}
           />
-          <button
-            type="button"
-            className={styles.storyUploadButton}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploadStage !== null}
-            data-testid="story-image-upload-button"
-          >
-            {uploadStage ? (
-              <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
-            ) : mediaType === "VIDEO" ? (
-              <Video size={18} aria-hidden="true" />
-            ) : (
-              <ImageUp size={18} aria-hidden="true" />
-            )}
-            <span>
-              {uploadStage
-                ? STAGE_LABEL[mediaType][uploadStage]
-                : mediaType === "VIDEO"
-                  ? "Subir video para la historia"
-                  : "Subir imagen para la historia"}
-            </span>
-          </button>
-          <p className={styles.storyUploadHint} aria-live="polite">
-            {uploadError ??
-              (mediaType === "VIDEO"
-                ? "MP4 (H.264) hasta 50 MB. Los videos .MOV del iPhone deben exportarse como MP4."
-                : "JPEG, PNG o WebP hasta 10 MB. Para banners a todo lo ancho, usa al menos 2400 px de ancho.")}
-          </p>
-        </div>
-
-        <div className={styles.pickerSearch}>
-          <Search size={16} aria-hidden="true" className={styles.searchIcon} />
-          <input
-            type="search"
-            value={filterQuery}
-            onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Filtrar por texto alternativo o variante…"
-            aria-label="Filtrar archivos multimedia"
-            className={styles.searchInput}
-          />
-        </div>
-
-        {allowClear && selectedMediaId && (
-          <div className={styles.pickerActionsRow}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                onSelect(undefined);
-                onClose();
-                window.setTimeout(() => triggerRef.current?.focus(), 10);
-              }}
-              data-testid="media-picker-clear"
-            >
-              Quitar selección actual
-            </button>
-          </div>
-        )}
-
-        <div
-          role="listbox"
-          aria-label={title}
-          className={styles.mediaGrid}
-          data-testid="media-picker-list"
-        >
-          {filteredMedia.length === 0 ? (
-            <p className={styles.emptySearchMessage}>
-              {selectableMedia.filter((m) => m.mediaType === mediaType).length === 0
-                ? mediaType === "IMAGE"
-                  ? "No hay imágenes disponibles adjuntas a este producto."
-                  : "No hay videos MP4 disponibles adjuntos a este producto."
-                : "No se encontraron archivos multimedia que coincidan con la búsqueda."}
-            </p>
-          ) : (
-            filteredMedia.map((media) => (
-              <MediaOption
-                key={media.productMediaId}
-                media={media}
-                displayName={getMediaDisplayName(media, selectableMedia)}
-                isSelected={media.productMediaId === selectedMediaId}
-                onChoose={() => {
-                  onSelect(media.productMediaId);
-                  onClose();
-                  window.setTimeout(() => triggerRef.current?.focus(), 10);
-                }}
+        ) : (
+          <>
+            <div className={styles.storyUpload}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={mediaType === "VIDEO" ? STORY_VIDEO_ACCEPT : STORY_IMAGE_ACCEPT}
+                className={styles.visuallyHiddenInput}
+                onChange={(event) => void handleFile(event.target.files?.[0])}
+                data-testid="story-image-upload-input"
+                tabIndex={-1}
+                aria-hidden="true"
               />
-            ))
-          )}
-        </div>
+              <button
+                type="button"
+                className={styles.storyUploadButton}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadStage !== null}
+                data-testid="story-image-upload-button"
+              >
+                {uploadStage ? (
+                  <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
+                ) : mediaType === "VIDEO" ? (
+                  <Video size={18} aria-hidden="true" />
+                ) : (
+                  <ImageUp size={18} aria-hidden="true" />
+                )}
+                <span>
+                  {uploadStage
+                    ? STAGE_LABEL[mediaType][uploadStage]
+                    : mediaType === "VIDEO"
+                      ? "Subir video para la historia"
+                      : "Subir imagen para la historia"}
+                </span>
+              </button>
+              {mediaType === "IMAGE" && (
+                <button
+                  ref={libraryTrigger}
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={uploadStage !== null}
+                  onClick={() => {
+                    libraryMode.current = true;
+                    setShowLibrary(true);
+                    requestAnimationFrame(() =>
+                      dialogRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus()
+                    );
+                  }}
+                >
+                  Elegir de la biblioteca
+                </button>
+              )}
+              <p className={styles.storyUploadHint} aria-live="polite">
+                {uploadError ??
+                  (mediaType === "VIDEO"
+                    ? "MP4 (H.264) hasta 50 MB. Los videos .MOV del iPhone deben exportarse como MP4."
+                    : "JPEG, PNG o WebP hasta 10 MB. Para banners a todo lo ancho, usa al menos 2400 px de ancho.")}
+              </p>
+            </div>
 
-        {onDeleteFromProduct && storyVideos.length > 0 && (
-          <section
-            className={styles.storyMediaManager}
-            aria-labelledby="story-media-manager-title"
-            data-testid="story-media-manager"
-          >
-            <h3 id="story-media-manager-title">Videos subidos para la historia</h3>
-            <p className={styles.storyUploadHint}>
-              «Eliminar del producto» lo quita del producto y de los bloques que lo usan, que
-              quedarán pendientes hasta que elijas otro video.
-            </p>
-            <ul className={styles.storyMediaManagerList}>
-              {storyVideos.map((media) => {
-                const name = getMediaDisplayName(media, selectableMedia);
-                const isConfirming = confirmingDeleteId === media.productMediaId;
-                const isDeleting = deletingId === media.productMediaId;
-                const questionId = `delete-story-media-${media.productMediaId}`;
-                return (
-                  <li key={media.productMediaId} className={styles.storyMediaManagerRow}>
-                    <span className={styles.storyMediaManagerName}>
-                      <Video size={16} aria-hidden="true" />
-                      {name}
-                    </span>
-                    {isConfirming ? (
-                      <div
-                        role="group"
-                        aria-labelledby={questionId}
-                        className={styles.storyMediaConfirm}
-                      >
-                        <p id={questionId}>¿Eliminar «{name}» del producto?</p>
-                        <button
-                          ref={cancelDeleteRef}
-                          type="button"
-                          className={styles.secondaryButton}
-                          onClick={cancelDelete}
-                          disabled={isDeleting}
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.dangerSolidButton}
-                          onClick={() => void confirmDelete(media)}
-                          disabled={isDeleting}
-                          data-testid={`confirm-delete-media-${media.productMediaId}`}
-                        >
-                          {isDeleting ? (
-                            <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" />
-                          ) : (
+            <div className={styles.pickerSearch}>
+              <Search size={16} aria-hidden="true" className={styles.searchIcon} />
+              <input
+                type="search"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Filtrar por texto alternativo o variante…"
+                aria-label="Filtrar archivos multimedia"
+                className={styles.searchInput}
+              />
+            </div>
+
+            {allowClear && selectedMediaId && (
+              <div className={styles.pickerActionsRow}>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => {
+                    onSelect(undefined);
+                    onClose();
+                    window.setTimeout(() => triggerRef.current?.focus(), 10);
+                  }}
+                  data-testid="media-picker-clear"
+                >
+                  Quitar selección actual
+                </button>
+              </div>
+            )}
+
+            <div
+              role="listbox"
+              aria-label={title}
+              className={styles.mediaGrid}
+              data-testid="media-picker-list"
+            >
+              {filteredMedia.length === 0 ? (
+                <p className={styles.emptySearchMessage}>
+                  {selectableMedia.filter((m) => m.mediaType === mediaType).length === 0
+                    ? mediaType === "IMAGE"
+                      ? "No hay imágenes disponibles adjuntas a este producto."
+                      : "No hay videos MP4 disponibles adjuntos a este producto."
+                    : "No se encontraron archivos multimedia que coincidan con la búsqueda."}
+                </p>
+              ) : (
+                filteredMedia.map((media) => (
+                  <MediaOption
+                    key={media.productMediaId}
+                    media={media}
+                    displayName={getMediaDisplayName(media, selectableMedia)}
+                    isSelected={media.productMediaId === selectedMediaId}
+                    onChoose={() => {
+                      onSelect(media.productMediaId);
+                      onClose();
+                      window.setTimeout(() => triggerRef.current?.focus(), 10);
+                    }}
+                  />
+                ))
+              )}
+            </div>
+
+            {onDeleteFromProduct && storyVideos.length > 0 && (
+              <section
+                className={styles.storyMediaManager}
+                aria-labelledby="story-media-manager-title"
+                data-testid="story-media-manager"
+              >
+                <h3 id="story-media-manager-title">Videos subidos para la historia</h3>
+                <p className={styles.storyUploadHint}>
+                  «Eliminar del producto» lo quita del producto y de los bloques que lo usan, que
+                  quedarán pendientes hasta que elijas otro video.
+                </p>
+                <ul className={styles.storyMediaManagerList}>
+                  {storyVideos.map((media) => {
+                    const name = getMediaDisplayName(media, selectableMedia);
+                    const isConfirming = confirmingDeleteId === media.productMediaId;
+                    const isDeleting = deletingId === media.productMediaId;
+                    const questionId = `delete-story-media-${media.productMediaId}`;
+                    return (
+                      <li key={media.productMediaId} className={styles.storyMediaManagerRow}>
+                        <span className={styles.storyMediaManagerName}>
+                          <Video size={16} aria-hidden="true" />
+                          {name}
+                        </span>
+                        {isConfirming ? (
+                          <div
+                            role="group"
+                            aria-labelledby={questionId}
+                            className={styles.storyMediaConfirm}
+                          >
+                            <p id={questionId}>¿Eliminar «{name}» del producto?</p>
+                            <button
+                              ref={cancelDeleteRef}
+                              type="button"
+                              className={styles.secondaryButton}
+                              onClick={cancelDelete}
+                              disabled={isDeleting}
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.dangerSolidButton}
+                              onClick={() => void confirmDelete(media)}
+                              disabled={isDeleting}
+                              data-testid={`confirm-delete-media-${media.productMediaId}`}
+                            >
+                              {isDeleting ? (
+                                <LoaderCircle
+                                  size={16}
+                                  className={styles.spinner}
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Trash2 size={16} aria-hidden="true" />
+                              )}
+                              {isDeleting ? "Eliminando…" : "Sí, eliminar"}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            ref={(node) => {
+                              if (node) deleteTriggerRefs.current.set(media.productMediaId, node);
+                              else deleteTriggerRefs.current.delete(media.productMediaId);
+                            }}
+                            type="button"
+                            className={styles.dangerButton}
+                            onClick={() => {
+                              setDeleteMessage(null);
+                              setConfirmingDeleteId(media.productMediaId);
+                            }}
+                            disabled={deletingId !== null}
+                            aria-label={`Eliminar del producto: ${name}`}
+                            data-testid={`delete-media-${media.productMediaId}`}
+                          >
                             <Trash2 size={16} aria-hidden="true" />
-                          )}
-                          {isDeleting ? "Eliminando…" : "Sí, eliminar"}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        ref={(node) => {
-                          if (node) deleteTriggerRefs.current.set(media.productMediaId, node);
-                          else deleteTriggerRefs.current.delete(media.productMediaId);
-                        }}
-                        type="button"
-                        className={styles.dangerButton}
-                        onClick={() => {
-                          setDeleteMessage(null);
-                          setConfirmingDeleteId(media.productMediaId);
-                        }}
-                        disabled={deletingId !== null}
-                        aria-label={`Eliminar del producto: ${name}`}
-                        data-testid={`delete-media-${media.productMediaId}`}
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                        Eliminar del producto
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                            Eliminar del producto
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+          </>
         )}
         <p className={styles.storyMediaManagerStatus} role="status">
           {deleteMessage}

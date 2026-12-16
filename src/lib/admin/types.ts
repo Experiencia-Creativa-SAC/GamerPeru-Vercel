@@ -25,6 +25,7 @@ export interface AdminNavItem {
     | "Sparkles"
     | "MessageSquareText"
     | "FolderTree"
+    | "Images"
     | "LayoutTemplate"
     | "PanelTop"
     | "Users"

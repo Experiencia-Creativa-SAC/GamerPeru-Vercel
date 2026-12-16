@@ -7,6 +7,7 @@
 export const DIRECT_UPLOAD_PURPOSES = [
   "review_photo",
   "gallery_image",
+  "library_image",
   "story_image",
   "story_video",
   "home_image",
@@ -48,6 +49,14 @@ export const DIRECT_UPLOAD_POLICIES: Readonly<Record<DirectUploadPurpose, Direct
     mediaType: "IMAGE",
     maxImageDimension: 2400,
     label: "La foto",
+    alwaysReencode: true,
+  },
+  library_image: {
+    mimeTypes: STILL_IMAGE_TYPES,
+    maxBytes: 10 * MB,
+    mediaType: "IMAGE",
+    maxImageDimension: 2560,
+    label: "La imagen",
     alwaysReencode: true,
   },
   story_image: {

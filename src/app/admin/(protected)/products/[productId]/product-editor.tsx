@@ -36,6 +36,7 @@ import {
 } from "@/lib/admin/catalog/readiness-guidance";
 import { QualityChecklist } from "@/components/admin/products/quality-checklist";
 import { FeaturedToggle } from "@/components/admin/products/featured-toggle";
+import { GalleryLibraryDialog } from "@/components/admin/media/media-selection";
 import { MediaTile } from "@/components/admin/products/media-tile";
 import type { AdminProductUiDetail } from "@/lib/admin/catalog/ui-dto";
 import type { BrandReference, CategoryReference, CatalogStatus } from "@/lib/admin/catalog/types";
@@ -335,6 +336,7 @@ function ProductEditorBody({
   const toastSeq = useRef(0);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [uploadTargetVariantId, setUploadTargetVariantId] = useState<string>("");
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [uploadStage, setUploadStage] = useState<DirectUploadStage | "idle" | "success" | "error">(
@@ -941,7 +943,13 @@ function ProductEditorBody({
       purpose: "gallery_image",
       file,
       request: (input) =>
-        requestUpload({ purpose: "gallery_image", productId: product.id, variantId, ...input }),
+        requestUpload({
+          purpose: "gallery_image",
+          productId: product.id,
+          variantId,
+          fileName: file.name.slice(0, 255),
+          ...input,
+        }),
       confirm: (input) =>
         completeUpload({
           purpose: "gallery_image",
@@ -1722,7 +1730,7 @@ function ProductEditorBody({
                             color: "var(--color-text-primary, #18181b)",
                           }}
                         >
-                          Agregar una foto
+                          Agregar imágenes
                         </span>
                         <div className={styles.mediaUploadLimits} data-testid="media-upload-limits">
                           JPG, PNG, WebP o AVIF de hasta 20 MB. Mejor cuadradas, de 1200 × 1200 px o
@@ -1737,12 +1745,21 @@ function ProductEditorBody({
                             accept="image/jpeg,image/png,image/webp,image/avif"
                             ref={fileInputRef}
                             onChange={handleFileChange}
-                            className={styles.mediaFileInput}
+                            hidden
                             data-testid="input-media-file"
                             disabled={isUploadingMedia}
                           />
 
+                          <button
+                            type="button"
+                            className={styles.secondaryButton}
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploadingMedia}
+                          >
+                            <Upload size={14} aria-hidden="true" /> Subir imágenes
+                          </button>
                           <select
+                            aria-label="Destino de las imágenes"
                             id="media-upload-variant"
                             value={uploadTargetVariantId}
                             onChange={(e) => {
@@ -1759,6 +1776,17 @@ function ProductEditorBody({
                               </option>
                             ))}
                           </select>
+
+                          <button
+                            type="button"
+                            onClick={() => setLibraryOpen(true)}
+                            disabled={
+                              isUploadingMedia || isReorderingMedia || Boolean(detachingMediaId)
+                            }
+                            className={styles.secondaryButton}
+                          >
+                            <ImageIcon size={14} aria-hidden="true" /> Elegir de la biblioteca
+                          </button>
 
                           <button
                             type="button"
@@ -1792,6 +1820,32 @@ function ProductEditorBody({
                             )}
                           </button>
                         </div>
+
+                        {libraryOpen && (
+                          <GalleryLibraryDialog
+                            productId={product.id}
+                            variantId={uploadTargetVariantId || null}
+                            disabledIds={new Set(mediaOrder.map((item) => item.mediaAssetId))}
+                            onCancel={() => setLibraryOpen(false)}
+                            onAttached={(linked, selected) => {
+                              setLibraryOpen(false);
+                              if (linked > 0) {
+                                pushToast(
+                                  "success",
+                                  linked === 1
+                                    ? "Imagen agregada a la galería."
+                                    : linked + " imágenes agregadas a la galería."
+                                );
+                                router.refresh();
+                              }
+                              if (linked < selected)
+                                pushToast(
+                                  "success",
+                                  "Las imágenes ya vinculadas conservaron su asignación."
+                                );
+                            }}
+                          />
+                        )}
 
                         {selectedFiles.length > 0 && uploadQueue.length === 0 && (
                           <ul

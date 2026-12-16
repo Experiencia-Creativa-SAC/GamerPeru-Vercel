@@ -29,7 +29,12 @@ export async function uploadStoryMedia(
   const result = await uploadDirect({
     purpose,
     file,
-    request: (input) => requestUpload({ purpose, productId, ...input }),
+    request: (input) =>
+      requestUpload(
+        purpose === "story_image"
+          ? { purpose, productId, fileName: file.name.slice(0, 255), ...input }
+          : { purpose, productId, ...input }
+      ),
     confirm: (input) => completeUpload({ purpose, productId, ...input }),
     // Compression is part of authorizing from the operator's point of view.
     onStage: (stage) => onStage(stage === "preparing" ? "authorizing" : stage),

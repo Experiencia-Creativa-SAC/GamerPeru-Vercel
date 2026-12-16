@@ -8,6 +8,7 @@ import {
   productVariants,
   mediaAssets,
   productMedia,
+  productStoryRevisions,
   auditEvents,
   type ProductMedia,
   type MediaAsset,
@@ -347,7 +348,38 @@ export async function detachProductMedia(
       );
     }
 
-    await tx.delete(productMedia).where(eq(productMedia.id, target.id));
+    // A story can reuse the gallery link. Keep that link out of the gallery when an
+    // active revision still requires the image, so its editable reference stays intact.
+    const [story] =
+      target.placement === "GALLERY"
+        ? await tx
+            .select({ id: productStoryRevisions.id })
+            .from(productStoryRevisions)
+            .innerJoin(mediaAssets, eq(mediaAssets.id, target.mediaAssetId))
+            .where(
+              and(
+                eq(productStoryRevisions.productId, input.productId),
+                ne(productStoryRevisions.status, "ARCHIVED"),
+                eq(mediaAssets.mediaType, "IMAGE"),
+                sql`jsonb_path_exists(${productStoryRevisions.blocks}, '$[*].payload.** ? (@ == $key)', jsonb_build_object('key', ${mediaAssets.objectKey}))`
+              )
+            )
+            .limit(1)
+        : [];
+    if (story) {
+      const [order] = await tx
+        .select({ max: sql<number>`coalesce(max(${productMedia.displayOrder}), -1)` })
+        .from(productMedia)
+        .where(
+          and(eq(productMedia.productId, input.productId), eq(productMedia.placement, "STORY"))
+        );
+      await tx
+        .update(productMedia)
+        .set({ placement: "STORY", variantId: null, displayOrder: Number(order?.max ?? -1) + 1 })
+        .where(eq(productMedia.id, target.id));
+    } else {
+      await tx.delete(productMedia).where(eq(productMedia.id, target.id));
+    }
 
     const remaining = await tx
       .select()
@@ -377,6 +409,7 @@ export async function detachProductMedia(
         request_fingerprint: requestFingerprint,
         product_media_id: target.id,
         media_asset_id: target.mediaAssetId,
+        ...(story ? { retained_for_story: true } : {}),
       },
     });
 

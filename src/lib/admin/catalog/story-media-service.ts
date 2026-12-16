@@ -32,6 +32,7 @@ export interface RequestStoryMediaUploadInput {
   purpose: StoryMediaPurpose;
   productId: string;
   mimeType: string;
+  fileName?: string;
   fileSizeBytes: number;
 }
 
@@ -98,6 +99,7 @@ export async function requestStoryMediaUpload(
       subjectId: input.productId,
       keyPrefix: `products/${row.brandSlug}/${row.productSlug}/story`,
       mimeType: input.mimeType,
+      fileName: input.fileName,
       fileSizeBytes: input.fileSizeBytes,
     },
     options

@@ -30,6 +30,7 @@ export interface RequestGalleryImageUploadInput {
   productId: string;
   variantId?: string | null;
   mimeType: string;
+  fileName?: string;
   fileSizeBytes: number;
 }
 
@@ -119,6 +120,7 @@ export async function requestGalleryImageUpload(
       variantId,
       keyPrefix: `products/${row.brandSlug}/${row.productSlug}`,
       mimeType: input.mimeType,
+      fileName: input.fileName,
       fileSizeBytes: input.fileSizeBytes,
     },
     options
