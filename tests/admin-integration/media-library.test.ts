@@ -219,7 +219,9 @@ describe("biblioteca multimedia", () => {
     try {
       const row = await confirmLibraryUpload({ uploadId: upload.uploadId }, options);
       expect(await confirmLibraryUpload({ uploadId: upload.uploadId }, options)).toEqual(row);
-      expect(await listMediaLibraryAction({ search: fixture.prefix + " Álbum" })).toMatchObject({
+      expect(
+        await listMediaLibraryAction({ search: fixture.prefix + " Álbum.webp" })
+      ).toMatchObject({
         ok: true,
         data: {
           images: [{ id: row.mediaAssetId, name: fixture.prefix + "-album.webp", assigned: false }],

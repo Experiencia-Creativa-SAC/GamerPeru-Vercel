@@ -74,7 +74,7 @@ export async function readMediaLibrary(
         publicImage,
         mode ? inArray(mediaAssets.mimeType, ALLOWED_IMAGE_MIME_TYPES) : undefined,
         query
-          ? sql`(${storedName} ILIKE ${escapedQuery} OR ${storedName} ILIKE ${normalizedQuery})`
+          ? sql`(${storedName} ILIKE ${escapedQuery} OR ${filename} ILIKE ${escapedQuery} OR ${filename} ILIKE ${normalizedQuery})`
           : undefined,
         filters.format === "other"
           ? notInArray(
