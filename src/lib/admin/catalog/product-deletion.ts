@@ -8,8 +8,11 @@ const blockerMessages = {
   orders: "El producto está vinculado a pedidos históricos.",
   inventory: "El producto tiene existencias, reservas o movimientos de inventario.",
   carts: "El producto está vinculado a carritos.",
-  references:
-    "El producto tiene reseñas, favoritos, trabajos de importación o relaciones con otras fichas, menús o secciones de la tienda.",
+  reviews: "El producto tiene reseñas vinculadas.",
+  favorites: "El producto está guardado en favoritos.",
+  imports: "El producto está vinculado a registros de importación.",
+  editorial: "El producto está referenciado en el menú o en una sección de la tienda.",
+  references: "El producto está vinculado a otra ficha de producto.",
   uploads: "Hay una carga de imágenes pendiente para este producto.",
 };
 
@@ -34,14 +37,18 @@ export async function inspectProductDeletion(
         WHEN EXISTS (SELECT FROM cart_items WHERE variant_id IN (SELECT id FROM variants))
           THEN 'carts'
         WHEN EXISTS (SELECT FROM product_reviews WHERE product_id = ${product.id}::uuid)
-          OR EXISTS (SELECT FROM wishlist_items WHERE product_id = ${product.id}::uuid)
-          OR EXISTS (SELECT FROM ai_research_job_items WHERE target_product_id = ${product.id}::uuid)
+          THEN 'reviews'
+        WHEN EXISTS (SELECT FROM wishlist_items WHERE product_id = ${product.id}::uuid)
+          THEN 'favorites'
+        WHEN EXISTS (SELECT FROM ai_research_job_items WHERE target_product_id = ${product.id}::uuid)
           OR EXISTS (SELECT FROM ai_product_proposals WHERE applied_product_id = ${product.id}::uuid)
-          OR EXISTS (SELECT FROM home_section_products WHERE product_id = ${product.id}::uuid)
+          THEN 'imports'
+        WHEN EXISTS (SELECT FROM home_section_products WHERE product_id = ${product.id}::uuid)
           OR EXISTS (SELECT FROM storefront_menu_products WHERE product_id = ${product.id}::uuid)
           OR EXISTS (SELECT FROM home_sections WHERE content #> '{selection,productSlugs}' ? ${product.slug})
           OR EXISTS (SELECT FROM storefront_menu_entries WHERE product_selection->'productSlugs' ? ${product.slug})
-          OR EXISTS (
+          THEN 'editorial'
+        WHEN EXISTS (
             SELECT FROM product_media
             WHERE product_id <> ${product.id}::uuid AND variant_id IN (SELECT id FROM variants)
           )

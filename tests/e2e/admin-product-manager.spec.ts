@@ -207,9 +207,10 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     await loginAndNavigateTo(page, ADMIN_E2E_USERS.catalog.email, "/admin/products");
 
     // 1. Search filtering
-    const searchInput = page.locator('[data-testid="filter-search"]');
+    const filters = page.getByRole("region", { name: "Búsqueda avanzada" });
+    const searchInput = filters.getByRole("searchbox", { name: "Buscar productos" });
     await searchInput.fill(ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name);
-    await page.keyboard.press("Enter");
+    await searchInput.press("Enter");
 
     await page.waitForURL((url) => url.searchParams.has("search"));
     await expect(
@@ -220,13 +221,13 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     // Clear search
     await searchInput.fill("");
-    await page.keyboard.press("Enter");
+    await searchInput.press("Enter");
     await page.waitForURL((url) => !url.searchParams.get("search"));
 
     // 2. Status filtering
-    const statusSelect = page.locator('[data-testid="filter-status"]');
+    const statusSelect = filters.getByRole("combobox", { name: "Filtrar por estado" });
     await statusSelect.selectOption("ARCHIVED");
-    await page.locator('[data-testid="filter-submit"]').click();
+    await filters.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("status") === "ARCHIVED");
 
     // Draft product should not appear in ARCHIVED list
@@ -238,7 +239,7 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     // Filter by DRAFT
     await statusSelect.selectOption("DRAFT");
-    await page.locator('[data-testid="filter-submit"]').click();
+    await filters.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("status") === "DRAFT");
     await expect(
       page.locator(
@@ -794,22 +795,26 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
   });
 
   // --------------------------------------------------------------------------
-  // Requirement R: Zero Product Hard Delete UI
+  // Requirement R: Permanent deletion requires explicit confirmation.
   // --------------------------------------------------------------------------
-  test("Requirement R: Zero Product hard-delete UI or mutation exists in Product Manager", async ({
+  test("Requirement R: Cancelling permanent delete preserves the product in the editor", async ({
     page,
   }) => {
+    const product = ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct;
     await loginAndNavigateTo(
       page,
       ADMIN_E2E_USERS.superadmin.email,
-      `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
+      `/admin/products/${product.id}`
     );
 
-    // Verify zero hard delete or removal buttons exist
-    await expect(page.locator('button:has-text("Eliminar")')).toHaveCount(0);
-    await expect(page.locator('button:has-text("Borrar")')).toHaveCount(0);
-    await expect(page.locator('button:has-text("Delete")')).toHaveCount(0);
-    await expect(page.locator('[data-testid="btn-delete"]')).toHaveCount(0);
+    const trigger = page.getByTestId("btn-delete-product");
+    await trigger.click();
+    const confirmation = page.getByRole("dialog", { name: `Eliminar «${product.name}»` });
+    await expect(confirmation.getByText(/no se puede deshacer/i)).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(await sql`SELECT id FROM products WHERE id=${product.id}`).toEqual([{ id: product.id }]);
   });
 
   // --------------------------------------------------------------------------

@@ -151,7 +151,11 @@ describe("Acciones masivas de productos con PostgreSQL", () => {
           error: expect.stringContaining("movimientos"),
         },
         { id: free.id },
-        { id: references.id, code: "PRODUCT_DELETE_BLOCKED" },
+        {
+          id: references.id,
+          code: "PRODUCT_DELETE_BLOCKED",
+          error: expect.stringContaining("otra ficha"),
+        },
       ],
     });
     const request = { operation: "delete" as const, targets, requestId: randomUUID() };
