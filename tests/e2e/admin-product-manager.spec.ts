@@ -50,7 +50,9 @@ async function loginAndNavigateTo(page: Page, email: string, targetPath: string)
     timeout: 15000,
   });
 
-  await page.goto(targetPath);
+  if (page.url() !== new URL(targetPath, page.url()).href) {
+    await page.goto(targetPath);
+  }
   await page.waitForLoadState("domcontentloaded");
   await page.waitForSelector("h1", { timeout: 15000 });
 }
@@ -176,7 +178,8 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
   }) => {
     await loginAndNavigateTo(page, ADMIN_E2E_USERS.catalog.email, "/admin/products");
 
-    await expect(page.locator('[data-testid="product-table"]')).toBeVisible();
+    const table = page.getByRole("table").and(page.getByTestId("product-table"));
+    await expect(table).toBeVisible();
 
     // Verify canonical column headers
     await expect(page.getByRole("columnheader", { name: "Producto", exact: true })).toBeVisible();
@@ -187,14 +190,13 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     // Verify deterministic seeded product row
     await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
+      table.getByRole("link", {
+        name: ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name,
+        exact: true,
+      })
     ).toBeVisible();
     await expect(
-      page.locator(
-        `[data-testid="product-price-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
+      table.getByTestId(`product-price-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`)
     ).toContainText("S/ 159.90");
   });
 
@@ -209,15 +211,15 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     // 1. Search filtering
     const filters = page.getByRole("region", { name: "Búsqueda avanzada" });
     const searchInput = filters.getByRole("searchbox", { name: "Buscar productos" });
+    const productLink = page.getByRole("link", {
+      name: ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name,
+      exact: true,
+    });
     await searchInput.fill(ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name);
     await searchInput.press("Enter");
 
     await page.waitForURL((url) => url.searchParams.has("search"));
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toBeVisible();
+    await expect(productLink).toBeVisible();
 
     // Clear search
     await searchInput.fill("");
@@ -231,21 +233,13 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     await page.waitForURL((url) => url.searchParams.get("status") === "ARCHIVED");
 
     // Draft product should not appear in ARCHIVED list
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toHaveCount(0);
+    await expect(productLink).toHaveCount(0);
 
     // Filter by DRAFT
     await statusSelect.selectOption("DRAFT");
     await filters.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("status") === "DRAFT");
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toBeVisible();
+    await expect(productLink).toBeVisible();
   });
 
   // --------------------------------------------------------------------------
