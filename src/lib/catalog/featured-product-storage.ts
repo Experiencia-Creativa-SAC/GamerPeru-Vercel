@@ -27,6 +27,8 @@ export async function writeFeaturedProducts(
             categorySlug ? eq(categories.slug, categorySlug) : undefined
           )
         )
+        .orderBy(products.id)
+        .for("share", { of: products })
     : [];
   if (rows.length !== slugs.length)
     throw new CatalogDomainError(

@@ -289,6 +289,7 @@ export async function receiveInventory(
       .select({ id: productVariants.id })
       .from(productVariants)
       .where(eq(productVariants.id, variantId))
+      .for("key share")
       .limit(1);
 
     if (!variant) {
@@ -598,6 +599,7 @@ export async function adjustInventory(input: AdjustInventoryInput): Promise<Adju
           .select({ id: productVariants.id })
           .from(productVariants)
           .where(eq(productVariants.id, varVal.normalized))
+          .for("key share")
           .limit(1);
         if (variant) {
           await tx

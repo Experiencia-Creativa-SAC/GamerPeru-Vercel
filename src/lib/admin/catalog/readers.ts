@@ -62,10 +62,17 @@ export async function getAdminProductCounts(
       : sql`status <> 'ARCHIVED'`;
   const [counts] = (await db.execute(sql`
     WITH scoped AS (
-      SELECT p.status, p.primary_media_id,
-        CASE WHEN p.status <> 'ARCHIVED' THEN ${availableStock} ELSE 0 END AS ats
+      SELECT p.id, p.status, p.primary_media_id
       FROM products p
       WHERE ${catalogScope(query)}
+    ), active_stock AS (
+      SELECT pv.product_id,
+        SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated) AS ats
+      FROM scoped p
+      JOIN product_variants pv ON pv.product_id = p.id AND pv.status = 'ACTIVE'
+      JOIN inventory_items ii ON ii.variant_id = pv.id
+      WHERE p.status <> 'ARCHIVED'
+      GROUP BY pv.product_id
     )
     SELECT
       COUNT(*) FILTER (WHERE status <> 'ARCHIVED')::int AS active,
@@ -73,9 +80,10 @@ export async function getAdminProductCounts(
       COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS draft,
       COUNT(*) FILTER (WHERE status = 'ARCHIVED')::int AS archived,
       COUNT(*) FILTER (WHERE status <> 'ARCHIVED' AND primary_media_id IS NULL)::int AS missing_photo,
-      COUNT(*) FILTER (WHERE ${stockScope} AND ats > 0)::int AS in_stock,
-      COUNT(*) FILTER (WHERE ${stockScope} AND ats <= 0)::int AS out_of_stock
+      COUNT(*) FILTER (WHERE ${stockScope} AND COALESCE(ats, 0) > 0)::int AS in_stock,
+      COUNT(*) FILTER (WHERE ${stockScope} AND COALESCE(ats, 0) <= 0)::int AS out_of_stock
     FROM scoped
+    LEFT JOIN active_stock ON active_stock.product_id = scoped.id
   `)) as unknown as {
     active: number;
     published: number;
@@ -145,7 +153,13 @@ export async function getAdminProductList(
 
   // Execute Canonical Admin List Query with CTE pre-aggregation
   const listQuery = sql`
-    WITH variant_summary AS (
+    WITH page_products AS (
+      SELECT p.*
+      FROM products p
+      WHERE ${filters}
+      ORDER BY p.updated_at DESC, p.id DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    ), variant_summary AS (
       SELECT
         pv.product_id,
         COUNT(pv.id)::int AS total_variants,
@@ -153,14 +167,8 @@ export async function getAdminProductList(
         MIN(CASE WHEN pv.status = 'ACTIVE' THEN pv.price_cents END)::int AS min_active_price_cents,
         MAX(CASE WHEN pv.status = 'ACTIVE' THEN pv.price_cents END)::int AS max_active_price_cents
       FROM product_variants pv
+      JOIN page_products p ON p.id = pv.product_id
       GROUP BY pv.product_id
-    ),
-    page_products AS (
-      SELECT p.*
-      FROM products p
-      WHERE ${filters}
-      ORDER BY p.updated_at DESC, p.id DESC
-      LIMIT ${pageSize} OFFSET ${offset}
     )
     SELECT
       p.id,

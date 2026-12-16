@@ -55,7 +55,13 @@ export async function inspectProductDeletion(
           OR EXISTS (
             SELECT FROM products p
             WHERE p.id <> ${product.id}::uuid
-              AND (p.pdp_config #> '{accessories,variantIds}') ?| ARRAY(SELECT id::text FROM variants)
+              AND EXISTS (
+                SELECT FROM jsonb_array_elements_text(CASE
+                  WHEN jsonb_typeof(p.pdp_config #> '{accessories,variantIds}') = 'array'
+                  THEN p.pdp_config #> '{accessories,variantIds}' ELSE '[]'::jsonb END
+                ) AS accessory(variant_id)
+                JOIN variants v ON v.id::text = lower(accessory.variant_id)
+              )
           )
           OR EXISTS (
             SELECT FROM product_story_revisions

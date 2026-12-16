@@ -7,6 +7,7 @@ import { recordWhatsAppAdvance } from "@/lib/checkout/admin-delivery-actions";
 import { addressConfirmationKey } from "@/lib/checkout/delivery";
 import { cancelPaidPreShipmentAndRefund } from "@/lib/orders/service";
 import { __setTestInventoryTransactionHook } from "@/lib/inventory/service";
+import { withConcurrentLock } from "../fixtures/postgres-race";
 
 // Safety check for local PostgreSQL
 export function assertAuthorizedLocalPostgresTarget(rawUrl: string | undefined): string {
@@ -1054,6 +1055,44 @@ describe("GP-018 / CHK5 — Real Local PostgreSQL Checkout Integration & Concurr
       expect(result.success).toBe(false);
       if (result.success) return;
       expect(result.code).toBe("PRODUCT_UNAVAILABLE");
+    });
+
+    it("rechaza el checkout en espera si el archivado confirma primero", async () => {
+      await resetInventoryBalances();
+      const guestToken = await createGuestCart([{ variantId: variantId1, quantity: 1 }]);
+      const customerEmail = "archive-race@testchk5.pe";
+      try {
+        const result = await withConcurrentLock(
+          sqlClient,
+          async (tx) => {
+            // Same product lock and status change as the catalog's archive transaction.
+            await tx`SELECT id FROM products WHERE id=${productId} FOR UPDATE`;
+            await tx`UPDATE products SET status='ARCHIVED' WHERE id=${productId}`;
+          },
+          () =>
+            testContextStorage.run({ cookieValue: guestToken, identity: { success: false } }, () =>
+              submitCheckout({
+                checkoutAttemptId: generateUuidV7(),
+                customerEmail,
+                deliveryAddress: { mode: "INLINE", address: validInlineAddress },
+                shippingMethodCode: shippingMethodCode1,
+                paymentMethodCode: paymentMethodCode1,
+                reviewedSubtotalCents: 10000,
+                reviewedShippingCents: 1500,
+                reviewedTotalCents: 11500,
+              })
+            )
+        );
+        expect(result).toMatchObject({ success: false, code: "PRODUCT_UNAVAILABLE" });
+        expect(
+          await sqlClient`SELECT id FROM orders WHERE customer_email=${customerEmail}`
+        ).toHaveLength(0);
+        expect(
+          await sqlClient`SELECT quantity_reserved FROM inventory_items WHERE id=${inventoryItemId1}`
+        ).toEqual([{ quantity_reserved: 0 }]);
+      } finally {
+        await sqlClient`UPDATE products SET status='PUBLISHED' WHERE id=${productId}`;
+      }
     });
 
     it("Scenario L: Shipping Method Inactive — rejects checkout without side effects", async () => {
