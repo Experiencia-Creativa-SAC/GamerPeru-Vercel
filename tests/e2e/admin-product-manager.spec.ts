@@ -50,7 +50,9 @@ async function loginAndNavigateTo(page: Page, email: string, targetPath: string)
     timeout: 15000,
   });
 
-  await page.goto(targetPath);
+  if (page.url() !== new URL(targetPath, page.url()).href) {
+    await page.goto(targetPath);
+  }
   await page.waitForLoadState("domcontentloaded");
   await page.waitForSelector("h1", { timeout: 15000 });
 }
@@ -176,7 +178,8 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
   }) => {
     await loginAndNavigateTo(page, ADMIN_E2E_USERS.catalog.email, "/admin/products");
 
-    await expect(page.locator('[data-testid="product-table"]')).toBeVisible();
+    const table = page.getByRole("table").and(page.getByTestId("product-table"));
+    await expect(table).toBeVisible();
 
     // Verify canonical column headers
     await expect(page.getByRole("columnheader", { name: "Producto", exact: true })).toBeVisible();
@@ -187,14 +190,13 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
 
     // Verify deterministic seeded product row
     await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
+      table.getByRole("link", {
+        name: ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name,
+        exact: true,
+      })
     ).toBeVisible();
     await expect(
-      page.locator(
-        `[data-testid="product-price-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
+      table.getByTestId(`product-price-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`)
     ).toContainText("S/ 159.90");
   });
 
@@ -207,44 +209,37 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
     await loginAndNavigateTo(page, ADMIN_E2E_USERS.catalog.email, "/admin/products");
 
     // 1. Search filtering
-    const searchInput = page.locator('[data-testid="filter-search"]');
+    const filters = page.getByRole("region", { name: "Búsqueda avanzada" });
+    const searchInput = filters.getByRole("searchbox", { name: "Buscar productos" });
+    const productLink = page.getByRole("link", {
+      name: ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name,
+      exact: true,
+    });
     await searchInput.fill(ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.name);
-    await page.keyboard.press("Enter");
+    await searchInput.press("Enter");
 
     await page.waitForURL((url) => url.searchParams.has("search"));
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toBeVisible();
+    await expect(productLink).toBeVisible();
 
     // Clear search
     await searchInput.fill("");
-    await page.keyboard.press("Enter");
+    await searchInput.press("Enter");
     await page.waitForURL((url) => !url.searchParams.get("search"));
 
     // 2. Status filtering
-    const statusSelect = page.locator('[data-testid="filter-status"]');
+    const statusSelect = filters.getByRole("combobox", { name: "Filtrar por estado" });
     await statusSelect.selectOption("ARCHIVED");
-    await page.locator('[data-testid="filter-submit"]').click();
+    await filters.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("status") === "ARCHIVED");
 
     // Draft product should not appear in ARCHIVED list
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toHaveCount(0);
+    await expect(productLink).toHaveCount(0);
 
     // Filter by DRAFT
     await statusSelect.selectOption("DRAFT");
-    await page.locator('[data-testid="filter-submit"]').click();
+    await filters.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("status") === "DRAFT");
-    await expect(
-      page.locator(
-        `[data-testid="product-title-${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}"]`
-      )
-    ).toBeVisible();
+    await expect(productLink).toBeVisible();
   });
 
   // --------------------------------------------------------------------------
@@ -794,22 +789,26 @@ test.describe("GP-024 / CHK2 — Admin Product Manager UI & Authoring Integratio
   });
 
   // --------------------------------------------------------------------------
-  // Requirement R: Zero Product Hard Delete UI
+  // Requirement R: Permanent deletion requires explicit confirmation.
   // --------------------------------------------------------------------------
-  test("Requirement R: Zero Product hard-delete UI or mutation exists in Product Manager", async ({
+  test("Requirement R: Cancelling permanent delete preserves the product in the editor", async ({
     page,
   }) => {
+    const product = ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct;
     await loginAndNavigateTo(
       page,
       ADMIN_E2E_USERS.superadmin.email,
-      `/admin/products/${ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct.id}`
+      `/admin/products/${product.id}`
     );
 
-    // Verify zero hard delete or removal buttons exist
-    await expect(page.locator('button:has-text("Eliminar")')).toHaveCount(0);
-    await expect(page.locator('button:has-text("Borrar")')).toHaveCount(0);
-    await expect(page.locator('button:has-text("Delete")')).toHaveCount(0);
-    await expect(page.locator('[data-testid="btn-delete"]')).toHaveCount(0);
+    const trigger = page.getByTestId("btn-delete-product");
+    await trigger.click();
+    const confirmation = page.getByRole("dialog", { name: `Eliminar «${product.name}»` });
+    await expect(confirmation.getByText(/no se puede deshacer/i)).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(await sql`SELECT id FROM products WHERE id=${product.id}`).toEqual([{ id: product.id }]);
   });
 
   // --------------------------------------------------------------------------

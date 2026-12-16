@@ -19,7 +19,7 @@ interface DeleteProductButtonProps {
 
 /**
  * Permanent delete, behind a confirmation that names what goes. The server refuses products
- * that were ever ordered (they must be archived) and its message is shown as is.
+ * with protected dependencies and its message is shown as is.
  */
 export function DeleteProductButton({
   productId,
@@ -78,8 +78,8 @@ export function DeleteProductButton({
         title={`Eliminar «${productName}»`}
         description={
           status === "PUBLISHED"
-            ? "Se retirará de la tienda y se borrará para siempre junto con sus variantes, fotos vinculadas, ficha técnica, historia y existencias. No se puede deshacer."
-            : "Se borrará para siempre junto con sus variantes, fotos vinculadas, ficha técnica, historia y existencias. No se puede deshacer."
+            ? "Se retirará de la tienda y se borrará para siempre junto con sus variantes, vínculos a fotos, ficha técnica e historia. No se puede deshacer."
+            : "Se borrará para siempre junto con sus variantes, vínculos a fotos, ficha técnica e historia. No se puede deshacer."
         }
         confirmLabel={busy ? "Eliminando…" : "Eliminar para siempre"}
         busy={busy}
@@ -90,8 +90,8 @@ export function DeleteProductButton({
         }}
       >
         <p className={styles.deleteNote}>
-          Si el producto ya tiene pedidos no se podrá eliminar: en ese caso archívalo para retirarlo
-          de la tienda sin perder el historial.
+          Los pedidos, el inventario y otras relaciones protegidas impiden la eliminación. Puedes
+          archivar el producto para retirarlo de la tienda y conservar sus registros.
         </p>
         {error && (
           <p className={styles.deleteError} role="alert" data-testid="delete-product-error">

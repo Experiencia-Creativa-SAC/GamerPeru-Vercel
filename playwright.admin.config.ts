@@ -50,6 +50,7 @@ export default defineConfig({
   testMatch: [
     "**/admin-foundation.spec.ts",
     "**/admin-product-manager.spec.ts",
+    "**/admin-product-bulk.spec.ts",
     "**/admin-orders-list.spec.ts",
     "**/admin-z-orders-detail.spec.ts",
     "**/admin-payment-verification.spec.ts",

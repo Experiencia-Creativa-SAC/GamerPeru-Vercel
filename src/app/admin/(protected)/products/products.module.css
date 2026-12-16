@@ -678,3 +678,91 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.table .selectCell {
+  width: 44px;
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+
+.rowCheckbox {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--admin-accent);
+  cursor: pointer;
+}
+
+.rowCheckbox:focus-visible,
+.bulkDanger:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}
+
+.table tbody tr[data-selected="true"] {
+  background: var(--admin-accent-soft);
+}
+
+.bulkBar,
+.bulkReport {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--admin-panel-border);
+  border-radius: var(--admin-card-radius);
+  background: var(--admin-panel);
+}
+
+.bulkBar,
+.bulkReportHead,
+.bulkButtons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulkBar,
+.bulkReportHead {
+  justify-content: space-between;
+}
+
+.bulkDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-status-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-status-danger-text);
+  background: var(--color-status-danger-background);
+  cursor: pointer;
+}
+
+.bulkDanger:hover:not(:disabled) {
+  border-color: var(--color-status-danger-text);
+}
+
+.bulkDanger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.bulkProductList,
+.bulkReport ul {
+  margin-block: var(--space-2);
+  padding-inline-start: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.bulkProductList {
+  max-height: 35vh;
+  overflow-y: auto;
+}
+
+.bulkKeyword {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}

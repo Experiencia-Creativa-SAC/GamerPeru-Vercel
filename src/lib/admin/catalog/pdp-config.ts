@@ -52,7 +52,7 @@ export async function validatePdpReferences(
         422
       );
   }
-  if (config.accessories.enabled && config.accessories.variantIds.length) {
+  if (config.accessories.variantIds.length) {
     const ids = sql.join(
       config.accessories.variantIds.map((id) => sql`${id}::uuid`),
       sql`, `
@@ -61,12 +61,19 @@ export async function validatePdpReferences(
       SELECT pv.id FROM product_variants pv
       JOIN products p ON p.id = pv.product_id
       JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id
-      WHERE pv.id IN (${ids}) AND p.id <> ${productId}::uuid AND pv.status = 'ACTIVE'
-        AND p.status = 'PUBLISHED' AND b.status = 'PUBLISHED' AND c.status = 'PUBLISHED';
+      WHERE pv.id IN (${ids}) AND p.id <> ${productId}::uuid
+        AND (NOT ${config.accessories.enabled} OR (
+          pv.status = 'ACTIVE' AND p.status = 'PUBLISHED'
+          AND b.status = 'PUBLISHED' AND c.status = 'PUBLISHED'
+        ))
+      ORDER BY pv.id
+      FOR SHARE OF p, pv;
     `)) as { id: string }[];
     if (rows.length !== config.accessories.variantIds.length)
       throw new CatalogDomainError(
-        "Elige accesorios publicados con variantes activas y distintos del producto principal.",
+        config.accessories.enabled
+          ? "Elige accesorios publicados con variantes activas y distintos del producto principal."
+          : "La selección contiene un accesorio inexistente o del mismo producto. Revisa la ficha.",
         "INVALID_PDP_REFERENCE",
         422
       );

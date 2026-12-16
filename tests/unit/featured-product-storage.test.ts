@@ -14,7 +14,8 @@ function executor(rows: { id: string; slug: string }[]) {
   const inserts: { table: string; values: unknown }[] = [];
   const deletions: string[] = [];
   const chain: Record<string, unknown> = {};
-  for (const method of ["from", "innerJoin", "where"]) chain[method] = () => chain;
+  for (const method of ["from", "innerJoin", "where", "orderBy", "for"])
+    chain[method] = () => chain;
   chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
   const database = {
     select: () => chain,

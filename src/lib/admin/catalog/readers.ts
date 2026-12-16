@@ -22,6 +22,80 @@ export interface ReaderOptions {
   authContext?: VerifiedAuthContextReady;
 }
 
+function catalogScope(query: Pick<AdminProductListQuery, "search" | "brandId" | "categoryId">) {
+  const brand = query.brandId ? sql`p.brand_id = ${query.brandId}::uuid` : sql`TRUE`;
+  const category = query.categoryId ? sql`p.category_id = ${query.categoryId}::uuid` : sql`TRUE`;
+  const term = query.search?.trim();
+  const search = term
+    ? sql`(p.name ILIKE ${`%${term}%`} OR p.slug ILIKE ${`%${term}%`})`
+    : sql`TRUE`;
+  return sql`${brand} AND ${category} AND ${search}`;
+}
+
+const availableStock = sql`COALESCE((
+  SELECT SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated)
+  FROM product_variants pv
+  INNER JOIN inventory_items ii ON ii.variant_id = pv.id
+  WHERE pv.product_id = p.id AND pv.status = 'ACTIVE'
+), 0)`;
+
+async function requireCatalogReader(options?: ReaderOptions) {
+  if (!options?.authContext) {
+    await requirePermission("catalog:manage");
+  } else if (!options.authContext.permissions.has("catalog:manage")) {
+    throw new CatalogDomainError(
+      "No tienes permisos para ver el catálogo administrativo.",
+      "FORBIDDEN",
+      403
+    );
+  }
+}
+
+export async function getAdminProductCounts(
+  query: Pick<AdminProductListQuery, "search" | "brandId" | "categoryId" | "status">,
+  options?: ReaderOptions
+) {
+  await requireCatalogReader(options);
+  const stockScope =
+    query.status === "PUBLISHED" || query.status === "DRAFT"
+      ? sql`status = ${query.status}::catalog_status`
+      : sql`status <> 'ARCHIVED'`;
+  const [counts] = (await db.execute(sql`
+    WITH scoped AS (
+      SELECT p.id, p.status, p.primary_media_id
+      FROM products p
+      WHERE ${catalogScope(query)}
+    ), active_stock AS (
+      SELECT pv.product_id,
+        SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated) AS ats
+      FROM scoped p
+      JOIN product_variants pv ON pv.product_id = p.id AND pv.status = 'ACTIVE'
+      JOIN inventory_items ii ON ii.variant_id = pv.id
+      WHERE p.status <> 'ARCHIVED'
+      GROUP BY pv.product_id
+    )
+    SELECT
+      COUNT(*) FILTER (WHERE status <> 'ARCHIVED')::int AS active,
+      COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published,
+      COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS draft,
+      COUNT(*) FILTER (WHERE status = 'ARCHIVED')::int AS archived,
+      COUNT(*) FILTER (WHERE status <> 'ARCHIVED' AND primary_media_id IS NULL)::int AS missing_photo,
+      COUNT(*) FILTER (WHERE ${stockScope} AND COALESCE(ats, 0) > 0)::int AS in_stock,
+      COUNT(*) FILTER (WHERE ${stockScope} AND COALESCE(ats, 0) <= 0)::int AS out_of_stock
+    FROM scoped
+    LEFT JOIN active_stock ON active_stock.product_id = scoped.id
+  `)) as unknown as {
+    active: number;
+    published: number;
+    draft: number;
+    archived: number;
+    missing_photo: number;
+    in_stock: number;
+    out_of_stock: number;
+  }[];
+  return counts!;
+}
+
 /**
  * Admin Product List Reader.
  * Implements the canonical query from the frozen contract with CTE pre-aggregation
@@ -31,43 +105,26 @@ export async function getAdminProductList(
   query: AdminProductListQuery = {},
   options?: ReaderOptions
 ): Promise<AdminProductListResult> {
-  if (options?.authContext) {
-    if (!options.authContext.permissions.has("catalog:manage")) {
-      throw new CatalogDomainError(
-        "No tienes permisos para ver el catálogo administrativo.",
-        "FORBIDDEN",
-        403
-      );
-    }
-  } else {
-    await requirePermission("catalog:manage");
-  }
+  await requireCatalogReader(options);
 
-  const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
-  const offset = (page - 1) * pageSize;
-
-  const statusFilter = query.status ? sql`p.status = ${query.status}::catalog_status` : sql`TRUE`;
-  const brandFilter = query.brandId ? sql`p.brand_id = ${query.brandId}::uuid` : sql`TRUE`;
-  const categoryFilter = query.categoryId
-    ? sql`p.category_id = ${query.categoryId}::uuid`
-    : sql`TRUE`;
+  const statusFilter = query.status
+    ? sql`p.status = ${query.status}::catalog_status`
+    : sql`p.status <> 'ARCHIVED'`;
 
   // Readiness gaps mirror the publish blockers so the list can answer "what is missing".
   let pendingFilter = sql`TRUE`;
-  if (query.pending === "media") {
+  const pending = query.status === "ARCHIVED" ? undefined : query.pending;
+  if (pending === "media") {
     pendingFilter = sql`p.primary_media_id IS NULL`;
-  } else if (query.pending === "variants") {
+  } else if (pending === "variants") {
     pendingFilter = sql`NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.status = 'ACTIVE')`;
-  } else if (query.pending === "price") {
+  } else if (pending === "price") {
     pendingFilter = sql`NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.status = 'ACTIVE' AND pv.price_cents > 0)`;
-  } else if (query.pending === "stock") {
-    pendingFilter = sql`COALESCE((
-      SELECT SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated)
-      FROM product_variants pv
-      INNER JOIN inventory_items ii ON ii.variant_id = pv.id
-      WHERE pv.product_id = p.id AND pv.status = 'ACTIVE'
-    ), 0) <= 0`;
+  } else if (pending === "stock") {
+    pendingFilter = sql`${availableStock} <= 0`;
+  } else if (pending === "in-stock") {
+    pendingFilter = sql`${availableStock} > 0`;
   }
 
   const idFilter = query.productIds
@@ -79,30 +136,30 @@ export async function getAdminProductList(
       : sql`FALSE`
     : sql`TRUE`;
 
-  let searchFilter = sql`TRUE`;
-  if (query.search && query.search.trim()) {
-    const term = `%${query.search.trim()}%`;
-    searchFilter = sql`(p.name ILIKE ${term} OR p.slug ILIKE ${term})`;
-  }
+  const filters = sql`${catalogScope(query)} AND ${statusFilter} AND ${pendingFilter} AND ${idFilter}`;
 
   // Execute Count Query
   const countQuery = sql`
     SELECT COUNT(p.id)::int AS total
     FROM products p
-    WHERE ${statusFilter}
-      AND ${brandFilter}
-      AND ${categoryFilter}
-      AND ${pendingFilter}
-      AND ${idFilter}
-      AND ${searchFilter};
+    WHERE ${filters};
   `;
 
   const countResult = (await db.execute(countQuery)) as unknown as { total: number }[];
   const total = countResult[0]?.total ?? 0;
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.max(1, Math.min(totalPages, query.page ?? 1));
+  const offset = (page - 1) * pageSize;
 
   // Execute Canonical Admin List Query with CTE pre-aggregation
   const listQuery = sql`
-    WITH variant_summary AS (
+    WITH page_products AS (
+      SELECT p.*
+      FROM products p
+      WHERE ${filters}
+      ORDER BY p.updated_at DESC, p.id DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    ), variant_summary AS (
       SELECT
         pv.product_id,
         COUNT(pv.id)::int AS total_variants,
@@ -110,15 +167,7 @@ export async function getAdminProductList(
         MIN(CASE WHEN pv.status = 'ACTIVE' THEN pv.price_cents END)::int AS min_active_price_cents,
         MAX(CASE WHEN pv.status = 'ACTIVE' THEN pv.price_cents END)::int AS max_active_price_cents
       FROM product_variants pv
-      GROUP BY pv.product_id
-    ),
-    active_inventory_summary AS (
-      SELECT
-        pv.product_id,
-        COALESCE(SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated), 0)::int AS active_variant_ats
-      FROM product_variants pv
-      INNER JOIN inventory_items ii ON pv.id = ii.variant_id
-      WHERE pv.status = 'ACTIVE'
+      JOIN page_products p ON p.id = pv.product_id
       GROUP BY pv.product_id
     )
     SELECT
@@ -139,21 +188,13 @@ export async function getAdminProductList(
       COALESCE(vs.active_variants, 0)::int AS active_variants,
       vs.min_active_price_cents,
       vs.max_active_price_cents,
-      COALESCE(ais.active_variant_ats, 0)::int AS active_variant_ats
-    FROM products p
+      ${availableStock}::int AS active_variant_ats
+    FROM page_products p
     INNER JOIN brands b ON p.brand_id = b.id
     INNER JOIN categories c ON p.category_id = c.id
     LEFT JOIN media_assets ma ON p.primary_media_id = ma.id
     LEFT JOIN variant_summary vs ON p.id = vs.product_id
-    LEFT JOIN active_inventory_summary ais ON p.id = ais.product_id
-    WHERE ${statusFilter}
-      AND ${brandFilter}
-      AND ${categoryFilter}
-      AND ${pendingFilter}
-      AND ${idFilter}
-      AND ${searchFilter}
-    ORDER BY p.updated_at DESC, p.id DESC
-    LIMIT ${pageSize} OFFSET ${offset};
+    ORDER BY p.updated_at DESC, p.id DESC;
   `;
 
   interface RawListItem {
@@ -201,8 +242,6 @@ export async function getAdminProductList(
       r.max_active_price_cents !== null ? Number(r.max_active_price_cents) : null,
     activeVariantAts: Number(r.active_variant_ats ?? 0),
   }));
-
-  const totalPages = Math.ceil(total / pageSize);
 
   return {
     items,
