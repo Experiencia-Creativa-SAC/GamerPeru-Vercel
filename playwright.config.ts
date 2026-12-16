@@ -8,6 +8,7 @@ export default defineConfig({
     "**/payment-storefront.spec.ts",
     "**/admin-foundation.spec.ts",
     "**/admin-product-manager.spec.ts",
+    "**/admin-product-bulk.spec.ts",
     "**/admin-ai-product-assistant.spec.ts",
     "**/admin-story-builder.spec.ts",
     "**/admin-orders-list.spec.ts",

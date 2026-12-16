@@ -37,7 +37,8 @@ export interface AdminProductListItem {
  * `issues` covers every product the publish validator flags (blockers or warnings) or whose story
  * is not published; it is resolved in application code, see `catalog-health.ts`.
  */
-export type AdminProductPendingFilter = "media" | "stock" | "price" | "variants" | "issues";
+export type AdminProductPendingFilter =
+  "media" | "stock" | "in-stock" | "price" | "variants" | "issues";
 
 export interface AdminProductListQuery {
   status?: CatalogStatus | null;
@@ -206,11 +207,14 @@ export interface StatusTransitionInput {
   expectedUpdatedAt: Date | string;
   targetStatus: CatalogStatus;
   mutationRequestId?: string;
+  expectedStatus?: CatalogStatus;
 }
 
 export interface DeleteProductInput {
   productId: string;
   expectedUpdatedAt: Date | string;
+  expectedStatus?: CatalogStatus;
+  mutationRequestId?: string;
 }
 
 export class CatalogDomainError extends Error {

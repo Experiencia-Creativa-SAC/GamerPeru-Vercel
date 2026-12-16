@@ -132,7 +132,8 @@ export function mapDomainErrorToUi(err: unknown): { error: string; code: string 
           code: "NOT_PUBLISHABLE",
         };
       case "PRODUCT_HAS_ORDERS":
-        return { error: err.message, code: "PRODUCT_HAS_ORDERS" };
+      case "PRODUCT_DELETE_BLOCKED":
+        return { error: err.message, code: err.code };
       case "PRODUCT_NOT_FOUND":
         return {
           error: "El producto solicitado no existe o no se encuentra disponible.",

@@ -10,7 +10,8 @@ interface ConfirmationDialogProps {
   description: string;
   confirmLabel: string;
   busy?: boolean;
-  tone?: "danger" | "warning";
+  confirmDisabled?: boolean;
+  tone?: "danger" | "warning" | "neutral";
   onConfirm: () => void;
   onClose: () => void;
   /** Extra context shown under the description, such as a preview of the result. */
@@ -23,6 +24,7 @@ export function ConfirmationDialog({
   description,
   confirmLabel,
   busy = false,
+  confirmDisabled = false,
   tone = "danger",
   onConfirm,
   onClose,
@@ -102,9 +104,15 @@ export function ConfirmationDialog({
           </button>
           <button
             type="button"
-            className={tone === "danger" ? styles.dangerButton : styles.primaryButton}
+            className={
+              tone === "danger"
+                ? styles.dangerButton
+                : tone === "neutral"
+                  ? styles.secondaryButton
+                  : styles.primaryButton
+            }
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
           >
             {busy ? "Procesando…" : confirmLabel}
           </button>

@@ -38,6 +38,7 @@ import {
 } from "./specifications";
 import { PRODUCT_SLUG_REGEX } from "./publish-readiness";
 import { loadInternalProductDetail } from "./readers";
+import { inspectProductDeletion } from "./product-deletion";
 import { isPlainRecord } from "./record";
 import { validatePdpConfig, validatePdpReferences, syncPdpVariantAttributes } from "./pdp-config";
 import { parseProductPdpConfig, type ProductPdpConfig } from "@/lib/catalog/product-pdp-config";
@@ -1521,6 +1522,7 @@ export async function transitionProductStatus(
     requestFingerprint = computeRequestFingerprint({
       requestedTargetStatus: input.targetStatus,
       targetProductId: input.productId,
+      ...(input.expectedStatus !== undefined && { expectedStatus: input.expectedStatus }),
     });
   }
 
@@ -1614,7 +1616,10 @@ export async function transitionProductStatus(
           400
         );
       }
-      if (expectedTime !== actualTime) {
+      if (
+        expectedTime !== actualTime ||
+        (input.expectedStatus && product.status !== input.expectedStatus)
+      ) {
         throw new StaleWriteConflictError();
       }
 
@@ -2032,20 +2037,67 @@ export async function duplicateProduct(
  * Permanently deletes a product that was never ordered.
  *
  * Order lines keep a restrict reference to variants, so a product that was ever sold stays and
- * must be archived instead; that refusal is checked under the row lock and reported in words.
- * Otherwise the product goes with everything that only exists for it: variants, gallery links,
- * specifications, story (cascades), plus its stock rows, their manual movements and any lines
- * in abandoned carts. Media assets stay in the library. An audit event keeps a snapshot of
- * what was removed. Deleting a live product needs catalog:publish, like taking it down.
+ * checks dependencies under locks and deletes only owned catalog records and unused empty stock
+ * rows. Media assets and historical records stay intact. Deleting a live product needs
+ * catalog:publish, like taking it down.
  */
 export async function deleteProduct(
   input: DeleteProductInput,
   options?: ServiceOptions
 ): Promise<{ productId: string; name: string }> {
   const authContext = await resolveAuthContext(options);
+  const mutationRequestDigest = input.mutationRequestId
+    ? computeMutationRequestDigest(
+        authContext.authUserId,
+        "catalog:product:delete",
+        input.mutationRequestId
+      )
+    : null;
+  const requestFingerprint = mutationRequestDigest
+    ? computeRequestFingerprint({
+        productId: input.productId,
+        expectedUpdatedAt: new Date(input.expectedUpdatedAt).toISOString(),
+        expectedStatus: input.expectedStatus ?? null,
+      })
+    : null;
+
+  function assertDeletePermission(status: string) {
+    if (
+      !authContext.permissions.has(status === "PUBLISHED" ? "catalog:publish" : "catalog:manage")
+    ) {
+      throw new CatalogDomainError(
+        status === "PUBLISHED"
+          ? "Eliminar un producto que está en la tienda requiere permiso de publicación."
+          : "No tienes permisos de gestión de catálogo.",
+        "FORBIDDEN",
+        403
+      );
+    }
+  }
 
   try {
     return await db.transaction(async (tx) => {
+      if (mutationRequestDigest) {
+        const key = createCatalogAdvisoryLockKey(mutationRequestDigest);
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${key}::bigint)`);
+        const [event] = (await tx.execute(sql`
+          SELECT target_id, metadata FROM audit_events
+          WHERE actor_id = ${authContext.authUserId} AND action = 'catalog:product:delete'
+            AND target_type = 'product' AND target_id = ${input.productId}
+            AND metadata->>'mutation_request_digest' = ${mutationRequestDigest}
+          LIMIT 1
+        `)) as unknown as {
+          target_id: string;
+          metadata: { request_fingerprint: string; name: string; from_status: string };
+        }[];
+        if (event) {
+          if (event.metadata.request_fingerprint !== requestFingerprint)
+            throw new CatalogIdempotencyConflictError();
+          assertDeletePermission(event.metadata.from_status);
+          return { productId: event.target_id, name: event.metadata.name };
+        }
+      }
+
       const [rawProduct] = (await tx.execute(sql`
         SELECT * FROM products WHERE id = ${input.productId}::uuid FOR UPDATE LIMIT 1;
       `)) as unknown as Record<string, unknown>[];
@@ -2053,18 +2105,7 @@ export async function deleteProduct(
         throw new CatalogDomainError("El producto no existe.", "PRODUCT_NOT_FOUND", 404);
       }
       const product = mapProductRow(rawProduct);
-
-      const requiredPermission =
-        product.status === "PUBLISHED" ? "catalog:publish" : "catalog:manage";
-      if (!authContext.permissions.has(requiredPermission)) {
-        throw new CatalogDomainError(
-          product.status === "PUBLISHED"
-            ? "Eliminar un producto que está en la tienda requiere permiso de publicación."
-            : "No tienes permisos de gestión de catálogo.",
-          "FORBIDDEN",
-          403
-        );
-      }
+      assertDeletePermission(product.status);
 
       const expectedTime = new Date(input.expectedUpdatedAt).getTime();
       if (Number.isNaN(expectedTime)) {
@@ -2074,50 +2115,38 @@ export async function deleteProduct(
           400
         );
       }
-      if (expectedTime !== new Date(product.updatedAt).getTime()) {
+      if (
+        expectedTime !== new Date(product.updatedAt).getTime() ||
+        (input.expectedStatus && product.status !== input.expectedStatus)
+      ) {
         throw new StaleWriteConflictError();
       }
 
-      const [usage] = (await tx.execute(sql`
-        SELECT
-          (SELECT COUNT(*) FROM order_items oi
-             JOIN product_variants v ON v.id = oi.variant_id
-            WHERE v.product_id = ${product.id}::uuid) AS order_lines,
-          (SELECT COALESCE(json_agg(v.sku ORDER BY v.sku), '[]'::json) FROM product_variants v
-            WHERE v.product_id = ${product.id}::uuid) AS skus,
-          (SELECT COALESCE(SUM(ii.quantity_on_hand), 0) FROM inventory_items ii
-             JOIN product_variants v ON v.id = ii.variant_id
-            WHERE v.product_id = ${product.id}::uuid) AS units_on_hand
-      `)) as unknown as {
-        order_lines: string | number;
-        skus: string[];
-        units_on_hand: string | number;
-      }[];
-
-      if (Number(usage?.order_lines ?? 0) > 0) {
-        throw new CatalogDomainError(
-          "Este producto ya tiene pedidos, así que no se puede eliminar sin romper su historial. Archívalo para retirarlo de la tienda.",
-          "PRODUCT_HAS_ORDERS",
-          409
-        );
-      }
-
+      // Lock parents before checking dependent rows. New foreign-key references must wait.
+      await tx.execute(
+        sql`SELECT id FROM product_variants WHERE product_id = ${product.id}::uuid ORDER BY id FOR UPDATE`
+      );
       await tx.execute(sql`
-        DELETE FROM cart_items
-        WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ${product.id}::uuid);
+        SELECT ii.id FROM inventory_items ii JOIN product_variants v ON v.id = ii.variant_id
+        WHERE v.product_id = ${product.id}::uuid ORDER BY ii.id FOR UPDATE OF ii
       `);
-      await tx.execute(sql`
-        DELETE FROM inventory_ledger_entries
-        WHERE inventory_item_id IN (
-          SELECT ii.id FROM inventory_items ii
-          JOIN product_variants v ON v.id = ii.variant_id
-          WHERE v.product_id = ${product.id}::uuid
-        );
-      `);
+      const usage = await inspectProductDeletion(product, tx);
+      if (usage.error) throw usage.error;
+
+      // Delete the product's own catalog data explicitly. Media assets and their files are shared.
       await tx.execute(sql`
         DELETE FROM inventory_items
         WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ${product.id}::uuid);
       `);
+      await tx.execute(sql`DELETE FROM product_media WHERE product_id = ${product.id}::uuid`);
+      await tx.execute(sql`DELETE FROM product_stories WHERE product_id = ${product.id}::uuid`);
+      await tx.execute(
+        sql`DELETE FROM product_story_revisions WHERE product_id = ${product.id}::uuid`
+      );
+      await tx.execute(
+        sql`DELETE FROM product_specifications WHERE product_id = ${product.id}::uuid`
+      );
+      await tx.execute(sql`DELETE FROM product_variants WHERE product_id = ${product.id}::uuid`);
       await tx.execute(sql`DELETE FROM products WHERE id = ${product.id}::uuid;`);
 
       await tx.execute(sql`
@@ -2135,8 +2164,12 @@ export async function deleteProduct(
             name: product.name,
             slug: product.slug,
             from_status: product.status,
-            skus: usage?.skus ?? [],
-            units_on_hand: Number(usage?.units_on_hand ?? 0),
+            skus: usage.skus,
+            units_on_hand: 0,
+            ...(mutationRequestDigest && {
+              mutation_request_digest: mutationRequestDigest,
+              request_fingerprint: requestFingerprint,
+            }),
           })}::jsonb,
           NULL
         );
@@ -2145,6 +2178,16 @@ export async function deleteProduct(
       return { productId: product.id, name: product.name };
     });
   } catch (err) {
+    if (err && typeof err === "object") {
+      const pg = err as { code?: string; cause?: { code?: string } };
+      if (pg.code === "23503" || pg.cause?.code === "23503") {
+        throw new CatalogDomainError(
+          "El producto tiene una relación protegida. Puedes archivarlo sin perder sus datos.",
+          "PRODUCT_DELETE_BLOCKED",
+          409
+        );
+      }
+    }
     handleDatabaseError(err);
   }
 }

@@ -62,7 +62,9 @@ export async function validatePdpReferences(
       JOIN products p ON p.id = pv.product_id
       JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id
       WHERE pv.id IN (${ids}) AND p.id <> ${productId}::uuid AND pv.status = 'ACTIVE'
-        AND p.status = 'PUBLISHED' AND b.status = 'PUBLISHED' AND c.status = 'PUBLISHED';
+        AND p.status = 'PUBLISHED' AND b.status = 'PUBLISHED' AND c.status = 'PUBLISHED'
+      ORDER BY pv.id
+      FOR KEY SHARE OF p, pv;
     `)) as { id: string }[];
     if (rows.length !== config.accessories.variantIds.length)
       throw new CatalogDomainError(

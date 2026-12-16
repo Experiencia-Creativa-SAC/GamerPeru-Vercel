@@ -13,6 +13,7 @@ import {
 import { getVerifiedAuthContext } from "@/lib/auth/rbac";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import {
+  getAdminProductCounts,
   getAdminProductList,
   getPublishedBrands,
   getPublishedCategories,
@@ -23,6 +24,14 @@ import { getProductReadinessGaps, isReadyToPublish } from "@/lib/admin/catalog/l
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import type { AdminProductPendingFilter, CatalogStatus } from "@/lib/admin/catalog/types";
 import styles from "./products.module.css";
+import {
+  ProductBulkControls,
+  ProductRowBulkButtons,
+  ProductSelectableRow,
+  ProductSelectAll,
+  type SelectableProduct,
+} from "./product-bulk-controls";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
@@ -60,18 +69,20 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
       ? rawStatus
       : undefined;
   const rawPending = resolvedParams.pending;
+  const archived = status === "ARCHIVED";
   const pending: AdminProductPendingFilter | undefined =
-    rawPending === "media" ||
-    rawPending === "stock" ||
-    rawPending === "price" ||
-    rawPending === "variants" ||
-    rawPending === "issues"
+    !archived &&
+    (rawPending === "media" ||
+      rawPending === "stock" ||
+      rawPending === "in-stock" ||
+      rawPending === "price" ||
+      rawPending === "variants" ||
+      rawPending === "issues")
       ? rawPending
       : undefined;
-  const brandId = resolvedParams.brandId?.trim() ? resolvedParams.brandId.trim() : undefined;
-  const categoryId = resolvedParams.categoryId?.trim()
-    ? resolvedParams.categoryId.trim()
-    : undefined;
+  const uuid = z.string().uuid().optional();
+  const brandId = uuid.safeParse(resolvedParams.brandId).data;
+  const categoryId = uuid.safeParse(resolvedParams.categoryId).data;
   const page = Math.max(1, parseInt(resolvedParams.page ?? "1", 10) || 1);
 
   // "Con pendientes" runs the publish validator over the whole catalog (same rules as the
@@ -79,7 +90,7 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
   // runs when the filter is selected, and the chip shows its count only then.
   const issueProductIds = pending === "issues" ? await getProductIdsWithIssues() : undefined;
 
-  const [listResult, brands, categories, allProducts] = await Promise.all([
+  const [listResult, brands, categories, counts] = await Promise.all([
     getAdminProductList(
       {
         search,
@@ -95,15 +106,17 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
     ),
     getPublishedBrands({ authContext }),
     getPublishedCategories({ authContext }),
-    // Unfiltered snapshot so the summary counters describe the whole catalog, not the current page.
-    getAdminProductList({ page: 1, pageSize: 100 }, { authContext }),
+    getAdminProductCounts({ search, brandId, categoryId, status }, { authContext }),
   ]);
 
-  const catalog = allProducts.items;
-  const publishedCount = catalog.filter((i) => i.status === "PUBLISHED").length;
-  const hiddenCount = catalog.filter((i) => i.status === "DRAFT").length;
-  const missingPhotoCount = catalog.filter((i) => !i.primaryMediaKey).length;
-  const outOfStockCount = catalog.filter((i) => i.activeVariantAts <= 0).length;
+  const selectable = listResult.items.map(
+    ({ id, name, status: itemStatus, updatedAt }): SelectableProduct => ({
+      id,
+      name,
+      status: itemStatus,
+      updatedAt: updatedAt.toISOString(),
+    })
+  );
 
   const hasFiltersApplied =
     Boolean(search) ||
@@ -132,31 +145,47 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
       label: "En la tienda",
       href: buildUrl({ status: "PUBLISHED", pending: undefined, page: undefined }),
       active: status === "PUBLISHED" && !pending,
-      count: publishedCount,
+      count: counts.published,
     },
     {
       label: "Ocultos",
       href: buildUrl({ status: "DRAFT", pending: undefined, page: undefined }),
       active: status === "DRAFT" && !pending,
-      count: hiddenCount,
+      count: counts.draft,
     },
     {
       label: "Con pendientes",
       href: buildUrl({ pending: "issues", status: undefined, page: undefined }),
       active: pending === "issues",
-      count: issueProductIds?.length,
+      count: pending === "issues" ? listResult.total : undefined,
     },
     {
       label: "Sin foto",
       href: buildUrl({ pending: "media", status: undefined, page: undefined }),
       active: pending === "media",
-      count: missingPhotoCount,
+      count: counts.missing_photo,
     },
     {
       label: "Sin stock",
-      href: buildUrl({ pending: "stock", status: undefined, page: undefined }),
+      href: buildUrl({ pending: "stock", status: archived ? undefined : status, page: undefined }),
       active: pending === "stock",
-      count: outOfStockCount,
+      count: counts.out_of_stock,
+    },
+    {
+      label: "Con stock",
+      href: buildUrl({
+        pending: "in-stock",
+        status: archived ? undefined : status,
+        page: undefined,
+      }),
+      active: pending === "in-stock",
+      count: counts.in_stock,
+    },
+    {
+      label: "Archivados",
+      href: buildUrl({ status: "ARCHIVED", pending: undefined, page: undefined }),
+      active: archived,
+      count: counts.archived,
     },
   ];
 
@@ -166,9 +195,17 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
         <div className={styles.titleArea}>
           <h1 className={styles.title}>Productos</h1>
           <p className={styles.subtitle}>
-            {catalog.length} producto{catalog.length === 1 ? "" : "s"} en total &middot;{" "}
-            {publishedCount} visible{publishedCount === 1 ? "" : "s"} en la tienda &middot;{" "}
-            {hiddenCount} oculto{hiddenCount === 1 ? "" : "s"}
+            {archived ? (
+              <>
+                {counts.archived} producto{counts.archived === 1 ? "" : "s"} en el archivo
+              </>
+            ) : (
+              <>
+                {counts.active} producto{counts.active === 1 ? "" : "s"} en total &middot;{" "}
+                {counts.published} visible{counts.published === 1 ? "" : "s"} en la tienda &middot;{" "}
+                {counts.draft} oculto{counts.draft === 1 ? "" : "s"}
+              </>
+            )}
           </p>
         </div>
         <Link
@@ -279,209 +316,223 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
         </form>
       </section>
 
-      {listResult.items.length > 0 ? (
-        <div className={styles.tableContainer}>
-          <table className={styles.table} data-testid="product-table">
-            <thead>
-              <tr>
-                <th style={{ width: 64 }}>Foto</th>
-                <th>Producto</th>
-                <th>Categoría</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th>Estado</th>
-                <th>Qué falta</th>
-                <th style={{ textAlign: "right" }}>&nbsp;</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listResult.items.map((item) => {
-                let priceDisplay = "Sin precio";
-                if (item.minActivePriceCents !== null) {
-                  const minFormatted =
-                    formatCentsToPenDisplay(item.minActivePriceCents) ?? "Sin precio";
-                  if (item.minActivePriceCents === item.maxActivePriceCents) {
-                    priceDisplay = minFormatted;
-                  } else {
-                    const maxFormatted = formatCentsToPenDisplay(item.maxActivePriceCents) ?? "";
-                    priceDisplay = `${minFormatted} - ${maxFormatted}`;
+      <ProductBulkControls
+        key={JSON.stringify([search, status, pending, brandId, categoryId, page])}
+        products={selectable}
+        archived={archived}
+      >
+        {listResult.items.length > 0 ? (
+          <div className={styles.tableContainer}>
+            <table className={styles.table} data-testid="product-table">
+              <thead>
+                <tr>
+                  <ProductSelectAll />
+                  <th style={{ width: 64 }}>Foto</th>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                  <th>Estado</th>
+                  <th>Qué falta</th>
+                  <th style={{ textAlign: "right" }}>&nbsp;</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listResult.items.map((item, index) => {
+                  const product = selectable[index]!;
+                  let priceDisplay = "Sin precio";
+                  if (item.minActivePriceCents !== null) {
+                    const minFormatted =
+                      formatCentsToPenDisplay(item.minActivePriceCents) ?? "Sin precio";
+                    if (item.minActivePriceCents === item.maxActivePriceCents) {
+                      priceDisplay = minFormatted;
+                    } else {
+                      const maxFormatted = formatCentsToPenDisplay(item.maxActivePriceCents) ?? "";
+                      priceDisplay = `${minFormatted} - ${maxFormatted}`;
+                    }
                   }
-                }
 
-                const thumbnailUrl = item.primaryMediaKey
-                  ? resolvePublicMediaUrl(item.primaryMediaKey)
-                  : null;
-                const gaps = getProductReadinessGaps(item);
-                const ready = isReadyToPublish(item);
+                  const thumbnailUrl = item.primaryMediaKey
+                    ? resolvePublicMediaUrl(item.primaryMediaKey)
+                    : null;
+                  const gaps = getProductReadinessGaps(item);
+                  const ready = isReadyToPublish(item);
 
-                return (
-                  <tr key={item.id} data-testid={`product-row-${item.id}`}>
-                    <td>
-                      <div className={styles.mediaThumb}>
-                        {thumbnailUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={thumbnailUrl}
-                            alt={item.primaryMediaAlt ?? ""}
-                            width={48}
-                            height={48}
-                            loading="lazy"
-                            data-testid={`product-thumb-${item.id}`}
-                          />
-                        ) : (
-                          <ImageIcon size={18} aria-hidden="true" />
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className={styles.productMeta}>
-                        <Link
-                          href={`/admin/products/${item.id}`}
-                          className={styles.productName}
-                          data-testid={`product-title-${item.id}`}
-                        >
-                          {item.name}
-                        </Link>
-                        <span className={styles.productSlug}>{item.brandName}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={styles.categoryLabel}>{item.categoryName}</span>
-                    </td>
-                    <td className={styles.priceCell} data-testid={`product-price-${item.id}`}>
-                      {priceDisplay}
-                    </td>
-                    <td className={styles.atsCell} data-testid={`product-ats-${item.id}`}>
-                      <span className={item.activeVariantAts <= 0 ? styles.stockEmpty : undefined}>
-                        {item.activeVariantAts <= 0 ? "Agotado" : `${item.activeVariantAts} u.`}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`${styles.badge} ${
-                          item.status === "PUBLISHED"
-                            ? styles.badgePublished
-                            : item.status === "ARCHIVED"
-                              ? styles.badgeArchived
-                              : styles.badgeDraft
-                        }`}
-                        data-testid={`product-status-${item.id}`}
-                      >
-                        {STATUS_LABEL[item.status]}
-                      </span>
-                    </td>
-                    <td>
-                      {gaps.length === 0 ? (
-                        <span className={styles.readyChip} data-testid={`product-ready-${item.id}`}>
-                          <Check size={12} aria-hidden="true" />
-                          <span>Listo</span>
-                        </span>
-                      ) : (
-                        <div className={styles.pendingList}>
-                          {gaps.map((gap) => (
-                            <span
-                              key={gap.id}
-                              className={`${styles.pendingChip} ${
-                                gap.id === "stock" ? styles.pendingChipSoft : ""
-                              }`}
-                              data-testid={`product-gap-${gap.id}-${item.id}`}
-                            >
-                              {gap.label}
-                            </span>
-                          ))}
+                  return (
+                    <ProductSelectableRow key={item.id} product={product}>
+                      <td>
+                        <div className={styles.mediaThumb}>
+                          {thumbnailUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumbnailUrl}
+                              alt={item.primaryMediaAlt ?? ""}
+                              width={48}
+                              height={48}
+                              loading="lazy"
+                              data-testid={`product-thumb-${item.id}`}
+                            />
+                          ) : (
+                            <ImageIcon size={18} aria-hidden="true" />
+                          )}
                         </div>
-                      )}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      <div className={styles.rowActions}>
-                        <ProductQuickView productId={item.id} name={item.name} />
-                        <Link
-                          href={
-                            ready
-                              ? `/admin/products/${item.id}`
-                              : `/admin/products/${item.id}#${gaps[0]?.section ?? "resumen"}`
-                          }
-                          className={styles.secondaryButton}
-                          data-testid={`btn-edit-${item.id}`}
+                      </td>
+                      <td>
+                        <div className={styles.productMeta}>
+                          <Link
+                            href={`/admin/products/${item.id}`}
+                            className={styles.productName}
+                            data-testid={`product-title-${item.id}`}
+                          >
+                            {item.name}
+                          </Link>
+                          <span className={styles.productSlug}>{item.brandName}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={styles.categoryLabel}>{item.categoryName}</span>
+                      </td>
+                      <td className={styles.priceCell} data-testid={`product-price-${item.id}`}>
+                        {priceDisplay}
+                      </td>
+                      <td className={styles.atsCell} data-testid={`product-ats-${item.id}`}>
+                        <span
+                          className={item.activeVariantAts <= 0 ? styles.stockEmpty : undefined}
                         >
-                          {ready ? "Editar" : "Completar"}
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : hasFiltersApplied ? (
-        <div className={styles.emptyState} data-testid="empty-filtered">
-          <Search className={styles.emptyIcon} aria-hidden="true" />
-          <h2 className={styles.emptyTitle}>Ningún producto coincide</h2>
-          <p className={styles.emptyDescription}>
-            Prueba con otra búsqueda o quita los filtros para ver todo el catálogo.
-          </p>
-          <Link
-            href="/admin/products"
-            className={styles.secondaryButton}
-            data-testid="btn-reset-filters"
-          >
-            Ver todos
-          </Link>
-        </div>
-      ) : (
-        <div className={styles.emptyState} data-testid="empty-catalog">
-          <PackageOpen className={styles.emptyIcon} aria-hidden="true" />
-          <h2 className={styles.emptyTitle}>Todavía no hay productos</h2>
-          <p className={styles.emptyDescription}>
-            Crea el primero para empezar a construir el catálogo de Gamer Perú.
-          </p>
-          <Link
-            href="/admin/products/new"
-            className={styles.primaryButton}
-            data-testid="btn-create-first"
-          >
-            <Plus size={16} aria-hidden="true" />
-            <span>Crear el primero</span>
-          </Link>
-        </div>
-      )}
-
-      {listResult.totalPages > 1 && (
-        <nav
-          className={styles.pagination}
-          aria-label="Paginación de productos"
-          data-testid="pagination"
-        >
-          <span className={styles.paginationInfo} data-testid="pagination-info">
-            Página {listResult.page} de {listResult.totalPages} ({listResult.total} productos)
-          </span>
-          <div className={styles.paginationButtons}>
+                          {item.activeVariantAts <= 0 ? "Agotado" : `${item.activeVariantAts} u.`}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`${styles.badge} ${
+                            item.status === "PUBLISHED"
+                              ? styles.badgePublished
+                              : item.status === "ARCHIVED"
+                                ? styles.badgeArchived
+                                : styles.badgeDraft
+                          }`}
+                          data-testid={`product-status-${item.id}`}
+                        >
+                          {STATUS_LABEL[item.status]}
+                        </span>
+                      </td>
+                      <td>
+                        {gaps.length === 0 ? (
+                          <span
+                            className={styles.readyChip}
+                            data-testid={`product-ready-${item.id}`}
+                          >
+                            <Check size={12} aria-hidden="true" />
+                            <span>Listo</span>
+                          </span>
+                        ) : (
+                          <div className={styles.pendingList}>
+                            {gaps.map((gap) => (
+                              <span
+                                key={gap.id}
+                                className={`${styles.pendingChip} ${
+                                  gap.id === "stock" ? styles.pendingChipSoft : ""
+                                }`}
+                                data-testid={`product-gap-${gap.id}-${item.id}`}
+                              >
+                                {gap.label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ textAlign: "right" }}>
+                        <div className={styles.rowActions}>
+                          <ProductQuickView productId={item.id} name={item.name} />
+                          <Link
+                            href={
+                              ready
+                                ? `/admin/products/${item.id}`
+                                : `/admin/products/${item.id}#${gaps[0]?.section ?? "resumen"}`
+                            }
+                            className={styles.secondaryButton}
+                            data-testid={`btn-edit-${item.id}`}
+                          >
+                            {ready ? "Editar" : "Completar"}
+                          </Link>
+                          <ProductRowBulkButtons product={product} />
+                        </div>
+                      </td>
+                    </ProductSelectableRow>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : hasFiltersApplied ? (
+          <div className={styles.emptyState} data-testid="empty-filtered">
+            <Search className={styles.emptyIcon} aria-hidden="true" />
+            <h2 className={styles.emptyTitle}>Ningún producto coincide</h2>
+            <p className={styles.emptyDescription}>
+              Prueba con otra búsqueda o quita los filtros para ver todo el catálogo.
+            </p>
             <Link
-              href={buildPageUrl(listResult.page - 1)}
-              className={`${styles.pageButton} ${listResult.page <= 1 ? styles.disabled : ""}`}
-              aria-disabled={listResult.page <= 1}
-              tabIndex={listResult.page <= 1 ? -1 : undefined}
-              data-testid="btn-prev-page"
+              href="/admin/products"
+              className={styles.secondaryButton}
+              data-testid="btn-reset-filters"
             >
-              <ChevronLeft size={16} aria-hidden="true" />
-              <span>Anterior</span>
-            </Link>
-            <Link
-              href={buildPageUrl(listResult.page + 1)}
-              className={`${styles.pageButton} ${
-                listResult.page >= listResult.totalPages ? styles.disabled : ""
-              }`}
-              aria-disabled={listResult.page >= listResult.totalPages}
-              tabIndex={listResult.page >= listResult.totalPages ? -1 : undefined}
-              data-testid="btn-next-page"
-            >
-              <span>Siguiente</span>
-              <ChevronRight size={16} aria-hidden="true" />
+              Ver todos
             </Link>
           </div>
-        </nav>
-      )}
+        ) : (
+          <div className={styles.emptyState} data-testid="empty-catalog">
+            <PackageOpen className={styles.emptyIcon} aria-hidden="true" />
+            <h2 className={styles.emptyTitle}>Todavía no hay productos</h2>
+            <p className={styles.emptyDescription}>
+              Crea el primero para empezar a construir el catálogo de Gamer Perú.
+            </p>
+            <Link
+              href="/admin/products/new"
+              className={styles.primaryButton}
+              data-testid="btn-create-first"
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Crear el primero</span>
+            </Link>
+          </div>
+        )}
+
+        {listResult.totalPages > 1 && (
+          <nav
+            className={styles.pagination}
+            aria-label="Paginación de productos"
+            data-testid="pagination"
+          >
+            <span className={styles.paginationInfo} data-testid="pagination-info">
+              Página {listResult.page} de {listResult.totalPages} ({listResult.total} productos)
+            </span>
+            <div className={styles.paginationButtons}>
+              <Link
+                href={buildPageUrl(listResult.page - 1)}
+                className={`${styles.pageButton} ${listResult.page <= 1 ? styles.disabled : ""}`}
+                aria-disabled={listResult.page <= 1}
+                tabIndex={listResult.page <= 1 ? -1 : undefined}
+                data-testid="btn-prev-page"
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+                <span>Anterior</span>
+              </Link>
+              <Link
+                href={buildPageUrl(listResult.page + 1)}
+                className={`${styles.pageButton} ${
+                  listResult.page >= listResult.totalPages ? styles.disabled : ""
+                }`}
+                aria-disabled={listResult.page >= listResult.totalPages}
+                tabIndex={listResult.page >= listResult.totalPages ? -1 : undefined}
+                data-testid="btn-next-page"
+              >
+                <span>Siguiente</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </nav>
+        )}
+      </ProductBulkControls>
     </div>
   );
 }
