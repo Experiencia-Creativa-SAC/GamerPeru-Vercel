@@ -2,16 +2,20 @@ import { z } from "zod";
 import { DIRECT_UPLOAD_PURPOSES } from "./direct-upload-policy";
 
 const file = { mimeType: z.string().min(1).max(100), fileSizeBytes: z.number().int().positive() };
+const namedFile = { ...file, fileName: z.string().min(1).max(255).optional() };
 export const requestUploadSchema = z.discriminatedUnion("purpose", [
   z
     .object({
       purpose: z.literal("gallery_image"),
       productId: z.string().uuid(),
       variantId: z.string().uuid().nullable().optional(),
-      ...file,
+      ...namedFile,
     })
     .strict(),
-  z.object({ purpose: z.literal("story_image"), productId: z.string().uuid(), ...file }).strict(),
+  z.object({ purpose: z.literal("library_image"), ...namedFile }).strict(),
+  z
+    .object({ purpose: z.literal("story_image"), productId: z.string().uuid(), ...namedFile })
+    .strict(),
   z.object({ purpose: z.literal("story_video"), productId: z.string().uuid(), ...file }).strict(),
   z.object({ purpose: z.literal("home_image"), ...file }).strict(),
   z.object({ purpose: z.literal("home_video"), ...file }).strict(),

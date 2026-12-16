@@ -28,6 +28,7 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       ["delivery-settings", "/admin/entregas", "staff:manage"],
       ["inventory", "/admin/inventario", "inventory:manage"],
       ["products", "/admin/products", "catalog:manage"],
+      ["media-library", "/admin/multimedia", "catalog:manage"],
       ["ai-product-assistant", "/admin/products/ai-import", "catalog:ai_research"],
       ["reviews", "/admin/resenas", "catalog:manage"],
       ["taxonomy", "/admin/taxonomia", "catalog:manage"],
@@ -55,13 +56,15 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
   it("D3: returns destinations filtered by authorized staff permissions", () => {
     const catalogPerms = new Set<PermissionName>(["catalog:manage"]);
     const navCatalog = getAdminNavigation(catalogPerms);
-    expect(navCatalog.length).toBe(6);
-    expect(navCatalog[0]?.href).toBe("/admin");
-    expect(navCatalog[1]?.href).toBe("/admin/products");
-    expect(navCatalog[2]?.href).toBe("/admin/resenas");
-    expect(navCatalog[3]?.href).toBe("/admin/taxonomia");
-    expect(navCatalog[4]?.href).toBe("/admin/home");
-    expect(navCatalog[5]?.href).toBe("/admin/menu");
+    expect(navCatalog.map((item) => item.href)).toEqual([
+      "/admin",
+      "/admin/products",
+      "/admin/multimedia",
+      "/admin/resenas",
+      "/admin/taxonomia",
+      "/admin/home",
+      "/admin/menu",
+    ]);
 
     const researchPerms = new Set<PermissionName>(["catalog:ai_research"]);
     expect(getAdminNavigation(researchPerms).map((item) => item.href)).toEqual([
@@ -119,7 +122,10 @@ describe("Admin navigation sections", () => {
   it("groups destinations into four sections in display order", () => {
     expect(shape()).toEqual([
       ["Operaciones", ["Inicio", "Pedidos", "Pagos", "Entregas", "Inventario"]],
-      ["Catálogo", ["Productos", "Importar con IA", "Reseñas", "Categorías y marcas"]],
+      [
+        "Catálogo",
+        ["Productos", "Multimedia", "Importar con IA", "Reseñas", "Categorías y marcas"],
+      ],
       ["Tienda online", ["Página de inicio", "Menú y navegación"]],
       ["Administración", ["Equipo", "Inteligencia artificial"]],
     ]);

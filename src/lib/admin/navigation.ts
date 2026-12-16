@@ -75,6 +75,15 @@ export const CANONICAL_ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Gestión de catálogo y productos",
   },
   {
+    id: "media-library",
+    label: "Multimedia",
+    href: "/admin/multimedia",
+    group: "catalog",
+    iconName: "Images",
+    requiredPermission: "catalog:manage",
+    description: "Biblioteca de imágenes públicas",
+  },
+  {
     id: "ai-product-assistant",
     label: "Importar con IA",
     href: "/admin/products/ai-import",

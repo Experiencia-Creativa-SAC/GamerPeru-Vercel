@@ -40,6 +40,7 @@ export interface RequestDirectUploadInput {
   subjectId: string | null;
   variantId?: string | null;
   keyPrefix: string;
+  fileName?: string;
   mimeType: string;
   fileSizeBytes: number;
 }
@@ -72,7 +73,18 @@ export async function requestDirectUpload(
       400
     );
   const nowSeconds = options?.nowSeconds ?? Math.floor(Date.now() / 1000);
-  const objectKey = `${input.keyPrefix}/${generateUuidV7()}.${DIRECT_UPLOAD_POLICIES[input.purpose].mimeTypes[input.mimeType]}`;
+  const stem = input.fileName
+    ?.split(/[\\\\/]/)
+    .at(-1)
+    ?.replace(/\.[^.]*$/, "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 100)
+    .replace(/^-+|-+$/g, "");
+  const name = stem ? stem + "--" : "";
+  const objectKey = `${input.keyPrefix}/${name}${generateUuidV7()}.${DIRECT_UPLOAD_POLICIES[input.purpose].mimeTypes[input.mimeType]}`;
   const expiresAt = nowSeconds + UPLOAD_WINDOW_SECONDS;
   const adapter = options?.storageAdapter ?? getDefaultCatalogStorageAdapter();
   return (options?.database ?? db).transaction(async (tx) => {

@@ -10,6 +10,7 @@ import {
   CreditCard,
   FolderTree,
   House,
+  Images,
   LayoutTemplate,
   MessageSquareText,
   Package,
@@ -23,6 +24,7 @@ import styles from "./admin-shell.module.css";
 
 const ICONS: Record<AdminNavItem["iconName"], typeof House> = {
   House,
+  Images,
   ClipboardList,
   CreditCard,
   Boxes,

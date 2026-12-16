@@ -13,6 +13,7 @@ import { revalidateStorefrontCatalog } from "@/lib/catalog/catalog-cache";
 const galleryService = () => import("@/lib/admin/catalog/gallery-media-service");
 const storyService = () => import("@/lib/admin/catalog/story-media-service");
 const homeService = () => import("@/lib/home/home-media-service");
+const libraryUpload = () => import("./library-upload");
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import { abortUpload } from "./upload-ledger";
 
@@ -30,7 +31,9 @@ export async function initAdminMediaUpload(request: Request): Promise<Response> 
         ? await (await galleryService()).requestGalleryImageUpload(input, options)
         : input.purpose === "story_image" || input.purpose === "story_video"
           ? await (await storyService()).requestStoryMediaUpload(input, options)
-          : await (await homeService()).requestHomeMediaUpload(input, options);
+          : input.purpose === "library_image"
+            ? await (await libraryUpload()).requestLibraryUpload(input, options)
+            : await (await homeService()).requestHomeMediaUpload(input, options);
     return mediaJson(data);
   } catch (error) {
     return mediaRouteError(error);
@@ -60,7 +63,10 @@ export async function completeAdminMediaUpload(request: Request): Promise<Respon
       if (data.productStatus === "PUBLISHED") revalidateStorefrontCatalog();
       return mediaJson({ ...data, src: resolvePublicMediaUrl(data.objectKey) });
     }
-    const data = await (await homeService()).confirmHomeMediaUpload(input, options);
+    const data =
+      input.purpose === "library_image"
+        ? await (await libraryUpload()).confirmLibraryUpload(input, options)
+        : await (await homeService()).confirmHomeMediaUpload(input, options);
     return mediaJson({ ...data, src: resolvePublicMediaUrl(data.objectKey) });
   } catch (error) {
     return mediaRouteError(error);

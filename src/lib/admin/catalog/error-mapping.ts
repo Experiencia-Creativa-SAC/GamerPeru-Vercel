@@ -195,6 +195,11 @@ export function mapDomainErrorToUi(err: unknown): { error: string; code: string 
           error: "Error en la verificación de integridad del intento de subida de medios.",
           code: "MEDIA_UPLOAD_INTENT_CONSUMPTION_INTEGRITY_ERROR",
         };
+      case "MEDIA_LIBRARY_UNAVAILABLE":
+        return {
+          error: "Alguna imagen ya no está disponible o es incompatible con este campo.",
+          code: "MEDIA_LIBRARY_UNAVAILABLE",
+        };
       case "MEDIA_UNSUPPORTED_TYPE":
         return {
           error: "El formato de imagen no es soportado. Formatos aceptados: JPEG, PNG, WebP, AVIF.",
