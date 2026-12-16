@@ -82,3 +82,58 @@ export async function seedMediaLibraryFixtures(sql: Sql) {
     },
   };
 }
+export async function seedHomeImageUses(sql: Sql, assetId: string, legacyAssetId?: string) {
+  const comparison = {
+    id: randomUUID(),
+    title: "Comparador de prueba",
+    type: "compare_slider",
+    visible: true,
+  };
+  const hidden = {
+    id: randomUUID(),
+    title: "Banner de prueba oculto",
+    type: "community_banner",
+    visible: false,
+  };
+  const legacy = {
+    id: randomUUID(),
+    title: "Vitrina histórica",
+    type: "split_showcase",
+    visible: false,
+  };
+  const used = { mediaAssetId: assetId, alt: "Foto de prueba" };
+  const sectionIds = [comparison.id, hidden.id, ...(legacyAssetId ? [legacy.id] : [])];
+  await sql.begin(async (tx) => {
+    await tx`insert into home_sections(id, section_type, display_order, is_visible, content)
+      values (${comparison.id}, ${comparison.type}, 980, true, ${tx.json({
+        title: comparison.title,
+        eyebrow: "Prueba",
+        left: { kicker: "Acabado A", name: "A", image: used },
+        right: { kicker: "Acabado B", name: "B", image: used },
+      })}), (${hidden.id}, ${hidden.type}, 981, false, ${tx.json({
+        title: ["Banner de prueba", "oculto"],
+        eyebrow: "Prueba",
+        description: "Fixture",
+        ctaLabel: "Visitar",
+        ctaHref: null,
+        background: used,
+      })})`;
+    await tx`insert into home_section_media(section_id, slot, media_asset_id)
+      values (${comparison.id}, 'left.image', ${assetId}),
+             (${comparison.id}, 'right.image', ${assetId}),
+             (${hidden.id}, 'background', ${assetId})`;
+    if (legacyAssetId) {
+      await tx`insert into home_sections(id, section_type, display_order, is_visible, content)
+        values (${legacy.id}, ${legacy.type}, 982, false, ${tx.json({
+          title: legacy.title,
+          image: { mediaAssetId: legacyAssetId.toUpperCase() },
+        })})`;
+    }
+  });
+  return {
+    comparison,
+    hidden,
+    legacy,
+    cleanup: () => sql`delete from home_sections where id in ${sql(sectionIds)}`,
+  };
+}

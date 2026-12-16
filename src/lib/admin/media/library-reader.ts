@@ -2,7 +2,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "@/db";
-import { mediaAssets, productMedia, products, productVariants } from "@/db/schema";
+import { mediaAssets, type HomeSectionType } from "@/db/schema";
+import { sectionHeadline } from "@/lib/home/section-headline";
+import { assignedMedia, assignedMediaId, libraryPublicAsset, mediaReferences } from "./references";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import { ALLOWED_IMAGE_MIME_TYPES } from "@/lib/admin/catalog/publish-readiness";
 import {
@@ -14,10 +16,7 @@ import {
   type MediaUsage,
 } from "./library-contract";
 
-const publicImage = and(
-  eq(mediaAssets.securityClass, "PUBLIC_MEDIA"),
-  eq(mediaAssets.mediaType, "IMAGE")
-);
+const publicImage = and(libraryPublicAsset, eq(mediaAssets.mediaType, "IMAGE"));
 const storedName = sql<string>`regexp_replace(${mediaAssets.objectKey}, '^.*/', '')`;
 // New signed uploads retain a sanitized basename followed by a unique suffix. Older keys stay intact.
 const filename = sql<string>`regexp_replace(${storedName}, '--[0-9a-f-]{36}(\\.[a-zA-Z0-9]+)$', '\\1')`;
@@ -31,17 +30,6 @@ export async function readMediaLibrary(
   mode: MediaLibraryMode | undefined,
   database = db
 ): Promise<MediaLibraryPage> {
-  const assignments = database.$with("assigned_media").as(
-    database
-      .select({ id: productMedia.mediaAssetId })
-      .from(productMedia)
-      .union(
-        database
-          .select({ id: sql<string>`${products.primaryMediaId}` })
-          .from(products)
-          .where(sql`${products.primaryMediaId} IS NOT NULL`)
-      )
-  );
   const order = {
     newest: desc(mediaAssets.createdAt),
     oldest: asc(mediaAssets.createdAt),
@@ -55,7 +43,6 @@ export async function readMediaLibrary(
     "%" + escapeLike(query.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, "-")) + "%";
   // Date inputs and display use the same business time zone, irrespective of the browser or database zone.
   const rows = await database
-    .with(assignments)
     .select({
       id: mediaAssets.id,
       name: filename,
@@ -65,10 +52,10 @@ export async function readMediaLibrary(
       width: mediaAssets.width,
       height: mediaAssets.height,
       createdAt: mediaAssets.createdAt,
-      assigned: sql<boolean>`${assignments.id} IS NOT NULL`,
+      assigned: sql<boolean>`${assignedMediaId} IS NOT NULL`,
     })
     .from(mediaAssets)
-    .leftJoin(assignments, eq(assignments.id, mediaAssets.id))
+    .leftJoin(assignedMedia, eq(assignedMediaId, mediaAssets.id))
     .where(
       and(
         publicImage,
@@ -91,9 +78,9 @@ export async function readMediaLibrary(
           ? sql`${mediaAssets.createdAt} < ((${filters.to}::date + 1)::timestamp AT TIME ZONE 'America/Lima')`
           : undefined,
         filters.assignment === "assigned"
-          ? sql`${assignments.id} IS NOT NULL`
+          ? sql`${assignedMediaId} IS NOT NULL`
           : filters.assignment === "unassigned"
-            ? sql`${assignments.id} IS NULL`
+            ? sql`${assignedMediaId} IS NULL`
             : undefined
       )
     )
@@ -110,56 +97,51 @@ export async function readMediaLibrary(
   };
 }
 
+type MediaUsageRow = {
+  owner_id: string;
+  placement: MediaUsage["placement"];
+  variant_id: string | null;
+  variant_title: string | null;
+  owner_name: string | null;
+  section_type: HomeSectionType | null;
+  section_content: Record<string, unknown> | null;
+  section_visible: boolean | null;
+};
+
 export async function readMediaUsage(
   assetId: string,
   page: number,
   database = db
 ): Promise<{ items: MediaUsage[]; hasNext: boolean }> {
-  const references = database.$with("media_references").as(
-    database
-      .select({
-        productId: sql<string>`${productMedia.productId}`.as("product_id"),
-        name: products.name,
-        variantId: sql<string | null>`${productMedia.variantId}`.as("variant_id"),
-        variantTitle: sql<string | null>`${productVariants.title}`.as("variant_title"),
-        placement: sql<MediaUsage["placement"]>`${productMedia.placement}::text`.as("placement"),
-      })
-      .from(productMedia)
-      .innerJoin(products, eq(products.id, productMedia.productId))
-      .leftJoin(
-        productVariants,
-        and(
-          eq(productVariants.id, productMedia.variantId),
-          eq(productVariants.productId, products.id)
-        )
-      )
-      .innerJoin(mediaAssets, eq(mediaAssets.id, productMedia.mediaAssetId))
-      .where(and(eq(mediaAssets.id, assetId), publicImage))
-      .union(
-        database
-          .select({
-            productId: sql<string>`${products.id}`,
-            name: products.name,
-            variantId: sql<string | null>`NULL::uuid`,
-            variantTitle: sql<string | null>`NULL::text`,
-            placement: sql<MediaUsage["placement"]>`'PRIMARY'::text`,
-          })
-          .from(products)
-          .innerJoin(mediaAssets, eq(mediaAssets.id, products.primaryMediaId))
-          .where(and(eq(mediaAssets.id, assetId), publicImage))
-      )
-  );
-  const rows = await database
-    .with(references)
-    .select()
-    .from(references)
-    .orderBy(
-      asc(references.name),
-      asc(references.productId),
-      asc(references.placement),
-      asc(references.variantId)
+  const rows = await database.execute<MediaUsageRow>(sql`
+    WITH usages AS (
+      SELECT DISTINCT refs.placement, refs.owner_id, refs.variant_id
+        FROM (${mediaReferences}) AS refs
+        JOIN ${mediaAssets} ON ${mediaAssets.id} = refs.asset_id
+        WHERE ${mediaAssets.id} = ${assetId} AND ${publicImage}
     )
-    .limit(MEDIA_PAGE_SIZE + 1)
-    .offset((page - 1) * MEDIA_PAGE_SIZE);
-  return { items: rows.slice(0, MEDIA_PAGE_SIZE), hasNext: rows.length > MEDIA_PAGE_SIZE };
+    SELECT u.*, COALESCE(p.name, b.name) AS owner_name, v.title AS variant_title,
+           h.section_type, h.content AS section_content, h.is_visible AS section_visible
+      FROM usages u
+      LEFT JOIN products p ON p.id = u.owner_id AND u.placement NOT IN ('HOME', 'BRAND')
+      LEFT JOIN brands b ON b.id = u.owner_id AND u.placement = 'BRAND'
+      LEFT JOIN home_sections h ON h.id = u.owner_id AND u.placement = 'HOME'
+      LEFT JOIN product_variants v ON v.id = u.variant_id AND v.product_id = p.id
+      ORDER BY owner_name, h.display_order, u.owner_id, u.placement, u.variant_id
+      LIMIT ${MEDIA_PAGE_SIZE + 1} OFFSET ${(page - 1) * MEDIA_PAGE_SIZE}
+  `);
+  const items = rows.slice(0, MEDIA_PAGE_SIZE).map((row): MediaUsage => {
+    const name = row.section_type
+      ? sectionHeadline({ type: row.section_type, content: row.section_content ?? {} })
+      : (row.owner_name ?? "Referencia histórica");
+    return {
+      ownerId: row.owner_id,
+      name,
+      variantId: row.variant_id,
+      variantTitle: row.variant_title,
+      placement: row.placement,
+      sectionVisible: row.section_visible,
+    };
+  });
+  return { items, hasNext: rows.length > MEDIA_PAGE_SIZE };
 }

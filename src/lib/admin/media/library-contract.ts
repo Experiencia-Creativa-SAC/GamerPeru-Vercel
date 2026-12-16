@@ -55,11 +55,20 @@ export interface MediaLibraryPage {
 }
 
 export interface MediaUsage {
-  productId: string;
+  ownerId: string;
   name: string;
   variantId: string | null;
   variantTitle: string | null;
-  placement: "GALLERY" | "STORY" | "PRIMARY";
+  placement:
+    | "GALLERY"
+    | "STORY"
+    | "STORY_HISTORY"
+    | "PRIMARY"
+    | "HOME"
+    | "BRAND"
+    | "REVIEW"
+    | "VARIANT_THUMBNAIL";
+  sectionVisible: boolean | null;
 }
 
 export const mediaAttachmentSchema = z.discriminatedUnion("placement", [

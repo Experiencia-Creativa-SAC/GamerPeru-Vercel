@@ -6,7 +6,11 @@ import {
   assertLocalDatabaseTarget,
   assertLocalSupabaseApiTarget,
 } from "../../src/lib/admin/test-target-guard";
-import { mediaFixtureNames, seedMediaLibraryFixtures } from "../fixtures/admin-media-library";
+import {
+  mediaFixtureNames,
+  seedHomeImageUses,
+  seedMediaLibraryFixtures,
+} from "../fixtures/admin-media-library";
 import { ADMIN_E2E_PASSWORD, ADMIN_E2E_USERS } from "./helpers/admin-fixtures";
 
 const sql = postgres(assertLocalDatabaseTarget(process.env.DATABASE_URL), { max: 2 });
@@ -264,6 +268,53 @@ test("usa una imagen global en un bloque editorial y guarda la referencia", asyn
   const linked =
     await sql`select placement from product_media where product_id = ${product.id} and media_asset_id = ${fixture.assets[9]!.id}`;
   expect(linked).toEqual([{ placement: "STORY" }]);
+});
+
+test("identifica secciones de inicio visibles y ocultas, y respeta el filtro de imágenes sin uso", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const asset = fixture.assets[10]!;
+  const uses = await seedHomeImageUses(sql, asset.id);
+  try {
+    await login(page, baseURL!);
+    const transforms = await deliverFixtures(page);
+    await page.goto("/admin/multimedia", { waitUntil: "networkidle" });
+    const search = page.getByRole("searchbox", { name: "Nombre de archivo" });
+    const apply = page.getByRole("button", { name: "Aplicar filtros" });
+    const images = page.getByRole("list", { name: "Imágenes" });
+    await search.fill(assetName(10));
+    await page.getByLabel("Asignación").selectOption("unassigned");
+    await apply.click();
+    await expect(page.getByText("No se encontraron imágenes.", { exact: true })).toBeVisible();
+    await expect(images.locator(":scope > li")).toHaveCount(0);
+
+    await page.getByLabel("Asignación").selectOption("assigned");
+    await apply.click();
+    const row = images.locator(":scope > li").filter({ hasText: assetName(10) });
+    await expect(row).toContainText("Con usos registrados");
+    await row.getByRole("button", { name: "Ver usos", exact: true }).click();
+    const visible = row.getByRole("link", { name: uses.comparison.title, exact: true });
+    const hidden = row.getByRole("link", { name: uses.hidden.title, exact: true });
+    await expect(visible).toHaveCount(1);
+    await expect(hidden).toHaveAttribute("href", "/admin/home#home-section-" + uses.hidden.id);
+    await expect(row.getByText("Página de inicio · sección oculta")).toBeVisible();
+    await expect(row.getByRole("button", { name: /Eliminar|Borrar/ })).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true
+    );
+    await hidden.click();
+    await expect(page).toHaveURL(new RegExp("#home-section-" + uses.hidden.id + "$"));
+    await expect(page.getByTestId("home-section-" + uses.hidden.id)).toContainText(
+      uses.hidden.title
+    );
+    expect(transforms).toEqual([]);
+  } finally {
+    await uses.cleanup();
+  }
 });
 
 test("la biblioteca queda oculta y bloqueada para una cuenta sin catálogo", async ({

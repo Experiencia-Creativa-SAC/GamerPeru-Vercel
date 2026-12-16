@@ -1,8 +1,10 @@
 import "server-only";
-import { and, eq, lt, notExists } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { homeSectionMedia, mediaAssets, productMedia, products } from "@/db/schema";
+import { mediaAssets } from "@/db/schema";
+import { assignedMedia, assignedMediaId, libraryPublicAsset } from "./references";
 
+/** Reports unused registered public assets after the grace period. It never removes them. */
 export async function listUnreferencedAssets(olderThanDays = 30) {
   const cutoff = new Date(Date.now() - Math.max(0, olderThanDays) * 86400_000);
   return db
@@ -13,28 +15,6 @@ export async function listUnreferencedAssets(olderThanDays = 30) {
       createdAt: mediaAssets.createdAt,
     })
     .from(mediaAssets)
-    .where(
-      and(
-        eq(mediaAssets.securityClass, "PUBLIC_MEDIA"),
-        lt(mediaAssets.createdAt, cutoff),
-        notExists(
-          db
-            .select({ id: productMedia.id })
-            .from(productMedia)
-            .where(eq(productMedia.mediaAssetId, mediaAssets.id))
-        ),
-        notExists(
-          db
-            .select({ id: homeSectionMedia.mediaAssetId })
-            .from(homeSectionMedia)
-            .where(eq(homeSectionMedia.mediaAssetId, mediaAssets.id))
-        ),
-        notExists(
-          db
-            .select({ id: products.id })
-            .from(products)
-            .where(eq(products.primaryMediaId, mediaAssets.id))
-        )
-      )
-    );
+    .leftJoin(assignedMedia, eq(assignedMediaId, mediaAssets.id))
+    .where(and(libraryPublicAsset, lt(mediaAssets.createdAt, cutoff), isNull(assignedMediaId)));
 }

@@ -49,6 +49,41 @@ function Thumbnail({ image }: { image: MediaLibraryImage }) {
   );
 }
 
+function usageLink(item: MediaUsage): string {
+  if (item.placement === "HOME") return "/admin/home#home-section-" + item.ownerId;
+  if (item.placement === "BRAND") return "/admin/taxonomia";
+  return (
+    "/admin/products/" +
+    item.ownerId +
+    (item.placement === "STORY" || item.placement === "STORY_HISTORY" ? "/story" : "")
+  );
+}
+
+function usageLabel(item: MediaUsage): string {
+  switch (item.placement) {
+    case "PRIMARY":
+      return "Principal";
+    case "STORY":
+      return "Historia";
+    case "STORY_HISTORY":
+      return "Historial de la historia";
+    case "HOME":
+      return item.sectionVisible === false
+        ? "Página de inicio · sección oculta"
+        : "Página de inicio";
+    case "BRAND":
+      return "Logotipo de marca";
+    case "REVIEW":
+      return "Fotos de reseñas";
+    case "VARIANT_THUMBNAIL":
+      return item.variantTitle
+        ? "Miniatura de variante · " + item.variantTitle
+        : "Miniatura de variante";
+    case "GALLERY":
+      return item.variantTitle ?? "Galería general";
+  }
+}
+
 function UsageList({ assetId }: { assetId: string }) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ items: MediaUsage[]; hasNext: boolean } | null>(null);
@@ -77,19 +112,13 @@ function UsageList({ assetId }: { assetId: string }) {
   if (!result) return <p role="status">Consultando usos…</p>;
   return (
     <div className={styles.usage}>
-      {result.items.length === 0 && <p>Sin productos asociados.</p>}
+      {result.items.length === 0 && <p>Sin usos registrados.</p>}
       {result.items.length > 0 && (
         <ul>
           {result.items.map((item) => (
-            <li key={item.productId + "-" + item.placement + "-" + item.variantId}>
-              <Link href={"/admin/products/" + item.productId}>{item.name}</Link>
-              <span>
-                {item.placement === "PRIMARY"
-                  ? "Principal"
-                  : item.placement === "STORY"
-                    ? "Historia"
-                    : (item.variantTitle ?? "Galería general")}
-              </span>
+            <li key={item.ownerId + "-" + item.placement + "-" + item.variantId}>
+              <Link href={usageLink(item)}>{item.name}</Link>
+              <span>{usageLabel(item)}</span>
             </li>
           ))}
         </ul>
@@ -236,8 +265,8 @@ export function MediaBrowser({
               Asignación
               <select name="assignment">
                 <option value="">Todos</option>
-                <option value="assigned">Con productos</option>
-                <option value="unassigned">Sin productos</option>
+                <option value="assigned">Con usos registrados</option>
+                <option value="unassigned">Sin usos registrados</option>
               </select>
             </label>
             <label>
@@ -317,7 +346,7 @@ export function MediaBrowser({
               {!mode && (
                 <span>
                   {uploadedDate.format(new Date(image.createdAt))} ·{" "}
-                  {image.assigned ? "Con productos" : "Sin productos asociados"}
+                  {image.assigned ? "Con usos registrados" : "Sin usos registrados"}
                 </span>
               )}
               {mode && unavailable && (

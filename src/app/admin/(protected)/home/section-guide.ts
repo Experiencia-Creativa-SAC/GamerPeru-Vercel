@@ -1,4 +1,5 @@
 import type { HomeSectionType } from "@/db/schema";
+import { HOME_SECTION_LABELS } from "@/lib/home/section-headline";
 import {
   columns,
   rows,
@@ -17,7 +18,7 @@ export interface HomeSectionGuide {
 /** Admin copy and schematic for every section type, in the storefront's visual language. */
 export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
   brand_strip: {
-    label: "Carrusel de marcas",
+    label: HOME_SECTION_LABELS.brand_strip,
     description: "Logos e imágenes con enlaces a marcas o categorías de la tienda.",
     needs: "El nombre de cada marca, su imagen y su enlace interno.",
     wireframe: [
@@ -26,7 +27,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   video_hero: {
-    label: "Portada con video",
+    label: HOME_SECTION_LABELS.video_hero,
     description:
       "Video a pantalla completa al abrir la tienda. Lleva el título principal (H1) de la página.",
     needs: "Un video MP4/WebM de hasta 25 MB con su portada, o un video de YouTube.",
@@ -37,7 +38,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   product_carousel: {
-    label: "Carrusel de productos",
+    label: HOME_SECTION_LABELS.product_carousel,
     description: "Fila de productos que se desliza sobre la portada. Los toma del catálogo.",
     needs: "Un título y de dónde salen los productos (destacados o una categoría).",
     wireframe: [
@@ -51,7 +52,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   feature_video: {
-    label: "Video destacado",
+    label: HOME_SECTION_LABELS.feature_video,
     description: "Video de un producto a todo el ancho con título, texto y un botón.",
     needs: "Un video con portada (o de YouTube), un título corto y el enlace del botón.",
     wireframe: [
@@ -63,7 +64,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   split_showcase: {
-    label: "Vitrina con beneficios",
+    label: HOME_SECTION_LABELS.split_showcase,
     description: "Imagen grande a un lado y hasta cuatro beneficios de la tienda al otro.",
     needs: "Una imagen (PNG con fondo transparente queda mejor) y de 1 a 4 beneficios.",
     wireframe: [
@@ -77,7 +78,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   compare_slider: {
-    label: "Comparador de acabados",
+    label: HOME_SECTION_LABELS.compare_slider,
     description: "Dos fotos del mismo modelo con una cortina que el cliente desliza.",
     needs: "Dos imágenes con el mismo encuadre, y el nombre de cada versión.",
     wireframe: [
@@ -89,7 +90,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   catalog_rail: {
-    label: "Fila de una categoría",
+    label: HOME_SECTION_LABELS.catalog_rail,
     description: "Productos de una categoría del catálogo con un enlace a verla completa.",
     needs: "La categoría y un título.",
     wireframe: [
@@ -104,7 +105,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   bento_showcase: {
-    label: "Mosaico de imágenes",
+    label: HOME_SECTION_LABELS.bento_showcase,
     description:
       "Título en dos líneas con tres imágenes en mosaico (horizontal, cuadrada y vertical).",
     needs: "Tres imágenes: una apaisada, una cuadrada y una vertical.",
@@ -118,7 +119,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   community_banner: {
-    label: "Banner de comunidad",
+    label: HOME_SECTION_LABELS.community_banner,
     description: "Fondo oscuro con un llamado a unirse a la comunidad (Discord u otra red).",
     needs: "Una imagen de fondo oscura y apaisada, y el enlace de la comunidad.",
     wireframe: [
@@ -131,7 +132,7 @@ export const HOME_SECTION_GUIDES: Record<HomeSectionType, HomeSectionGuide> = {
     ],
   },
   trust_strip: {
-    label: "Franja de confianza",
+    label: HOME_SECTION_LABELS.trust_strip,
     description: "Hasta cuatro garantías que la tienda puede cumplir, antes del pie de página.",
     needs: "De 1 a 4 garantías con ícono, título y una línea de texto.",
     wireframe: columns([6, 35, 64, 93], (x): Shape[] => [
