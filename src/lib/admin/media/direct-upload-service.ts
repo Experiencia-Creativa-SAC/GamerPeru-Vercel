@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { mediaAssets, type MediaAsset } from "@/db/schema";
 import { generateUuidV7 } from "@/db/utils/uuid";
 import { R2_BUCKETS } from "@/lib/storage/r2-buckets";
+import { StorageTimeoutError, withStorageDeadline } from "@/lib/storage/s3-signer";
 import { CatalogDomainError } from "@/lib/admin/catalog/types";
 import {
   getDefaultCatalogStorageAdapter,
@@ -165,13 +166,36 @@ export async function verifyDirectUpload(
     );
   const adapter = options?.storageAdapter ?? getDefaultCatalogStorageAdapter();
   const object = { bucket: R2_BUCKETS.PUBLIC_MEDIA, key: row.objectKey };
-  const head = await adapter.headObject(object);
-  if (!head)
+  const bytes = await withStorageDeadline(async (signal) => {
+    const head = await adapter.headObject(object, signal);
+    signal.throwIfAborted();
+    if (!head)
+      throw new CatalogDomainError(
+        "No encontramos el archivo subido.",
+        "DIRECT_UPLOAD_NOT_FOUND",
+        404
+      );
+    if (head.contentLength !== row.declaredSizeBytes || head.contentType !== row.mimeType)
+      return null;
+    const length = Math.min(head.contentLength, 4096);
+    const bytes = await adapter.getObjectRange?.({ ...object, start: 0, end: length - 1 }, signal);
+    // An object seen by HEAD but missing or truncated during GET has not been verified.
+    if (bytes?.length !== length) throw new Error("Lectura incompleta del almacenamiento.");
+    return bytes;
+  }).catch((error: unknown) => {
+    if (error instanceof CatalogDomainError) throw error;
+    if (error instanceof StorageTimeoutError)
+      throw new CatalogDomainError(
+        "El almacenamiento tardó demasiado en verificar el archivo. Reintenta la confirmación.",
+        "DIRECT_UPLOAD_STORAGE_TIMEOUT",
+        504
+      );
     throw new CatalogDomainError(
-      "No encontramos el archivo subido.",
-      "DIRECT_UPLOAD_NOT_FOUND",
-      404
+      "El almacenamiento no pudo verificar el archivo temporalmente. Reintenta la confirmación.",
+      "DIRECT_UPLOAD_STORAGE_UNAVAILABLE",
+      503
     );
+  });
   const reject = async (code: string): Promise<never> => {
     await database.transaction((tx) => abortUpload(tx, row.id, input.actorId, code, adapter));
     throw new CatalogDomainError(
@@ -180,10 +204,8 @@ export async function verifyDirectUpload(
       422
     );
   };
-  if (head.contentLength !== row.declaredSizeBytes || head.contentType !== row.mimeType)
-    return reject("DIRECT_UPLOAD_MISMATCH");
-  const bytes = await adapter.getObjectRange?.({ ...object, start: 0, end: 4095 });
-  const sniffed = bytes ? sniffImage(bytes) : null;
+  if (bytes === null) return reject("DIRECT_UPLOAD_MISMATCH");
+  const sniffed = sniffImage(bytes);
   if (!sniffed || FORMAT_MIME[sniffed.format] !== row.mimeType)
     return reject("DIRECT_UPLOAD_SIGNATURE_MISMATCH");
   const dimensionLimit = DIRECT_UPLOAD_POLICIES[input.purpose].maxImageDimension;

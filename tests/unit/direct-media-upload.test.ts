@@ -26,7 +26,9 @@ function storage(head: { contentLength: number; contentType?: string } | null = 
       return `https://r2.example/${params.bucket}/${params.key}`;
     }),
     headObject: vi.fn(async () => head),
-    getObjectRange: vi.fn(async () => fixtureHeader(head?.contentType ?? "image/webp")),
+    getObjectRange: vi.fn(async ({ start, end }) =>
+      fixtureHeader(head?.contentType ?? "image/webp", end - start + 1)
+    ),
     deleteObject: vi.fn(async () => undefined),
   } as unknown as CatalogStorageAdapter & {
     generatePresignedPutUrl: ReturnType<typeof vi.fn>;

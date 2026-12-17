@@ -29,14 +29,15 @@ export interface CatalogStorageAdapter {
     contentLength?: number;
   }): Promise<string>;
 
-  headObject(params: { bucket: string; key: string }): Promise<StorageHeadResult | null>;
+  headObject(
+    params: { bucket: string; key: string },
+    signal?: AbortSignal
+  ): Promise<StorageHeadResult | null>;
 
-  getObjectRange?(params: {
-    bucket: string;
-    key: string;
-    start: number;
-    end: number;
-  }): Promise<Uint8Array | null>;
+  getObjectRange?(
+    params: { bucket: string; key: string; start: number; end: number },
+    signal?: AbortSignal
+  ): Promise<Uint8Array | null>;
 
   deleteObject(params: { bucket: string; key: string }): Promise<void>;
 }
@@ -125,11 +126,14 @@ export class SignerCatalogStorageAdapter implements CatalogStorageAdapter {
       contentLength: p.contentLength,
     });
   }
-  headObject(p: { bucket: string; key: string }) {
-    return getMediaS3Signer().head(p);
+  headObject(p: { bucket: string; key: string }, signal?: AbortSignal) {
+    return getMediaS3Signer().head(p, signal);
   }
-  getObjectRange(p: { bucket: string; key: string; start: number; end: number }) {
-    return getMediaS3Signer().getRange(p);
+  getObjectRange(
+    p: { bucket: string; key: string; start: number; end: number },
+    signal?: AbortSignal
+  ) {
+    return getMediaS3Signer().getRange(p, signal);
   }
   deleteObject(p: { bucket: string; key: string }) {
     return getMediaS3Signer().delete(p);

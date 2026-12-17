@@ -65,14 +65,19 @@ export async function abortUpload(
     row.status = code === "EXPIRED" ? "EXPIRED" : "REJECTED";
   }
 }
-export function fixtureHeader(mimeType: string): Uint8Array {
+export function fixtureHeader(mimeType: string, length: number): Uint8Array {
   const names: Record<string, string> = {
     "image/webp": "opaque.webp",
     "image/jpeg": "progressive.jpg",
     "image/png": "image.png",
   };
   const filename = names[mimeType];
-  if (filename) return readFileSync(`tests/fixtures/media/${filename}`);
-  if (mimeType === "video/webm") return new Uint8Array([26, 69, 223, 163]);
-  return new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109]);
+  const signature = filename
+    ? readFileSync(`tests/fixtures/media/${filename}`)
+    : mimeType === "video/webm"
+      ? new Uint8Array([26, 69, 223, 163])
+      : new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109]);
+  const bytes = new Uint8Array(length);
+  bytes.set(signature.subarray(0, length));
+  return bytes;
 }
