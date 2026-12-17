@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S3Signer } from "@/lib/storage/s3-signer";
+import { S3Signer, StorageTimeoutError, withStorageDeadline } from "@/lib/storage/s3-signer";
 
 const config = {
   endpoint: "http://127.0.0.1:9000/s3",
@@ -8,7 +8,10 @@ const config = {
   secretAccessKey: "test-secret",
   pathStyle: true,
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 describe("firmante ligero de medios", () => {
   it("firma las tres cabeceras, caducidad y claves escapadas con path-style", async () => {
     const url = new URL(
@@ -56,7 +59,7 @@ describe("firmante ligero de medios", () => {
     await expect(signer.head({ bucket: "public", key: "x" })).rejects.toThrow("longitud");
   });
   it("acota la lectura aun si el proveedor ignora Range", async () => {
-    const fetch = vi.fn(async (_request: Request, _options?: RequestInit) => {
+    const fetch = vi.fn(async (_url: string, _options?: RequestInit) => {
       const response = new Response(new Uint8Array(9000));
       // Model a runtime retaining an unread clone of the response.
       return response.clone();
@@ -69,8 +72,35 @@ describe("firmante ligero de medios", () => {
       end: 4095,
     });
     expect(result?.length).toBe(4096);
-    const [request, options] = fetch.mock.calls[0]!;
-    expect(request.headers.get("range")).toBe("bytes=0-4095");
+    const [url, options] = fetch.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:9000/s3/public/x");
+    expect(new Headers(options?.headers).get("range")).toBe("bytes=0-4095");
+    expect(new Headers(options?.headers).get("authorization")).toMatch(/^AWS4-HMAC-SHA256 /);
     expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+  });
+  it("vence aunque el runtime ignore la señal y las operaciones pendientes", async () => {
+    vi.useFakeTimers();
+    let activeSignal: AbortSignal | undefined;
+    const pending = withStorageDeadline((signal) => {
+      activeSignal = signal;
+      return new Promise(() => {});
+    });
+    const rejected = expect(pending).rejects.toBeInstanceOf(StorageTimeoutError);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(activeSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejected;
+    expect(activeSignal?.aborted).toBe(true);
+  });
+  it("devuelve un error HTTP aunque cancelar el cuerpo nunca termine", async () => {
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(new ReadableStream({ cancel }), { status: 503 })
+    );
+    await expect(
+      new S3Signer(config).getRange({ bucket: "public", key: "x", start: 0, end: 4095 })
+    ).rejects.toThrow("503");
+    expect(cancel).toHaveBeenCalledOnce();
   });
 });

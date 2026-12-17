@@ -31,7 +31,9 @@ function storage(head: { contentLength: number; contentType?: string } | null = 
       return `https://r2.example/${params.bucket}/${params.key}`;
     }),
     headObject: vi.fn(async () => head),
-    getObjectRange: vi.fn(async () => fixtureHeader(head?.contentType ?? "image/webp")),
+    getObjectRange: vi.fn(async ({ start, end }) =>
+      fixtureHeader(head?.contentType ?? "image/webp", end - start + 1)
+    ),
     deleteObject: vi.fn(async () => undefined),
   } as unknown as CatalogStorageAdapter & {
     generatePresignedPutUrl: ReturnType<typeof vi.fn>;
@@ -133,7 +135,7 @@ describe("Gallery upload confirmation", () => {
   it("rechaza firma ajena al MIME y borra el objeto", async () => {
     const { uploadId } = await sign(null);
     const adapter = storage({ contentLength: 2 * MB, contentType: "image/webp" });
-    adapter.getObjectRange = async () => new TextEncoder().encode("<html>no-image</html>");
+    adapter.getObjectRange = async ({ start, end }) => new Uint8Array(end - start + 1);
     await expect(
       confirmGalleryImageUpload(
         { uploadId },

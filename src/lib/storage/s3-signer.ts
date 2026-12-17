@@ -11,6 +11,38 @@ export interface S3SignerConfig {
   pathStyle: boolean;
 }
 
+const STORAGE_TIMEOUT_MS = 10_000;
+
+export class StorageTimeoutError extends Error {
+  constructor() {
+    super("El almacenamiento excedió el tiempo de espera.");
+  }
+}
+
+export async function withStorageDeadline<T>(
+  operation: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new StorageTimeoutError();
+      reject(error);
+      controller.abort(error);
+    }, STORAGE_TIMEOUT_MS);
+  });
+  try {
+    // The deadline settles even if fetch, a body read or cancellation ignores the signal.
+    return await Promise.race([operation(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function discardBody(body: { cancel(): Promise<void> } | null | undefined) {
+  void body?.cancel().catch(() => {});
+}
+
 export class S3Signer {
   private readonly client: AwsClient;
 
@@ -52,18 +84,36 @@ export class S3Signer {
     return signed.url;
   }
 
-  private async send(p: { bucket: string; key: string }, init: RequestInit): Promise<Response> {
+  private async send(
+    p: { bucket: string; key: string },
+    init: RequestInit,
+    signal: AbortSignal
+  ): Promise<Response> {
     const request = await this.client.sign(this.objectUrl(p.bucket, p.key), init);
-    const response = await fetch(request, { cache: "no-store", signal: init.signal });
+    signal.throwIfAborted();
+    // Keep the signal on fetch options. Next folds options into the Request when passed a Request.
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      cache: "no-store",
+      signal,
+    });
+    if (signal.aborted || !response.ok) {
+      discardBody(response.body);
+      signal.throwIfAborted();
+    }
     if (!response.ok && response.status !== 404) {
-      await response.body?.cancel();
       throw new Error(`La operación de almacenamiento falló (${response.status}).`);
     }
     return response;
   }
 
-  async head(p: { bucket: string; key: string }) {
-    const response = await this.send(p, { method: "HEAD" });
+  async head(
+    p: { bucket: string; key: string },
+    signal?: AbortSignal
+  ): Promise<{ contentLength: number; contentType: string | undefined } | null> {
+    if (!signal) return withStorageDeadline((signal) => this.head(p, signal));
+    const response = await this.send(p, { method: "HEAD" }, signal);
     if (response.status === 404) return null;
     const rawLength = response.headers.get("content-length");
     const contentLength = Number(rawLength);
@@ -73,14 +123,16 @@ export class S3Signer {
     return { contentLength, contentType: response.headers.get("content-type") ?? undefined };
   }
 
-  async getRange(p: { bucket: string; key: string; start: number; end: number }) {
-    const response = await this.send(p, {
-      method: "GET",
-      headers: { Range: `bytes=${p.start}-${p.end}` },
-      // Pass an explicit signal so Next does not clone the response for deduplication.
-      // Cancelling a bounded read on one cloned branch can wait on the unused branch.
-      signal: AbortSignal.timeout(10_000),
-    });
+  async getRange(
+    p: { bucket: string; key: string; start: number; end: number },
+    signal?: AbortSignal
+  ): Promise<Uint8Array | null> {
+    if (!signal) return withStorageDeadline((signal) => this.getRange(p, signal));
+    const response = await this.send(
+      p,
+      { method: "GET", headers: { Range: `bytes=${p.start}-${p.end}` } },
+      signal
+    );
     if (response.status === 404) return null;
     // A storage provider ignoring Range must never make us buffer the full object.
     const reader = response.body?.getReader();
@@ -88,24 +140,32 @@ export class S3Signer {
     const limit = p.end - p.start + 1;
     const result = new Uint8Array(limit);
     let length = 0;
+    const cancel = () => {
+      discardBody(reader);
+      reader.releaseLock();
+    };
+    signal.addEventListener("abort", cancel, { once: true });
     try {
       while (length < limit) {
         const chunk = await reader.read();
+        signal.throwIfAborted();
         if (chunk.done) break;
         const part = chunk.value.subarray(0, limit - length);
         result.set(part, length);
         length += part.length;
       }
     } finally {
-      // A response split by the fetch runtime can keep cancellation pending on its other branch.
-      void reader.cancel().catch(() => {});
+      signal.removeEventListener("abort", cancel);
+      if (!signal.aborted) cancel();
     }
     return result.slice(0, length);
   }
 
   async delete(p: { bucket: string; key: string }): Promise<void> {
-    const response = await this.send(p, { method: "DELETE" });
-    await response.body?.cancel();
+    await withStorageDeadline(async (signal) => {
+      const response = await this.send(p, { method: "DELETE" }, signal);
+      if (response.ok) discardBody(response.body);
+    });
   }
 }
 
