@@ -47,7 +47,6 @@ export default defineConfig({
       NEXT_PUBLIC_CDN_URL: `${origin}/media`,
       NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-      DATABASE_URL: databaseUrl,
       CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: databaseUrl,
       WRANGLER_SEND_METRICS: "false",
       ...localBindings,
