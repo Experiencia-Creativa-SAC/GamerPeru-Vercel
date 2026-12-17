@@ -13,6 +13,7 @@ const storageEndpoint = "http://127.0.0.1:9198";
 const storageBucket = "gp-test-upload-deadline";
 const useNode = process.env.MEDIA_UPLOAD_TEST_RUNTIME === "node";
 const localBindings = {
+  DATABASE_URL: databaseUrl,
   S3_ENDPOINT: storageEndpoint,
   S3_REGION: "us-east-1",
   R2_ACCESS_KEY_ID: "fixture-access",
@@ -31,9 +32,9 @@ export default defineConfig({
   use: { baseURL: origin, storageState: { cookies: [], origins: [] } },
   webServer: {
     command: useNode
-      ? "pnpm start --hostname 127.0.0.1 --port 3138"
+      ? "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3138"
       : [
-          "pnpm exec wrangler dev --local --ip 127.0.0.1 --port 3138",
+          "node node_modules/wrangler/bin/wrangler.js dev --local --ip 127.0.0.1 --port 3138",
           "--persist-to .wrangler/media-upload-test",
           ...Object.entries(localBindings).map(([name, value]) => `--var "${name}:${value}"`),
         ].join(" "),
