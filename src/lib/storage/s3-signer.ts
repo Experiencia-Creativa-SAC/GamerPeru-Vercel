@@ -54,7 +54,7 @@ export class S3Signer {
 
   private async send(p: { bucket: string; key: string }, init: RequestInit): Promise<Response> {
     const request = await this.client.sign(this.objectUrl(p.bucket, p.key), init);
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "no-store", signal: init.signal });
     if (!response.ok && response.status !== 404) {
       await response.body?.cancel();
       throw new Error(`La operación de almacenamiento falló (${response.status}).`);
@@ -77,6 +77,9 @@ export class S3Signer {
     const response = await this.send(p, {
       method: "GET",
       headers: { Range: `bytes=${p.start}-${p.end}` },
+      // Pass an explicit signal so Next does not clone the response for deduplication.
+      // Cancelling a bounded read on one cloned branch can wait on the unused branch.
+      signal: AbortSignal.timeout(10_000),
     });
     if (response.status === 404) return null;
     // A storage provider ignoring Range must never make us buffer the full object.
@@ -94,7 +97,8 @@ export class S3Signer {
         length += part.length;
       }
     } finally {
-      await reader.cancel();
+      // A response split by the fetch runtime can keep cancellation pending on its other branch.
+      void reader.cancel().catch(() => {});
     }
     return result.slice(0, length);
   }

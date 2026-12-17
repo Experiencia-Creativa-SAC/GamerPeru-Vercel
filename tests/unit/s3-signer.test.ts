@@ -56,10 +56,12 @@ describe("firmante ligero de medios", () => {
     await expect(signer.head({ bucket: "public", key: "x" })).rejects.toThrow("longitud");
   });
   it("acota la lectura aun si el proveedor ignora Range", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(new Uint8Array(9000)))
-    );
+    const fetch = vi.fn(async (_request: Request, _options?: RequestInit) => {
+      const response = new Response(new Uint8Array(9000));
+      // Model a runtime retaining an unread clone of the response.
+      return response.clone();
+    });
+    vi.stubGlobal("fetch", fetch);
     const result = await new S3Signer(config).getRange({
       bucket: "public",
       key: "x",
@@ -67,5 +69,8 @@ describe("firmante ligero de medios", () => {
       end: 4095,
     });
     expect(result?.length).toBe(4096);
+    const [request, options] = fetch.mock.calls[0]!;
+    expect(request.headers.get("range")).toBe("bytes=0-4095");
+    expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
   });
 });
