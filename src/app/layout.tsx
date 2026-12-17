@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { ActionVersionRecovery } from "@/components/action-version-recovery";
 import { MotionProvider } from "@/components/ui/motion-provider/motion-provider";
 import { APP_CONFIG } from "@/config/app";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
     >
       <body>
         <MotionProvider>{children}</MotionProvider>
+        <ActionVersionRecovery />
       </body>
     </html>
   );

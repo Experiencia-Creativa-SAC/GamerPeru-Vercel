@@ -97,6 +97,46 @@ test.describe("GP-017 / CART5 — Storefront Cart UI Real E2E Suite", () => {
     await expect(badge).toHaveText("1");
   });
 
+  test("an obsolete cart action asks for a fresh page without replaying the mutation", async ({
+    page,
+  }) => {
+    await page.goto("/productos/mouse-cart-e2e");
+    let mutations = 0;
+    await page.route("**/productos/mouse-cart-e2e", async (route) => {
+      const request = route.request();
+      if (
+        request.method() !== "POST" ||
+        !request.headers()["next-action"] ||
+        !request.postData()?.includes("variantId")
+      ) {
+        await route.continue();
+        return;
+      }
+      mutations++;
+      await route.fulfill({
+        status: 404,
+        headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" },
+        body: "Server action not found.",
+      });
+    });
+
+    await page.getByTestId("pdp-add-to-cart-button").click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "GamerPerú se actualizó" })
+    ).toBeVisible();
+    expect(mutations).toBe(1);
+
+    const [navigation] = await Promise.all([
+      page.waitForRequest((request) => request.isNavigationRequest()),
+      page.getByRole("button", { name: "Abrir página actualizada" }).click(),
+    ]);
+    expect(navigation.method()).toBe("GET");
+    expect(new URL(navigation.url()).pathname).toBe("/productos/mouse-cart-e2e");
+    await expect(page.getByTestId("pdp-add-to-cart-button")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir página actualizada" })).toHaveCount(0);
+    expect(mutations).toBe(1);
+  });
+
   test("Scenario C: In-Drawer Quantity Stepper and Removal", async ({ page }) => {
     await page.goto("/productos/mouse-cart-e2e");
 

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "@/components/app-link";
 import { Grid2X2, ImageOff, List, Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { reportObsoleteServerAction } from "@/components/action-version-recovery";
 import { listMediaLibraryAction, listMediaUsageAction } from "@/lib/admin/media/library-actions";
 import {
   getMediaFormat,
@@ -96,8 +97,10 @@ function UsageList({ assetId }: { assetId: string }) {
         if (response.ok) setResult(response.data);
         else setError(response.error);
       })
-      .catch(() => {
-        if (active) setError("No se pudieron cargar las asociaciones.");
+      .catch((error: unknown) => {
+        if (active && !reportObsoleteServerAction(error)) {
+          setError("No se pudieron cargar las asociaciones.");
+        }
       });
     return () => {
       active = false;
@@ -196,8 +199,10 @@ export function MediaBrowser({
         if (result.ok) setPage(result.data);
         else setError(result.error);
       })
-      .catch(() => {
-        if (active) setError("No se pudieron cargar las imágenes.");
+      .catch((error: unknown) => {
+        if (active && !reportObsoleteServerAction(error)) {
+          setError("No se pudieron cargar las imágenes.");
+        }
       })
       .finally(() => {
         if (active) setPending(false);
@@ -216,8 +221,8 @@ export function MediaBrowser({
         setFilters(next);
         setPage(result.data);
       } else setError(result.error);
-    } catch {
-      setError("No se pudieron cargar las imágenes.");
+    } catch (error) {
+      if (!reportObsoleteServerAction(error)) setError("No se pudieron cargar las imágenes.");
     } finally {
       setPending(false);
     }
