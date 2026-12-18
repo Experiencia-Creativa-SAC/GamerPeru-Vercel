@@ -45,6 +45,9 @@ jobs:
         env:
           DATABASE_URL: ""
 
+      - name: Validate Server Action routing rules
+        run: node --test scripts/cloudflare/server-action-rules.test.mjs
+
       - name: Start isolated PostgreSQL for the build
         id: test-db
         run: |

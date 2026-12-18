@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { reportObsoleteServerAction } from "@/components/action-version-recovery";
 import {
   addCartItemAction,
   removeCartItemAction,
@@ -201,7 +202,8 @@ export function CartProvider({ children }: CartProviderProps): React.JSX.Element
           setLastError("No se pudo añadir el producto al carrito.");
           return false;
         }
-      } catch {
+      } catch (error) {
+        if (reportObsoleteServerAction(error)) return false;
         if (generation === requestGenerationRef.current) {
           setLastError("Error de conexión al añadir producto.");
         }
@@ -250,7 +252,8 @@ export function CartProvider({ children }: CartProviderProps): React.JSX.Element
           setLastError("No se pudo actualizar la cantidad.");
           return false;
         }
-      } catch {
+      } catch (error) {
+        if (reportObsoleteServerAction(error)) return false;
         if (generation === requestGenerationRef.current) {
           setLastError("Error de conexión al actualizar cantidad.");
         }
@@ -299,7 +302,8 @@ export function CartProvider({ children }: CartProviderProps): React.JSX.Element
           setLastError("No se pudo eliminar el producto.");
           return false;
         }
-      } catch {
+      } catch (error) {
+        if (reportObsoleteServerAction(error)) return false;
         if (generation === requestGenerationRef.current) {
           setLastError("Error de conexión al eliminar producto.");
         }

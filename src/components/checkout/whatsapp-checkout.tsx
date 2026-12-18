@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { reportObsoleteServerAction } from "@/components/action-version-recovery";
 import Link from "@/components/app-link";
 import { publicEnv } from "@/config/public-env";
 import {
@@ -211,8 +212,9 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
         setContext(await loadWhatsAppCheckoutContextAction());
       }
       setError(result.error);
-    } catch {
-      setError("La solicitud no se pudo comprobar. Puedes reintentar sin duplicar el pedido.");
+    } catch (error) {
+      if (reportObsoleteServerAction(error)) return;
+      setError("No pudimos comprobar la solicitud. Revisa si quedó registrada antes de repetirla.");
     } finally {
       inFlight.current = false;
       setPending(false);
