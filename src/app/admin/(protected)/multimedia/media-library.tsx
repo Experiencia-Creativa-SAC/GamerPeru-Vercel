@@ -90,7 +90,11 @@ export function MediaLibrary({
         <li>{summary.total} imágenes</li>
         <li>{summary.assigned} con usos</li>
         <li>{summary.total - summary.assigned - summary.pending} sin usos</li>
-        {summary.pending > 0 && <li>{summary.pending} pendientes de eliminación</li>}
+        {summary.pending > 0 && (
+          <li>
+            {summary.pending} {summary.pending === 1 ? "pendiente" : "pendientes"} de eliminación
+          </li>
+        )}
         <li>
           {formatMediaSize(summary.usedBytes)} de {formatMediaSize(summary.budgetBytes)} de
           almacenamiento público contabilizado

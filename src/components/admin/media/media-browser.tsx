@@ -430,7 +430,10 @@ export function MediaBrowser({
               />
               Seleccionar esta página
             </label>
-            <span role="status">{deleteIds.length} seleccionadas</span>
+            <span role="status">
+              {deleteIds.length}{" "}
+              {deleteIds.length === 1 ? "imagen seleccionada" : "imágenes seleccionadas"}
+            </span>
             <button
               type="button"
               className={styles.danger}

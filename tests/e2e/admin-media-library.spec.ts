@@ -220,10 +220,9 @@ test("asocia imágenes con teclado, conserva la selección al recargar y reutili
   const publicResponse = await page.goto("/productos/" + fixture.catalog[0]!.slug);
   expect(publicResponse?.status()).toBe(200);
   await expect(page.getByTestId("product-detail-hero")).toBeVisible();
-  await page
-    .locator('main img[src*="/library/images/"]')
-    .first()
-    .evaluate((image) => (image as HTMLImageElement).decode());
+  const publicImage = page.locator('main img[src*="/library/images/"]').first();
+  await expect(publicImage).toHaveJSProperty("complete", true);
+  await expect(publicImage).not.toHaveJSProperty("naturalWidth", 0);
   await page.goto("/productos");
   await expect(page.locator("main")).toBeVisible();
   expect(transforms).toEqual([]);
