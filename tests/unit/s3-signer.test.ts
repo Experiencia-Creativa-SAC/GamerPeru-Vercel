@@ -58,6 +58,19 @@ describe("firmante ligero de medios", () => {
     await expect(signer.head({ bucket: "public", key: "x" })).rejects.toThrow("500");
     await expect(signer.head({ bucket: "public", key: "x" })).rejects.toThrow("longitud");
   });
+  it("DELETE exige confirmación del almacenamiento y trata 204 como un reintento válido", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    );
+    const signer = new S3Signer(config);
+    const object = { bucket: "public", key: "images/example.webp" };
+    await expect(signer.delete(object)).rejects.toThrow("no confirmó");
+    await expect(signer.delete(object)).resolves.toBeUndefined();
+  });
   it("acota la lectura aun si el proveedor ignora Range", async () => {
     const fetch = vi.fn(async (_url: string, _options?: RequestInit) => {
       const response = new Response(new Uint8Array(9000));

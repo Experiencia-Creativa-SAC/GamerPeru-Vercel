@@ -16,7 +16,7 @@ import { ALLOWED_IMAGE_MIME_TYPES } from "@/lib/admin/catalog/publish-readiness"
 import type { AdminStorySelectableMedia } from "@/lib/admin/catalog/story-reader";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import type { MediaAttachmentInput } from "./library-contract";
-import { libraryPublicAsset } from "./references";
+import { reusableLibraryAsset } from "./references";
 
 export async function attachLibraryImages(input: MediaAttachmentInput, database = db) {
   const author = await requirePermission("catalog:manage");
@@ -54,7 +54,7 @@ export async function attachLibraryImages(input: MediaAttachmentInput, database 
       .where(
         and(
           inArray(mediaAssets.id, ids),
-          libraryPublicAsset,
+          reusableLibraryAsset,
           eq(mediaAssets.mediaType, "IMAGE"),
           inArray(mediaAssets.mimeType, ALLOWED_IMAGE_MIME_TYPES)
         )

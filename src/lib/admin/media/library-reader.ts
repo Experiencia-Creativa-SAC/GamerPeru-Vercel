@@ -2,9 +2,15 @@ import "server-only";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "@/db";
-import { mediaAssets, type HomeSectionType } from "@/db/schema";
+import { mediaAssets, mediaStorageBudget, type HomeSectionType } from "@/db/schema";
 import { sectionHeadline } from "@/lib/home/section-headline";
-import { assignedMedia, assignedMediaId, libraryPublicAsset, mediaReferences } from "./references";
+import {
+  assignedMedia,
+  assignedMediaId,
+  libraryPublicAsset,
+  mediaReferences,
+  reusableLibraryAsset,
+} from "./references";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import { ALLOWED_IMAGE_MIME_TYPES } from "@/lib/admin/catalog/publish-readiness";
 import {
@@ -13,6 +19,7 @@ import {
   type mediaListSchema,
   type MediaLibraryPage,
   type MediaLibraryMode,
+  type MediaLibrarySummary,
   type MediaUsage,
 } from "./library-contract";
 
@@ -53,12 +60,13 @@ export async function readMediaLibrary(
       height: mediaAssets.height,
       createdAt: mediaAssets.createdAt,
       assigned: sql<boolean>`${assignedMediaId} IS NOT NULL`,
+      deletionPending: sql<boolean>`${mediaAssets.deletionRequestedAt} IS NOT NULL`,
     })
     .from(mediaAssets)
     .leftJoin(assignedMedia, eq(assignedMediaId, mediaAssets.id))
     .where(
       and(
-        publicImage,
+        mode ? and(reusableLibraryAsset, eq(mediaAssets.mediaType, "IMAGE")) : publicImage,
         mode ? inArray(mediaAssets.mimeType, ALLOWED_IMAGE_MIME_TYPES) : undefined,
         query
           ? sql`(${storedName} ILIKE ${escapedQuery} OR ${filename} ILIKE ${escapedQuery} OR ${filename} ILIKE ${normalizedQuery})`
@@ -80,8 +88,10 @@ export async function readMediaLibrary(
         filters.assignment === "assigned"
           ? sql`${assignedMediaId} IS NOT NULL`
           : filters.assignment === "unassigned"
-            ? sql`${assignedMediaId} IS NULL`
-            : undefined
+            ? sql`${assignedMediaId} IS NULL AND ${mediaAssets.deletionRequestedAt} IS NULL`
+            : filters.assignment === "pending"
+              ? sql`${mediaAssets.deletionRequestedAt} IS NOT NULL`
+              : undefined
       )
     )
     .orderBy(order, asc(mediaAssets.id))
@@ -91,10 +101,31 @@ export async function readMediaLibrary(
     hasNext: rows.length > MEDIA_PAGE_SIZE,
     images: rows.slice(0, MEDIA_PAGE_SIZE).map(({ objectKey, createdAt, ...row }) => ({
       ...row,
-      url: resolvePublicMediaUrl(objectKey),
+      url: row.deletionPending ? null : resolvePublicMediaUrl(objectKey),
       createdAt: createdAt.toISOString(),
     })),
   };
+}
+
+export async function readMediaLibrarySummary(database = db): Promise<MediaLibrarySummary> {
+  const [summary] = await database
+    .select({
+      total: sql<number>`count(*)::int`,
+      assigned: sql<number>`(count(*) FILTER (WHERE ${assignedMediaId} IS NOT NULL))::int`,
+      pending: sql<number>`(count(*) FILTER (WHERE ${mediaAssets.deletionRequestedAt} IS NOT NULL))::int`,
+    })
+    .from(mediaAssets)
+    .leftJoin(assignedMedia, eq(assignedMediaId, mediaAssets.id))
+    .where(publicImage);
+  const [budget] = await database
+    .select({
+      usedBytes: mediaStorageBudget.usedBytes,
+      budgetBytes: mediaStorageBudget.budgetBytes,
+    })
+    .from(mediaStorageBudget)
+    .where(eq(mediaStorageBudget.id, 1));
+  if (!summary || !budget) throw new Error("No se pudo leer el presupuesto de medios.");
+  return { ...summary, ...budget };
 }
 
 type MediaUsageRow = {
@@ -111,7 +142,7 @@ type MediaUsageRow = {
 export async function readMediaUsage(
   assetId: string,
   page: number,
-  database = db
+  database: Pick<typeof db, "execute"> = db
 ): Promise<{ items: MediaUsage[]; hasNext: boolean }> {
   const rows = await database.execute<MediaUsageRow>(sql`
     WITH usages AS (

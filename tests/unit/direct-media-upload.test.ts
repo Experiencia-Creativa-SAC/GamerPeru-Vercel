@@ -189,8 +189,9 @@ describe("Direct upload verification", () => {
 describe("Direct upload asset registration", () => {
   function fakeExecutor(existing: unknown[]) {
     const inserted: unknown[] = [];
+    const lock = vi.fn(async () => existing);
     const executor = {
-      select: () => ({ from: () => ({ where: async () => existing }) }),
+      select: () => ({ from: () => ({ where: () => ({ for: lock }) }) }),
       insert: () => ({
         values: (row: Record<string, unknown>) => {
           inserted.push(row);
@@ -198,7 +199,7 @@ describe("Direct upload asset registration", () => {
         },
       }),
     };
-    return { executor: executor as never, inserted };
+    return { executor: executor as never, inserted, lock };
   }
 
   it("records videos as VIDEO with the signed size and bounded dimensions", async () => {
@@ -235,9 +236,28 @@ describe("Direct upload asset registration", () => {
         nowSeconds: NOW,
       }
     );
-    const { executor, inserted } = fakeExecutor([{ id: "existing" }]);
+    const { executor, inserted, lock } = fakeExecutor([{ id: "existing" }]);
     const result = await registerDirectUploadAsset(executor, token, {});
     expect(result).toMatchObject({ created: false, asset: { id: "existing" } });
+    expect(lock).toHaveBeenCalledWith("share");
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("refuses to reuse an asset pending deletion", async () => {
+    const { uploadId } = await sign("home_image", "image/webp", MB);
+    const token = await verifyDirectUpload(
+      { uploadId, purpose: "home_image", actorId: "admin-1" },
+      {
+        storageAdapter: storage({ contentLength: MB, contentType: "image/webp" }),
+        nowSeconds: NOW,
+      }
+    );
+    const { executor, inserted } = fakeExecutor([
+      { id: "deleting", deletionRequestedAt: new Date() },
+    ]);
+    await expect(registerDirectUploadAsset(executor, token, {})).rejects.toMatchObject({
+      code: "DIRECT_UPLOAD_TERMINAL",
+    });
     expect(inserted).toHaveLength(0);
   });
 });
@@ -300,7 +320,7 @@ describe("Home media uploads", () => {
 
     const audits: Record<string, unknown>[] = [];
     const tx = {
-      select: () => ({ from: () => ({ where: async () => [] }) }),
+      select: () => ({ from: () => ({ where: () => ({ for: async () => [] }) }) }),
       insert: () => ({
         values: (row: Record<string, unknown>) => {
           if ("action" in row) audits.push(row);

@@ -237,7 +237,14 @@ export async function registerDirectUploadAsset(
   const [existing] = await executor
     .select()
     .from(mediaAssets)
-    .where(eq(mediaAssets.objectKey, token.objectKey));
+    .where(eq(mediaAssets.objectKey, token.objectKey))
+    .for("share");
+  if (existing?.deletionRequestedAt)
+    throw new CatalogDomainError(
+      "La imagen está pendiente de eliminación.",
+      "DIRECT_UPLOAD_TERMINAL",
+      409
+    );
   if (existing) return { asset: existing, created: false };
 
   const [asset] = await executor

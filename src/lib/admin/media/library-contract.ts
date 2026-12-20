@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MEDIA_PAGE_SIZE = 24;
+export const MEDIA_DELETE_LIMIT = MEDIA_PAGE_SIZE;
 export const MEDIA_FORMATS = [
   ["image/webp", "WebP"],
   ["image/jpeg", "JPEG"],
@@ -28,7 +29,7 @@ export const mediaListSchema = z
       .default(""),
     from: date,
     to: date,
-    assignment: z.enum(["", "assigned", "unassigned"]).default(""),
+    assignment: z.enum(["", "assigned", "unassigned", "pending"]).default(""),
     sort: z.enum(["newest", "oldest", "name", "largest", "smallest"]).default("newest"),
     page: z.number().int().min(1).max(10000).default(1),
   })
@@ -47,6 +48,15 @@ export interface MediaLibraryImage {
   height: number | null;
   createdAt: string;
   assigned: boolean;
+  deletionPending: boolean;
+}
+
+export interface MediaLibrarySummary {
+  total: number;
+  assigned: number;
+  pending: number;
+  usedBytes: number;
+  budgetBytes: number;
 }
 
 export interface MediaLibraryPage {
@@ -90,6 +100,14 @@ export const mediaAttachmentSchema = z.discriminatedUnion("placement", [
 ]);
 
 export type MediaAttachmentInput = z.infer<typeof mediaAttachmentSchema>;
+
+export const mediaDeletionSchema = z.array(z.string().uuid()).min(1).max(MEDIA_DELETE_LIMIT);
+
+export type MediaDeletionResult =
+  | { id: string; status: "deleted" | "already-deleted" | "unavailable" }
+  | { id: string; status: "blocked"; usages: MediaUsage[]; hasMoreUsages: boolean }
+  | { id: string; status: "retry"; reason: "storage" | "database" }
+  | { id: string; status: "retry"; reason: "upload"; retryAfter: string };
 
 export function getMediaFormat(mimeType: string): string {
   return MEDIA_FORMATS.find(([mime]) => mime === mimeType)?.[1] ?? mimeType;

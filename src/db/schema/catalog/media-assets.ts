@@ -32,6 +32,7 @@ export const mediaAssets = pgTable(
     height: integer("height"),
     altText: varchar("alt_text", { length: 255 }),
     checksumSha256: varchar("checksum_sha256", { length: 64 }),
+    deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -46,5 +47,13 @@ export const mediaAssets = pgTable(
   ]
 );
 
-export type MediaAsset = typeof mediaAssets.$inferSelect;
+// Retain the original identities after deletion so stale uploads and references cannot reuse them.
+export const mediaDeletionRequests = pgTable("media_deletion_requests", {
+  assetId: uuid("asset_id").primaryKey(),
+  objectKey: varchar("object_key", { length: 500 }).notNull().unique(),
+  requestedBy: uuid("requested_by").notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}).enableRLS();
+
+export type MediaAsset = Omit<typeof mediaAssets.$inferSelect, "deletionRequestedAt">;
 export type NewMediaAsset = typeof mediaAssets.$inferInsert;
