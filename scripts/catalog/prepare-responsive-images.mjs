@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import postgres from "postgres";
 import {
   GetObjectCommand,
   ListObjectsV2Command,
@@ -20,6 +21,12 @@ if (
   throw new Error("Falta configurar el acceso al bucket público R2.");
 }
 const upload = process.argv.includes("--upload");
+if (upload && !env.DATABASE_URL) {
+  throw new Error(
+    "Configura DATABASE_URL para comprobar las eliminaciones antes de publicar WebP."
+  );
+}
+const database = upload ? postgres(env.DATABASE_URL, { max: 4, prepare: false }) : null;
 const cacheDirs = process.argv
   .filter((arg) => arg.startsWith("--source-dir="))
   .map((arg) => arg.slice(13));
@@ -89,17 +96,25 @@ async function prepare(obj) {
       size = output.length;
       if (upload) {
         try {
-          await s3.send(
-            new PutObjectCommand({
-              Bucket: bucket,
-              Key,
-              Body: output,
-              ContentType: "image/webp",
-              CacheControl: "public, max-age=31536000, immutable",
-              IfNoneMatch: "*",
-            })
-          );
-          stats.published++;
+          const written = await database.begin(async (tx) => {
+            await tx`select pg_advisory_xact_lock(hashtextextended('media-delete:' || ${obj.Key}, 0))`;
+            const [removed] =
+              await tx`select 1 from media_deletion_requests where object_key = ${obj.Key}`;
+            if (removed) return false;
+            await s3.send(
+              new PutObjectCommand({
+                Bucket: bucket,
+                Key,
+                Body: output,
+                ContentType: "image/webp",
+                CacheControl: "public, max-age=31536000, immutable",
+                IfNoneMatch: "*",
+              }),
+              { abortSignal: AbortSignal.timeout(15_000) }
+            );
+            return true;
+          });
+          if (written) stats.published++;
         } catch (error) {
           if (error.$metadata?.httpStatusCode !== 412) throw error;
         }
@@ -112,20 +127,24 @@ async function prepare(obj) {
 }
 
 let cursor = 0;
-await Promise.all(
-  Array.from({ length: 10 }, async () => {
-    while (cursor < sources.length) {
-      const obj = sources[cursor++];
-      try {
-        await prepare(obj);
-        stats.completed++;
-      } catch (error) {
-        stats.errors++;
-        console.error(obj.Key, error.name, error.$metadata?.httpStatusCode ?? error.message);
+try {
+  await Promise.all(
+    Array.from({ length: 10 }, async () => {
+      while (cursor < sources.length) {
+        const obj = sources[cursor++];
+        try {
+          await prepare(obj);
+          stats.completed++;
+        } catch (error) {
+          stats.errors++;
+          console.error(obj.Key, error.name, error.$metadata?.httpStatusCode ?? error.message);
+        }
+        if ((stats.completed + stats.errors) % 300 === 0) console.log(JSON.stringify(stats));
       }
-      if ((stats.completed + stats.errors) % 300 === 0) console.log(JSON.stringify(stats));
-    }
-  })
-);
+    })
+  );
+} finally {
+  await database?.end();
+}
 console.log(JSON.stringify({ upload, ...stats }));
 if (stats.errors) process.exitCode = 1;

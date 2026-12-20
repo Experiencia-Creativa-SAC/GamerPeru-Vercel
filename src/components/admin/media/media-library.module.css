@@ -132,11 +132,80 @@
 
 .item {
   display: grid;
+  position: relative;
   min-width: 0;
   align-content: start;
   background: var(--admin-panel);
   border: 1px solid var(--color-border-subtle);
   border-radius: 0.75rem;
+}
+
+.item[data-selected="true"] {
+  border-color: var(--admin-accent);
+  box-shadow: inset 0 0 0 1px var(--admin-accent);
+}
+
+.deleteCheckbox {
+  position: absolute;
+  z-index: 1;
+  inset: 0.7rem auto auto 0.7rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--admin-accent);
+}
+
+.deleteCheckbox:focus-visible,
+.management input:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.summary,
+.management {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0.65rem;
+  color: var(--color-text-muted);
+  background: var(--admin-panel);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.management label,
+.management button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.management input {
+  accent-color: var(--admin-accent);
+}
+
+.management button {
+  margin-inline-start: auto;
+}
+
+.browser .danger {
+  color: var(--admin-error-text, var(--color-text-primary));
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.deletionProblems {
+  padding: 0.75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0.65rem;
+  font-size: 0.875rem;
+}
+
+.deletionProblems p {
+  margin: 0;
 }
 
 .itemBody,

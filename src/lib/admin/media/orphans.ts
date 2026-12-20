@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { mediaAssets } from "@/db/schema";
-import { assignedMedia, assignedMediaId, libraryPublicAsset } from "./references";
+import { assignedMedia, assignedMediaId, reusableLibraryAsset } from "./references";
 
 /** Reports unused registered public assets after the grace period. It never removes them. */
 export async function listUnreferencedAssets(olderThanDays = 30) {
@@ -16,5 +16,5 @@ export async function listUnreferencedAssets(olderThanDays = 30) {
     })
     .from(mediaAssets)
     .leftJoin(assignedMedia, eq(assignedMediaId, mediaAssets.id))
-    .where(and(libraryPublicAsset, lt(mediaAssets.createdAt, cutoff), isNull(assignedMediaId)));
+    .where(and(reusableLibraryAsset, lt(mediaAssets.createdAt, cutoff), isNull(assignedMediaId)));
 }

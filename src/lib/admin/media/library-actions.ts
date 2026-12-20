@@ -5,14 +5,16 @@ import { requirePermission } from "@/lib/auth/rbac";
 import { mapDomainErrorToUi } from "@/lib/admin/catalog/error-mapping";
 import { revalidateStorefrontCatalog } from "@/lib/catalog/catalog-cache";
 import { attachLibraryImages } from "./library-attachment";
+import { deleteLibraryImages } from "./library-deletion";
 import {
   mediaAttachmentSchema,
+  mediaDeletionSchema,
   mediaListSchema,
   type MediaAttachmentInput,
   type MediaLibraryMode,
   type MediaListFilters,
 } from "./library-contract";
-import { readMediaLibrary, readMediaUsage } from "./library-reader";
+import { readMediaLibrary, readMediaLibrarySummary, readMediaUsage } from "./library-reader";
 
 export async function listMediaLibraryAction(input: MediaListFilters, mode?: MediaLibraryMode) {
   try {
@@ -34,6 +36,26 @@ export async function listMediaUsageAction(id: string, page: number) {
       .safeParse([id, page]);
     if (!parsed.success) return { ok: false as const, error: "La consulta de usos no es válida." };
     return { ok: true as const, data: await readMediaUsage(...parsed.data) };
+  } catch (error) {
+    return { ok: false as const, ...mapDomainErrorToUi(error) };
+  }
+}
+
+export async function readMediaLibrarySummaryAction() {
+  try {
+    await requirePermission("catalog:manage");
+    return { ok: true as const, data: await readMediaLibrarySummary() };
+  } catch (error) {
+    return { ok: false as const, ...mapDomainErrorToUi(error) };
+  }
+}
+
+export async function deleteLibraryImagesAction(ids: string[]) {
+  try {
+    const parsed = mediaDeletionSchema.safeParse(ids);
+    if (!parsed.success)
+      return { ok: false as const, error: "La selección de imágenes no es válida." };
+    return { ok: true as const, data: await deleteLibraryImages(parsed.data) };
   } catch (error) {
     return { ok: false as const, ...mapDomainErrorToUi(error) };
   }

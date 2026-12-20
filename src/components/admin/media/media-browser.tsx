@@ -2,13 +2,18 @@
 
 import Image from "next/image";
 import Link from "@/components/app-link";
-import { Grid2X2, ImageOff, List, Search } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Grid2X2, ImageOff, List, Search, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { reportObsoleteServerAction } from "@/components/action-version-recovery";
-import { listMediaLibraryAction, listMediaUsageAction } from "@/lib/admin/media/library-actions";
+import {
+  deleteLibraryImagesAction,
+  listMediaLibraryAction,
+  listMediaUsageAction,
+} from "@/lib/admin/media/library-actions";
 import {
   getMediaFormat,
   MEDIA_FORMATS,
+  type MediaDeletionResult,
   type MediaLibraryImage,
   type MediaLibraryMode,
   type MediaLibraryPage,
@@ -23,7 +28,7 @@ const uploadedDate = new Intl.DateTimeFormat("es-PE", {
   timeZone: "America/Lima",
 });
 
-function imageSize(bytes: number) {
+export function formatMediaSize(bytes: number) {
   if (bytes >= 1024 * 1024) return fileSize.format(bytes / (1024 * 1024)) + " MB";
   if (bytes >= 1024) return fileSize.format(bytes / 1024) + " KB";
   return bytes + " B";
@@ -85,6 +90,19 @@ function usageLabel(item: MediaUsage): string {
   }
 }
 
+function UsageItems({ items }: { items: MediaUsage[] }) {
+  return (
+    <ul>
+      {items.map((item) => (
+        <li key={item.ownerId + "-" + item.placement + "-" + item.variantId}>
+          <Link href={usageLink(item)}>{item.name}</Link>
+          <span>{usageLabel(item)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function UsageList({ assetId }: { assetId: string }) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ items: MediaUsage[]; hasNext: boolean } | null>(null);
@@ -116,16 +134,7 @@ function UsageList({ assetId }: { assetId: string }) {
   return (
     <div className={styles.usage}>
       {result.items.length === 0 && <p>Sin usos registrados.</p>}
-      {result.items.length > 0 && (
-        <ul>
-          {result.items.map((item) => (
-            <li key={item.ownerId + "-" + item.placement + "-" + item.variantId}>
-              <Link href={usageLink(item)}>{item.name}</Link>
-              <span>{usageLabel(item)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {result.items.length > 0 && <UsageItems items={result.items} />}
       {(result.hasNext || page > 1) && (
         <div className={styles.pager} aria-label="Paginación de usos">
           <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>
@@ -165,6 +174,41 @@ function ImageDetails({ image }: { image: MediaLibraryImage }) {
   );
 }
 
+function DeletionProblem({ result, name }: { result: MediaDeletionResult; name: string }) {
+  const [allUsages, setAllUsages] = useState(false);
+  if (result.status === "blocked") {
+    return (
+      <li className={styles.usage}>
+        <strong>{name}</strong> sigue en uso.
+        {allUsages ? <UsageList assetId={result.id} /> : <UsageItems items={result.usages} />}
+        {result.hasMoreUsages && !allUsages && (
+          <button type="button" onClick={() => setAllUsages(true)}>
+            Ver todos los usos
+          </button>
+        )}
+      </li>
+    );
+  }
+  if (result.status === "retry") {
+    return (
+      <li>
+        <strong>{name}</strong>
+        {" · "}
+        {result.reason === "upload"
+          ? "Subida reciente. Puedes eliminarla después del " +
+            new Date(result.retryAfter).toLocaleString("es-PE", { timeZone: "America/Lima" }) +
+            " (Lima)."
+          : "La eliminación no se confirmó. Puedes reintentarla desde Multimedia."}
+      </li>
+    );
+  }
+  return (
+    <li>
+      <strong>{name}</strong> ya no está disponible para eliminar.
+    </li>
+  );
+}
+
 interface MediaBrowserProps {
   initial?: MediaLibraryPage;
   mode?: MediaLibraryMode;
@@ -173,6 +217,7 @@ interface MediaBrowserProps {
   single?: boolean;
   onToggle?: (id: string) => void;
   busy?: boolean;
+  onStorageChanged?: () => Promise<void>;
 }
 
 export function MediaBrowser({
@@ -183,12 +228,25 @@ export function MediaBrowser({
   single = false,
   onToggle,
   busy = false,
+  onStorageChanged,
 }: MediaBrowserProps) {
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [filters, setFilters] = useState<MediaListFilters>({ page: 1 });
   const [page, setPage] = useState<MediaLibraryPage | undefined>(initial);
   const [pending, setPending] = useState(!initial);
   const [error, setError] = useState("");
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const [deletion, setDeletion] = useState<{
+    items: MediaDeletionResult[];
+    names: Map<string, string>;
+  } | null>(null);
+  const confirmDialog = useRef<HTMLDialogElement>(null);
+  const deleteInFlight = useRef(false);
+  const confirmTitle = useId();
+  const confirmText = useId();
+  const manage = Boolean(onStorageChanged && !mode);
+  const unavailableControls = pending || busy || deleting;
 
   useEffect(() => {
     if (initial) return;
@@ -212,14 +270,22 @@ export function MediaBrowser({
     };
   }, [initial, mode]);
 
-  const load = async (next: MediaListFilters) => {
+  const load = async (next: MediaListFilters, afterDeletion = false) => {
     setPending(true);
     setError("");
     try {
-      const result = await listMediaLibraryAction(next, mode);
+      let result = await listMediaLibraryAction(next, mode);
+      if (afterDeletion && result.ok && !result.data.images.length && (next.page ?? 1) > 1) {
+        next = { ...next, page: (next.page ?? 1) - 1 };
+        result = await listMediaLibraryAction(next, mode);
+      }
       if (result.ok) {
         setFilters(next);
         setPage(result.data);
+        if (!afterDeletion) {
+          setDeleteIds([]);
+          setDeletion(null);
+        }
       } else setError(result.error);
     } catch (error) {
       if (!reportObsoleteServerAction(error)) setError("No se pudieron cargar las imágenes.");
@@ -228,9 +294,35 @@ export function MediaBrowser({
     }
   };
 
+  const confirmDeletion = async () => {
+    if (deleteInFlight.current || unavailableControls || !deleteIds.length || !onStorageChanged)
+      return;
+    const ids = deleteIds;
+    const names = new Map(page?.images.map((image) => [image.id, image.name]));
+    confirmDialog.current?.close();
+    deleteInFlight.current = true;
+    setDeleting(true);
+    setError("");
+    setDeletion(null);
+    try {
+      const result = await deleteLibraryImagesAction(ids);
+      if (result.ok) {
+        setDeletion({ items: result.data, names });
+        setDeleteIds(result.data.filter((item) => item.status === "retry").map((item) => item.id));
+        await Promise.all([load(filters, true), onStorageChanged()]);
+      } else setError(result.error);
+    } catch (error) {
+      if (!reportObsoleteServerAction(error))
+        setError("No se pudo confirmar el resultado. Revisa la biblioteca antes de reintentar.");
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(false);
+    }
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || busy) return;
+    if (unavailableControls) return;
     const values = new FormData(event.currentTarget);
     const read = (key: string) => String(values.get(key) ?? "");
     void load({
@@ -245,6 +337,14 @@ export function MediaBrowser({
   };
 
   const currentPage = filters.page ?? 1;
+  const deletedCount =
+    deletion?.items.filter((item) => ["deleted", "already-deleted"].includes(item.status)).length ??
+    0;
+  const problems = deletion?.items.filter(
+    (item) => item.status === "blocked" || item.status === "retry" || item.status === "unavailable"
+  );
+  const pageIds = page?.images.map((image) => image.id) ?? [];
+  const allChecked = pageIds.length > 0 && pageIds.every((id) => deleteIds.includes(id));
   return (
     <div className={styles.browser}>
       <form className={styles.filters} onSubmit={submit}>
@@ -272,6 +372,7 @@ export function MediaBrowser({
                 <option value="">Todos</option>
                 <option value="assigned">Con usos registrados</option>
                 <option value="unassigned">Sin usos registrados</option>
+                <option value="pending">Eliminación pendiente</option>
               </select>
             </label>
             <label>
@@ -292,7 +393,7 @@ export function MediaBrowser({
             </label>
           </>
         )}
-        <button type="submit" className={styles.searchButton} disabled={pending || busy}>
+        <button type="submit" className={styles.searchButton} disabled={unavailableControls}>
           <Search size={16} aria-hidden="true" />
           {mode ? "Buscar" : "Aplicar filtros"}
         </button>
@@ -317,6 +418,74 @@ export function MediaBrowser({
           </div>
         )}
       </form>
+      {manage && (
+        <>
+          <div className={styles.management}>
+            <label>
+              <input
+                type="checkbox"
+                checked={allChecked}
+                disabled={unavailableControls || !pageIds.length}
+                onChange={() => setDeleteIds(allChecked ? [] : pageIds)}
+              />
+              Seleccionar esta página
+            </label>
+            <span role="status">{deleteIds.length} seleccionadas</span>
+            <button
+              type="button"
+              className={styles.danger}
+              disabled={unavailableControls || !deleteIds.length}
+              onClick={() => confirmDialog.current?.showModal()}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {deleting ? "Eliminando…" : "Eliminar selección"}
+            </button>
+          </div>
+          <dialog
+            ref={confirmDialog}
+            className={styles.dialog}
+            aria-labelledby={confirmTitle}
+            aria-describedby={confirmText}
+          >
+            <h2 id={confirmTitle}>Eliminar imágenes</h2>
+            <p id={confirmText}>
+              Seleccionaste {deleteIds.length} {deleteIds.length === 1 ? "imagen" : "imágenes"}. Las
+              imágenes sin usos se eliminarán permanentemente. Las que estén en uso se conservarán.
+            </p>
+            <form method="dialog" className={styles.selectionFooter}>
+              <button type="submit" autoFocus>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={styles.danger}
+                onClick={() => void confirmDeletion()}
+              >
+                Eliminar permanentemente
+              </button>
+            </form>
+          </dialog>
+          {deletedCount > 0 && (
+            <p role="status">
+              {deletedCount} {deletedCount === 1 ? "imagen eliminada" : "imágenes eliminadas"}.
+            </p>
+          )}
+          {problems?.length && deletion ? (
+            <section className={styles.deletionProblems} aria-label="Imágenes que no se eliminaron">
+              <p role="alert">Algunas imágenes requieren revisión.</p>
+              <ul>
+                {problems.map((result) => (
+                  <DeletionProblem
+                    key={result.id}
+                    result={result}
+                    name={deletion.names.get(result.id) ?? "Imagen"}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
       <div className={styles.status} aria-live="polite">
         {pending
           ? "Cargando imágenes…"
@@ -343,7 +512,7 @@ export function MediaBrowser({
             <span className={styles.metadata}>
               <strong title={image.name}>{image.name}</strong>
               <span>
-                {getMediaFormat(image.mimeType)} · {imageSize(image.size)} ·{" "}
+                {getMediaFormat(image.mimeType)} · {formatMediaSize(image.size)} ·{" "}
                 {image.width && image.height
                   ? image.width + " × " + image.height + " px"
                   : "Dimensiones sin registrar"}
@@ -351,7 +520,11 @@ export function MediaBrowser({
               {!mode && (
                 <span>
                   {uploadedDate.format(new Date(image.createdAt))} ·{" "}
-                  {image.assigned ? "Con usos registrados" : "Sin usos registrados"}
+                  {image.deletionPending
+                    ? "Eliminación pendiente"
+                    : image.assigned
+                      ? "Con usos registrados"
+                      : "Sin usos registrados"}
                 </span>
               )}
               {mode && unavailable && (
@@ -360,7 +533,11 @@ export function MediaBrowser({
             </span>
           );
           return (
-            <li key={image.id} className={styles.item}>
+            <li
+              key={image.id}
+              className={styles.item}
+              data-selected={manage && deleteIds.includes(image.id)}
+            >
               {onToggle ? (
                 <label className={styles.choice} data-selected={checked}>
                   <Thumbnail image={image} />
@@ -378,6 +555,22 @@ export function MediaBrowser({
                 </label>
               ) : (
                 <>
+                  {manage && (
+                    <input
+                      type="checkbox"
+                      className={styles.deleteCheckbox}
+                      aria-label={"Seleccionar " + image.name}
+                      disabled={unavailableControls}
+                      checked={deleteIds.includes(image.id)}
+                      onChange={() =>
+                        setDeleteIds((current) =>
+                          current.includes(image.id)
+                            ? current.filter((id) => id !== image.id)
+                            : [...current, image.id]
+                        )
+                      }
+                    />
+                  )}
                   <div className={styles.itemBody}>
                     <Thumbnail image={image} />
                     {title}
@@ -393,7 +586,7 @@ export function MediaBrowser({
         <nav aria-label="Paginación de imágenes" className={styles.pager}>
           <button
             type="button"
-            disabled={currentPage === 1 || pending || busy}
+            disabled={currentPage === 1 || unavailableControls}
             onClick={() => void load({ ...filters, page: currentPage - 1 })}
           >
             Anterior
@@ -401,7 +594,7 @@ export function MediaBrowser({
           <span>Página {currentPage}</span>
           <button
             type="button"
-            disabled={!page?.hasNext || pending || busy}
+            disabled={!page?.hasNext || unavailableControls}
             onClick={() => void load({ ...filters, page: currentPage + 1 })}
           >
             Siguiente

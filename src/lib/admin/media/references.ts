@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { mediaAssets, paymentInstructionVersions, paymentSubmissions } from "@/db/schema";
 /** Exclude payment files even if an older record has an inconsistent security class. */
 export const libraryPublicAsset = and(
@@ -13,6 +13,10 @@ export const libraryPublicAsset = and(
     SELECT 1 FROM ${paymentSubmissions}
     WHERE ${paymentSubmissions.proofMediaId} = ${mediaAssets.id}
   )`
+);
+export const reusableLibraryAsset = and(
+  libraryPublicAsset,
+  isNull(mediaAssets.deletionRequestedAt)
 );
 
 /**
@@ -40,25 +44,19 @@ export const mediaReferences = sql`
   UNION ALL
   SELECT a.id, 'HOME', h.id, NULL::uuid
     FROM home_sections h
-    CROSS JOIN LATERAL jsonb_path_query(
-      h.content,
-      'lax $.** ? (@.type() == "object").keyvalue() ? (@.key == "mediaAssetId" || @.key == "posterAssetId" || @.key == "videoAssetId").value ? (@.type() == "string")'
-    ) AS asset(value)
-    JOIN media_assets a ON a.id::text = lower(asset.value #>> '{}')
+    CROSS JOIN LATERAL media_document_references(h.content, 'home') AS asset(id)
+    JOIN media_assets a ON a.id::text = lower(asset.id)
   UNION ALL
   SELECT a.id, 'REVIEW', r.product_id, NULL::uuid
     FROM product_reviews r
-    CROSS JOIN LATERAL jsonb_array_elements_text(r.photo_asset_ids) AS photo(id)
+    CROSS JOIN LATERAL media_document_references(r.photo_asset_ids, 'review') AS photo(id)
     JOIN media_assets a ON a.id::text = lower(photo.id)
   UNION ALL
   SELECT a.id, CASE WHEN revision.status = 'ARCHIVED' THEN 'STORY_HISTORY' ELSE 'STORY' END,
          revision.product_id, NULL::uuid
     FROM product_story_revisions revision
-    CROSS JOIN LATERAL jsonb_path_query(
-      revision.blocks,
-      'lax $[*].payload.** ? (@.type() == "object").keyvalue() ? (@.key == "mediaKey" || @.key == "posterKey" || @.key == "blueprintMediaKey" || @.key == "videoKey").value ? (@.type() == "string")'
-    ) AS asset(value)
-    JOIN media_assets a ON a.object_key = (asset.value #>> '{}')
+    CROSS JOIN LATERAL media_document_references(revision.blocks, 'story') AS asset(key)
+    JOIN media_assets a ON a.object_key = asset.key
   UNION ALL
   SELECT a.id, 'VARIANT_THUMBNAIL', p.id, v.id
     FROM products p
@@ -66,7 +64,7 @@ export const mediaReferences = sql`
       CASE WHEN jsonb_typeof(p.pdp_config->'variants') = 'object'
         THEN p.pdp_config->'variants' ELSE '{}'::jsonb END
     ) AS presentation(variant, config)
-    JOIN product_variants v ON v.id::text = lower(presentation.variant) AND v.product_id = p.id
+    LEFT JOIN product_variants v ON v.id::text = lower(presentation.variant) AND v.product_id = p.id
     JOIN media_assets a ON a.id::text = lower(presentation.config->>'mediaAssetId')
 `;
 

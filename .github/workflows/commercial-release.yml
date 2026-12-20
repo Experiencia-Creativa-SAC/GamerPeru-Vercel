@@ -69,7 +69,7 @@ jobs:
           CREATE ROLE service_role NOLOGIN;
           SQL
 
-      - name: Run migrations and Next.js Build
+      - name: Run migrations, media deletion integration tests and Next.js Build
         env:
           TEST_DB_CONTAINER: ${{ steps.test-db.outputs.container }}
         run: |
@@ -82,7 +82,12 @@ jobs:
             --env NEXT_PUBLIC_CDN_URL=http://localhost:3000/media \
             --env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
             --env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci_placeholder_key \
-            --env CI=true node:24-bookworm sh -ec 'corepack enable pnpm; pnpm db:migrate; pnpm build'
+            --env CI=true node:24-bookworm sh -ec '
+              corepack enable pnpm
+              pnpm db:migrate
+              pnpm test:admin:live tests/admin-integration/media-library-deletion.test.ts
+              pnpm build
+            '
 
       - name: Stop the test database
         if: always() && steps.test-db.outputs.container != ''

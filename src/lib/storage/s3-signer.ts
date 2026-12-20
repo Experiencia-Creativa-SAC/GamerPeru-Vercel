@@ -164,7 +164,8 @@ export class S3Signer {
   async delete(p: { bucket: string; key: string }): Promise<void> {
     await withStorageDeadline(async (signal) => {
       const response = await this.send(p, { method: "DELETE" }, signal);
-      if (response.ok) discardBody(response.body);
+      if (!response.ok) throw new Error("R2 no confirmó la eliminación del objeto.");
+      discardBody(response.body);
     });
   }
 }
