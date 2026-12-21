@@ -31,6 +31,9 @@ const jetBrainsMono = localFont({
 export const metadata: Metadata = {
   title: APP_CONFIG.publicTitle,
   description: APP_CONFIG.publicDescription,
+  appleWebApp: { capable: true, title: APP_CONFIG.name },
+  // Next emits the standard meta tag. Older iOS also uses the Apple-prefixed form.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export default function RootLayout({

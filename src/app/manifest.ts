@@ -1,16 +1,27 @@
 import type { MetadataRoute } from "next";
 import { APP_CONFIG } from "@/config/app";
 
-/** Name and GP icon when the store is added to a phone's home screen. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: APP_CONFIG.publicTitle,
-    short_name: "Gamer Perú",
+    id: "/",
+    name: APP_CONFIG.name,
+    short_name: APP_CONFIG.name,
     description: APP_CONFIG.publicDescription,
+    lang: APP_CONFIG.defaultLocale,
     start_url: "/",
-    display: "browser",
+    scope: "/",
+    display: "standalone",
     background_color: "#000000",
     theme_color: "#000000",
-    icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any" }],
+    icons: [
+      { src: "/icons/pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      {
+        src: "/icons/pwa-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+    ],
   };
 }
