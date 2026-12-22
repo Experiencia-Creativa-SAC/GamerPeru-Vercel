@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Check } from "lucide-react";
 import { getCachedProduct, getCachedStoryRelatedProducts } from "@/lib/catalog/cached-queries";
 import { buildProductMetadata } from "@/lib/catalog/pdp-seo";
 import {
@@ -12,7 +13,11 @@ import {
 import { PdpReviews } from "@/components/product-detail/pdp-reviews";
 import { PDP_SPEC_GRID_LIMIT } from "@/components/product-detail/pdp-spec-grid";
 import { PdpTechnicalDetails } from "@/components/product-detail/pdp-technical-details";
-import { EMPTY_PRODUCT_PDP_CONFIG, projectPdpVariants } from "@/lib/catalog/product-pdp-config";
+import {
+  EMPTY_PRODUCT_PDP_CONFIG,
+  hasPdpRecommendationContent,
+  projectPdpVariants,
+} from "@/lib/catalog/product-pdp-config";
 import { buildMousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
 import { MOUSE_SPEC_CATEGORY } from "@/lib/catalog/mouse-specifications";
 import { getPreviewExtras } from "@/components/product-detail/pdp-preview-extras";
@@ -58,6 +63,8 @@ export default async function ProductDetailPage({
 
   const description = product.description?.trim();
   const pdpConfig = product.pdpConfig ?? EMPTY_PRODUCT_PDP_CONFIG;
+  const recommendation = pdpConfig.recommendation;
+  const showRecommendation = recommendation.enabled && hasPdpRecommendationContent(recommendation);
   const { reviews, summary: reviewSummary } = await getApprovedProductReviews(product.id);
 
   // Narrow Client Component projection: strictly excludes specifications and story
@@ -147,13 +154,37 @@ export default async function ProductDetailPage({
         />
       </div>
 
-      {description && (
-        <section className={styles.pageWrapper} aria-labelledby="product-description-heading">
-          <h2 id="product-description-heading" className={styles.descriptionTitle}>
-            Descripción del producto
-          </h2>
-          <p className={styles.descriptionText}>{description}</p>
-        </section>
+      {(Boolean(description) || showRecommendation) && (
+        <div className={styles.pageWrapper}>
+          <div className={description && showRecommendation ? styles.productOverview : undefined}>
+            {description && (
+              <section aria-labelledby="product-description-heading">
+                <h2 id="product-description-heading" className={styles.descriptionTitle}>
+                  Descripción del producto
+                </h2>
+                <p className={styles.descriptionText}>{description}</p>
+              </section>
+            )}
+            {showRecommendation && (
+              <section
+                className={styles.recommendation}
+                aria-labelledby="product-recommendation-heading"
+              >
+                <h2 id="product-recommendation-heading">Recomendación Gamer Perú</h2>
+                <h3>{recommendation.heading}</h3>
+                {recommendation.intro && <p>{recommendation.intro}</p>}
+                <ul role="list">
+                  {recommendation.points.map((point, index) => (
+                    <li key={index}>
+                      <Check size={18} aria-hidden="true" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
       )}
 
       {pdpConfig.contentSections.map((section) =>

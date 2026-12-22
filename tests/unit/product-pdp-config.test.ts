@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   formatDimensions,
   formatHandRange,
+  hasPdpRecommendationContent,
   parseProductPdpConfig,
   projectPdpVariants,
   buildPdpEditorConfig,
@@ -42,6 +43,35 @@ describe("Configuración compatible de la PDP", () => {
     expect(parsed.rating.enabled).toBe(false);
     expect(parsed.gift.title).toBe("Grip de regalo");
     expect(productPdpConfigSchema.safeParse({ rating: { average: 8 } }).success).toBe(false);
+  });
+  it("normaliza la recomendación y conserva el orden de los puntos", () => {
+    expect(parseProductPdpConfig({}).recommendation.enabled).toBe(false);
+    const config = productPdpConfigSchema.parse({
+      recommendation: {
+        enabled: true,
+        heading: " Uso ideal ",
+        points: [" Segundo ", " ", "Primero"],
+      },
+    });
+    expect(config.recommendation).toEqual({
+      enabled: true,
+      heading: "Uso ideal",
+      intro: "",
+      points: ["Segundo", "Primero"],
+    });
+    expect(hasPdpRecommendationContent(config.recommendation)).toBe(true);
+    expect(hasPdpRecommendationContent({ ...config.recommendation, heading: " " })).toBe(false);
+    expect(hasPdpRecommendationContent({ ...config.recommendation, points: [" "] })).toBe(false);
+  });
+  it("descarta una recomendación histórica inválida sin afectar otros bloques", () => {
+    const recommendation = { enabled: true, heading: "Uso ideal", points: ["a".repeat(181)] };
+    expect(productPdpConfigSchema.safeParse({ recommendation }).success).toBe(false);
+    const parsed = parseProductPdpConfig({
+      recommendation,
+      gift: { enabled: true, title: "Regalo" },
+    });
+    expect(parsed.recommendation.enabled).toBe(false);
+    expect(parsed.gift.title).toBe("Regalo");
   });
   it("rechaza URLs ejecutables, con credenciales y reseñas fraccionarias", () => {
     for (const manualUrl of [

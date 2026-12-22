@@ -51,7 +51,8 @@
   min-width: 0;
 }
 .field input,
-.field select {
+.field select,
+.field textarea {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -62,6 +63,16 @@
   font: inherit;
   color: var(--color-text-primary, #18181b);
   background: var(--color-surface-card, #fff);
+}
+.field textarea {
+  height: auto;
+  resize: vertical;
+}
+.pointActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 .grid {
   display: grid;
@@ -127,7 +138,7 @@
   padding: 8px;
   flex-shrink: 0;
 }
-:is(.root, .embedded) :is(button, input, select, summary):focus-visible {
+:is(.root, .embedded) :is(button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--color-text-primary, #18181b);
   outline-offset: 3px;
 }
