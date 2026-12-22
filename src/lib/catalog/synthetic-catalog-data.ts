@@ -1018,7 +1018,12 @@ export function buildSyntheticProductDetail(
     name: p.name,
     slug: p.slug,
     subtitle: p.subtitle,
-    description: `Descripción completa de ingeniería y rendimiento para ${p.name}.`,
+    description:
+      p.slug === "mouse-pro-mod-01"
+        ? "Descripción de prueba del mouse.\nSegunda línea.\n\nSegundo párrafo."
+        : p.slug === "mouse-pro-mod-02"
+          ? " \n\t "
+          : `Descripción completa de ingeniería y rendimiento para ${p.name}.`,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt ?? p.createdAt,
     brand: {

@@ -56,6 +56,7 @@ export default async function ProductDetailPage({
     notFound();
   }
 
+  const description = product.description?.trim();
   const pdpConfig = product.pdpConfig ?? EMPTY_PRODUCT_PDP_CONFIG;
   const { reviews, summary: reviewSummary } = await getApprovedProductReviews(product.id);
 
@@ -145,6 +146,15 @@ export default async function ProductDetailPage({
           }
         />
       </div>
+
+      {description && (
+        <section className={styles.pageWrapper} aria-labelledby="product-description-heading">
+          <h2 id="product-description-heading" className={styles.descriptionTitle}>
+            Descripción del producto
+          </h2>
+          <p className={styles.descriptionText}>{description}</p>
+        </section>
+      )}
 
       {pdpConfig.contentSections.map((section) =>
         section === "reviews" ? (

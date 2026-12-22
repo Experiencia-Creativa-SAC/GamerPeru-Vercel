@@ -15,19 +15,19 @@ export function normalizeSeoText(text: string, maxLength = 160): string {
   return collapsed.slice(0, maxLength).trimEnd();
 }
 
-/**
- * Resolves the deterministic metadata description for a product.
- * Precedence:
- * 1. Non-empty product.subtitle
- * 2. Non-empty product.description
- * 3. Neutral deterministic fallback
- */
-export function resolveProductDescription(product: ProductDetailEntity): string {
-  if (product.subtitle?.trim()) {
-    return normalizeSeoText(product.subtitle);
+function resolveVisibleProductDescription(product: ProductDetailEntity): string | undefined {
+  const description = product.description?.trim();
+  if (description) {
+    return description;
   }
-  if (product.description?.trim()) {
-    return normalizeSeoText(product.description);
+  return product.subtitle?.trim();
+}
+
+/** Uses the public description first, then the subtitle shown in the commercial panel. */
+export function resolveProductDescription(product: ProductDetailEntity): string {
+  const description = resolveVisibleProductDescription(product);
+  if (description) {
+    return normalizeSeoText(description);
   }
   const fallback = `Conoce ${product.name} de ${product.brand.name} en Gamer Perú. Revisa sus características, variantes y precio en soles.`;
   return normalizeSeoText(fallback);
@@ -143,7 +143,7 @@ export function buildProductStructuredData(
   rating?: { average: number | null; count: number }
 ): Record<string, unknown> | null {
   const canonicalUrl = `https://${APP_CONFIG.canonicalHost}/productos/${product.slug}`;
-  const description = resolveProductDescription(product);
+  const description = resolveVisibleProductDescription(product);
   const socialImage = resolveProductSocialImage(product);
 
   // 1. Offer resolution: Single Offer if all active variants share same price; omit offers if variable
@@ -164,7 +164,7 @@ export function buildProductStructuredData(
   const productNode: Record<string, unknown> = {
     "@type": "Product",
     name: product.name,
-    description,
+    ...(description ? { description } : {}),
     url: canonicalUrl,
     brand: {
       "@type": "Brand",

@@ -201,7 +201,10 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
 
     // Description meta
     const metaDescription = page.locator('meta[name="description"]');
-    await expect(metaDescription).toHaveAttribute("content", "Edición de Rendimiento QA 01");
+    await expect(metaDescription).toHaveAttribute(
+      "content",
+      "Descripción de prueba del mouse. Segunda línea. Segundo párrafo."
+    );
 
     // OpenGraph meta tags
     const ogTitle = page.locator('meta[property="og:title"]');
@@ -218,6 +221,60 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
 
     const ogLocale = page.locator('meta[property="og:locale"]');
     await expect(ogLocale).toHaveAttribute("content", "es_PE");
+  });
+
+  test("renders product descriptions in the initial document", async ({ browser, baseURL }) => {
+    test.setTimeout(60_000);
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport, baseURL });
+      try {
+        const page = await context.newPage();
+        await installGp014MediaFixtures(page);
+        const region = page.getByRole("region", { name: "Descripción del producto" });
+        for (const [slug, text] of [
+          [
+            "mouse-pro-mod-01",
+            "Descripción de prueba del mouse.\nSegunda línea.\n\nSegundo párrafo.",
+          ],
+          ["teclado-qa-01", "Descripción completa de ingeniería y rendimiento para Teclado QA 01."],
+        ]) {
+          const response = await page.goto("/productos/" + slug, { waitUntil: "domcontentloaded" });
+          expect(response?.status()).toBe(200);
+          await expect(region).toBeVisible();
+          const order = await region.evaluate((description) => {
+            const commerce = document.querySelector('[data-testid="product-commerce-panel"]');
+            const story = document.querySelector('[data-testid="product-story-section"]');
+            return Boolean(
+              commerce &&
+              story &&
+              commerce.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING &&
+              description.compareDocumentPosition(story) & Node.DOCUMENT_POSITION_FOLLOWING
+            );
+          });
+          expect(order).toBe(true);
+          expect(await region.locator("p").textContent()).toBe(text);
+          await expect(region.locator("p")).toHaveCSS("white-space", "pre-line");
+          const schema = JSON.parse(
+            (await page.locator('script[type="application/ld+json"]').textContent()) ?? "{}"
+          );
+          expect(
+            schema["@graph"].find((node: { "@type": string }) => node["@type"] === "Product")
+              .description
+          ).toBe(text);
+        }
+        await page.goto("/productos/mouse-pro-mod-02", { waitUntil: "domcontentloaded" });
+        await expect(region).toHaveCount(0);
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+          "content",
+          "Edición de Rendimiento QA 02"
+        );
+      } finally {
+        await context.close();
+      }
+    }
   });
 
   test("J: renders valid Schema.org JSON-LD @graph with Product, BreadcrumbList, and FAQPage", async ({

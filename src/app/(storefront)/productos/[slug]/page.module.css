@@ -49,3 +49,18 @@
     padding-right: var(--gutter-desktop-wide);
   }
 }
+
+.descriptionTitle {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+}
+
+.descriptionText {
+  max-width: 75ch;
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

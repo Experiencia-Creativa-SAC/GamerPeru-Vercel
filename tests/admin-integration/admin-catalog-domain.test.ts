@@ -2166,6 +2166,35 @@ describe("GP-024 / CHK1 — Admin Catalog Domain & Mutation Engine Live Integrat
       );
     }
 
+    it.each(["catWithSchema", "catNoSchema"] as const)(
+      "persists a multiline description and clears it in %s",
+      async (category) => {
+        const options = { authContext: authAdminCatalog };
+        const product = await createProduct(
+          {
+            name: "Producto con descripción de prueba",
+            slug: `gp024-description-${category.toLowerCase()}`,
+            brandId: fixtureIds.brandPublished,
+            categoryId: fixtureIds[category],
+          },
+          options
+        );
+        const description = "Primer párrafo.\nOtra línea.\n\nSegundo párrafo.";
+        const updated = await updateProduct(
+          { productId: product.id, expectedUpdatedAt: product.updatedAt, description },
+          options
+        );
+        expect((await getAdminProductDetail(product.id, options))?.product.description).toBe(
+          description
+        );
+        await updateProduct(
+          { productId: product.id, expectedUpdatedAt: updated.updatedAt, description: null },
+          options
+        );
+        expect((await getAdminProductDetail(product.id, options))?.product.description).toBeNull();
+      }
+    );
+
     async function commitReplayFixture(label: string) {
       const product = await createUpdateReplayProduct(label);
       const mutationRequestId = `gp025-update-${label}-${productSequence}`;
