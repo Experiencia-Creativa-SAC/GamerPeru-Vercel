@@ -189,8 +189,12 @@ export function ProductPdpFields({
   const updateRecommendation = (patch: Partial<typeof recommendation>) =>
     onChange({ ...value, recommendation: { ...recommendation, ...patch } });
   const movePoint = (index: number, destination: number) => {
+    const point = points[index];
+    const neighbor = points[destination];
+    if (point === undefined || neighbor === undefined) return;
     const reordered = [...points];
-    [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+    reordered[index] = neighbor;
+    reordered[destination] = point;
     updateRecommendation({ points: reordered });
   };
   const updateSize = (index: number, patch: Partial<PdpSize>) =>
