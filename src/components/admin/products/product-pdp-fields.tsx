@@ -2,10 +2,14 @@
 
 import Image from "next/image";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Search, Trash2 } from "lucide-react";
 import { searchPdpAccessoriesAction } from "@/lib/admin/catalog/pdp-actions";
 import { formatCurrency } from "@/lib/utils/currency";
-import type { ProductPdpConfig, PdpSize } from "@/lib/catalog/product-pdp-config";
+import {
+  PDP_RECOMMENDATION_LIMITS,
+  type ProductPdpConfig,
+  type PdpSize,
+} from "@/lib/catalog/product-pdp-config";
 import type { ProductPdpAccessory } from "@/lib/catalog/product-detail-types";
 import styles from "./product-pdp-fields.module.css";
 
@@ -19,6 +23,7 @@ type Media = {
 export type ProductPdpFieldsSection =
   | "rating"
   | "gift"
+  | "recommendation"
   | "variants"
   | "accessories"
   | "sizeGuide"
@@ -72,6 +77,7 @@ function Field({
   min,
   max,
   step,
+  maxLength = type === "url" ? 500 : 300,
 }: {
   label: string;
   value: string | number | null;
@@ -80,6 +86,7 @@ function Field({
   min?: number;
   max?: number;
   step?: string;
+  maxLength?: number;
 }) {
   return (
     <label className={styles.field}>
@@ -91,7 +98,7 @@ function Field({
         min={min}
         max={max}
         step={step}
-        maxLength={type === "url" ? 500 : 300}
+        maxLength={maxLength}
       />
     </label>
   );
@@ -177,6 +184,19 @@ export function ProductPdpFields({
   useEffect(() => {
     onAccessoryOptions?.(options);
   }, [options, onAccessoryOptions]);
+  const recommendation = value.recommendation;
+  const { points } = recommendation;
+  const updateRecommendation = (patch: Partial<typeof recommendation>) =>
+    onChange({ ...value, recommendation: { ...recommendation, ...patch } });
+  const movePoint = (index: number, destination: number) => {
+    const point = points[index];
+    const neighbor = points[destination];
+    if (point === undefined || neighbor === undefined) return;
+    const reordered = [...points];
+    reordered[index] = neighbor;
+    reordered[destination] = point;
+    updateRecommendation({ points: reordered });
+  };
   const updateSize = (index: number, patch: Partial<PdpSize>) =>
     onChange({
       ...value,
@@ -259,6 +279,77 @@ export function ProductPdpFields({
             />
           </div>
         </FieldsSection>
+        <FieldsSection section="recommendation" title="Recomendación Gamer Perú">
+          <Toggle
+            label="Mostrar Recomendación Gamer Perú"
+            checked={recommendation.enabled}
+            onChange={(enabled) => updateRecommendation({ enabled })}
+          />
+          <Field
+            label="Encabezado secundario"
+            value={recommendation.heading}
+            maxLength={PDP_RECOMMENDATION_LIMITS.heading}
+            onChange={(heading) => updateRecommendation({ heading })}
+          />
+          <label className={styles.field}>
+            <span>Introducción (opcional)</span>
+            <textarea
+              rows={3}
+              maxLength={PDP_RECOMMENDATION_LIMITS.intro}
+              value={recommendation.intro}
+              onChange={(event) => updateRecommendation({ intro: event.target.value })}
+            />
+          </label>
+          {points.map((point, index) => (
+            <fieldset className={styles.row} key={index}>
+              <legend>Punto {index + 1}</legend>
+              <Field
+                label="Recomendación"
+                value={point}
+                maxLength={PDP_RECOMMENDATION_LIMITS.point}
+                onChange={(text) =>
+                  updateRecommendation({
+                    points: points.map((item, row) => (row === index ? text : item)),
+                  })
+                }
+              />
+              <div className={styles.pointActions}>
+                <button
+                  type="button"
+                  aria-label={`Subir punto ${index + 1}`}
+                  disabled={index === 0}
+                  onClick={() => movePoint(index, index - 1)}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Bajar punto ${index + 1}`}
+                  disabled={index === points.length - 1}
+                  onClick={() => movePoint(index, index + 1)}
+                >
+                  <ArrowDown size={16} aria-hidden="true" />
+                </button>
+                <Remove
+                  label={`Eliminar punto ${index + 1}`}
+                  onClick={() =>
+                    updateRecommendation({ points: points.filter((_, row) => row !== index) })
+                  }
+                />
+              </div>
+            </fieldset>
+          ))}
+          <div>
+            <button
+              type="button"
+              disabled={points.length >= PDP_RECOMMENDATION_LIMITS.points}
+              onClick={() => updateRecommendation({ points: [...points, ""] })}
+            >
+              <Plus size={15} aria-hidden="true" /> Añadir punto
+            </button>
+          </div>
+        </FieldsSection>
+
         <FieldsSection section="gift" title="Regalo con tu compra">
           <Toggle
             label="Activar banner de regalo por compra"

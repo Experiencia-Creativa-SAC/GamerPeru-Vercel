@@ -29,6 +29,7 @@ import type { ProductPdpAccessory } from "@/lib/catalog/product-detail-types";
 import {
   buildPdpEditorConfig,
   formatDimensions,
+  hasPdpRecommendationContent,
   productPdpConfigSchema,
   type ProductPdpConfig,
 } from "@/lib/catalog/product-pdp-config";
@@ -50,6 +51,7 @@ export interface ProductPageStepProps {
 
 const BLOCKS = [
   ["story", "Historia"],
+  ["recommendation", "Recomendación Gamer Perú"],
   ["reviews", "Opiniones"],
   ["variants", "Colores y miniaturas"],
   ["gift", "Regalo"],
@@ -101,6 +103,8 @@ function visible(block: Block, config: ProductPdpConfig, _story: StoryLifecycleS
       return true;
     case "gift":
       return config.gift.enabled;
+    case "recommendation":
+      return config.recommendation.enabled;
     case "accessories":
       return config.accessories.enabled;
     case "sizeGuide":
@@ -124,6 +128,7 @@ function blockSummary(
 ) {
   const hasContent: Partial<Record<Block, boolean>> = {
     gift: Boolean(config.gift.title.trim()),
+    recommendation: hasPdpRecommendationContent(config.recommendation),
     accessories: config.accessories.variantIds.length > 0,
     sizeGuide: config.sizeGuide.sizes.some((size) => Boolean(size.name.trim())),
     dimensions:
@@ -158,6 +163,8 @@ function blockSummary(
     }
     case "gift":
       return config.gift.title || "Aún no agregaste un regalo.";
+    case "recommendation":
+      return config.recommendation.heading || "Agrega un encabezado y al menos un punto.";
     case "accessories":
       return config.accessories.variantIds.length
         ? `${config.accessories.variantIds.length} accesorios vinculados`
@@ -240,6 +247,22 @@ function BlockPreview({
         <p>Escribe el color o la talla de cada versión para ver los selectores.</p>
       );
     }
+    case "recommendation":
+      return hasPdpRecommendationContent(config.recommendation) ? (
+        <>
+          <strong>{config.recommendation.heading}</strong>
+          {config.recommendation.intro.trim() && <p>{config.recommendation.intro}</p>}
+          <ul>
+            {config.recommendation.points
+              .filter((point) => point.trim())
+              .map((point, index) => (
+                <li key={index}>{point}</li>
+              ))}
+          </ul>
+        </>
+      ) : (
+        <p>Agrega un encabezado y al menos un punto para mostrar la recomendación.</p>
+      );
     case "gift":
       return config.gift.title.trim() ? (
         <div className={styles.gift}>
@@ -483,6 +506,9 @@ export function ProductPageStep({
         return;
       case "gift":
         change({ ...config, gift: { ...config.gift, enabled: checked } });
+        break;
+      case "recommendation":
+        change({ ...config, recommendation: { ...config.recommendation, enabled: checked } });
         break;
       case "accessories":
         change({ ...config, accessories: { ...config.accessories, enabled: checked } });

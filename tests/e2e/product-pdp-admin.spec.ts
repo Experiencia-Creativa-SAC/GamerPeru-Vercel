@@ -408,3 +408,107 @@ test("productos antiguos y bloques desactivados conservan compra y ocultan conte
   for (const section of ["guia-tallas", "dimensiones", "especificaciones", "contenido"])
     await expect(page.getByTestId(`pdp-accordion-${section}`)).toHaveCount(0);
 });
+
+test("Recomendación Gamer Perú se guarda, reordena y renderiza con o sin descripción", async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  const title = "Recomendación Gamer Perú";
+  const heading = "¿Para quién es ideal?";
+  const description = "Descripción de prueba.\n\nSegundo párrafo de prueba.";
+  const points = ["Para espacios reducidos", "Para uso diario"];
+  const legacyPath = "/productos/mouse-anterior-e2e";
+  await sql`UPDATE products SET description=${description} WHERE id=${productId}`;
+
+  // The public browser renders the real HTML with JavaScript disabled.
+  const publicContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    await publicContext.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      return ["localhost", "127.0.0.1"].includes(url.hostname) ? route.continue() : route.abort();
+    });
+    const storefront = await publicContext.newPage();
+    const recommendation = storefront.getByRole("region", { name: title });
+    const descriptionRegion = storefront.getByRole("region", { name: "Descripción del producto" });
+    await storefront.goto(legacyPath);
+    await expect(recommendation).toHaveCount(0);
+    await expect(descriptionRegion).toHaveCount(0);
+    await storefront.goto(productPath);
+    await expect(descriptionRegion).toBeVisible();
+    await expect(recommendation).toHaveCount(0);
+
+    await login(page, `/admin/products/${productId}`);
+    let step = await openPageStep(page);
+    await openBlock(step, title);
+    await step.getByRole("switch", { name: `Mostrar en la tienda: ${title}` }).check();
+    await step.getByRole("button", { name: "Guardar página del producto" }).click();
+    await expect(step.getByRole("status")).toHaveText("Página del producto guardada.");
+    await storefront.reload();
+    await expect(recommendation).toHaveCount(0);
+
+    await step.getByLabel("Encabezado secundario").fill(heading);
+    await step.getByLabel("Introducción (opcional)").fill("Una guía breve de compra.");
+    for (const point of [points[1]!, "Eliminar este punto", "Texto por editar"]) {
+      await step.getByRole("button", { name: "Añadir punto" }).click();
+      await step.getByLabel("Recomendación", { exact: true }).last().fill(point);
+    }
+    await step.getByRole("button", { name: "Eliminar punto 2" }).click();
+    await step.getByLabel("Recomendación", { exact: true }).last().fill(points[0]!);
+    await step.getByRole("button", { name: "Subir punto 2" }).click();
+    await step.getByRole("button", { name: "Guardar página del producto" }).click();
+    await expect(step.getByRole("status")).toHaveText("Página del producto guardada.");
+    await page.reload();
+    step = await openPageStep(page);
+    await openBlock(step, title);
+    await expect(step.getByLabel("Encabezado secundario")).toHaveValue(heading);
+    await expect(step.getByLabel("Introducción (opcional)")).toHaveValue(
+      "Una guía breve de compra."
+    );
+    for (const [index, point] of points.entries())
+      await expect(step.getByLabel("Recomendación", { exact: true }).nth(index)).toHaveValue(point);
+
+    for (const width of [1440, 390]) {
+      await storefront.setViewportSize({ width, height: 900 });
+      await storefront.reload();
+      await expect(recommendation.getByRole("heading", { name: heading })).toBeVisible();
+      await expect(recommendation.getByText("Una guía breve de compra.")).toBeVisible();
+      await expect(recommendation.getByRole("listitem")).toHaveText(points);
+      await assertNoOverflow(storefront);
+      const card = (await recommendation.boundingBox())!;
+      const copy = (await descriptionRegion.boundingBox())!;
+      if (width === 1440) {
+        expect(card.x).toBeGreaterThanOrEqual(copy.x + copy.width);
+        expect(copy.width / (copy.width + card.width)).toBeCloseTo(0.6, 2);
+      } else {
+        expect(card.y).toBeGreaterThanOrEqual(copy.y + copy.height);
+      }
+      await recommendation.scrollIntoViewIfNeeded();
+      await storefront.screenshot({ path: testInfo.outputPath(`recomendacion-${width}.png`) });
+    }
+
+    await step.getByRole("switch", { name: `Mostrar en la tienda: ${title}` }).uncheck();
+    await step.getByRole("button", { name: "Guardar página del producto" }).click();
+    await expect(step.getByRole("status")).toHaveText("Página del producto guardada.");
+    await storefront.reload();
+    await expect(recommendation).toHaveCount(0);
+    await expect(descriptionRegion).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/admin/products/${id(30)}`);
+    step = await openPageStep(page);
+    await openBlock(step, title);
+    await step.getByRole("switch", { name: `Mostrar en la tienda: ${title}` }).check();
+    await step.getByLabel("Encabezado secundario").fill(heading);
+    await step.getByRole("button", { name: "Añadir punto" }).click();
+    await step.getByLabel("Recomendación", { exact: true }).fill(points[0]!);
+    await assertNoOverflow(page);
+    await step.getByRole("button", { name: "Guardar página del producto" }).click();
+    await expect(step.getByRole("status")).toHaveText("Página del producto guardada.");
+    await storefront.goto(legacyPath);
+    await expect(descriptionRegion).toHaveCount(0);
+    await expect(recommendation.getByRole("listitem")).toHaveText(points[0]!);
+  } finally {
+    await publicContext.close();
+  }
+});

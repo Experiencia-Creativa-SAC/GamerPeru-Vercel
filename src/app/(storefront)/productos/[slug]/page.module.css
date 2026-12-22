@@ -64,3 +64,71 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.productOverview {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .productOverview {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.recommendation {
+  box-sizing: border-box;
+  max-width: 75ch;
+  padding: clamp(var(--space-4), 2.5vw, var(--space-8));
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.productOverview .recommendation {
+  max-width: none;
+}
+
+.recommendation h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.recommendation h3 {
+  margin: 0;
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(1.125rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+}
+
+.recommendation p {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  white-space: pre-line;
+}
+
+.recommendation ul {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recommendation li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.recommendation li svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.2em;
+  color: var(--color-accent-gold);
+}

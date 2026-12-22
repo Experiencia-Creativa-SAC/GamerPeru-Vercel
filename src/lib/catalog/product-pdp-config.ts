@@ -36,6 +36,13 @@ export const pdpSizeSchema = z
   );
 
 export const PDP_CONTENT_SECTIONS = ["story", "reviews"] as const;
+export const PDP_RECOMMENDATION_LIMITS = {
+  heading: 100,
+  intro: 300,
+  point: 180,
+  points: 12,
+} as const;
+
 export const productPdpConfigSchema = z.object({
   contentSections: z
     .array(z.enum(PDP_CONTENT_SECTIONS))
@@ -55,6 +62,18 @@ export const productPdpConfigSchema = z.object({
       label: shortText(80).default("PROMOCIÓN · REGALO CON TU COMPRA"),
       title: shortText(),
       description: shortText(300),
+    })
+    .default({}),
+  recommendation: z
+    .object({
+      enabled: z.boolean().default(false),
+      heading: shortText(PDP_RECOMMENDATION_LIMITS.heading),
+      intro: shortText(PDP_RECOMMENDATION_LIMITS.intro),
+      points: z
+        .array(shortText(PDP_RECOMMENDATION_LIMITS.point))
+        .max(PDP_RECOMMENDATION_LIMITS.points)
+        .transform((points) => points.filter(Boolean))
+        .default([]),
     })
     .default({}),
   highlightsEnabled: z.boolean().default(true),
@@ -136,6 +155,12 @@ export type TechnicalDetailsConfig = Pick<
 >;
 export type PdpSize = z.infer<typeof pdpSizeSchema>;
 export const EMPTY_PRODUCT_PDP_CONFIG = productPdpConfigSchema.parse({});
+
+export function hasPdpRecommendationContent(recommendation: ProductPdpConfig["recommendation"]) {
+  return Boolean(
+    recommendation.heading.trim() && recommendation.points.some((point) => point.trim())
+  );
+}
 
 /** Older or damaged optional sections must never prevent a product from rendering. */
 export function parseProductPdpConfig(value: unknown): ProductPdpConfig {
