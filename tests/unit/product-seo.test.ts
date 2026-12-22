@@ -107,20 +107,20 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
       expect(normalized.endsWith(" ")).toBe(false);
     });
 
-    it("prefers non-empty subtitle over description", () => {
+    it("prefers non-empty description over subtitle", () => {
       const product = createMockProduct({
         subtitle: "Subtítulo editorial destacado",
         description: "Descripción larga del producto",
       });
-      expect(resolveProductDescription(product)).toBe("Subtítulo editorial destacado");
+      expect(resolveProductDescription(product)).toBe("Descripción larga del producto");
     });
 
-    it("falls back to description when subtitle is empty or null", () => {
+    it("falls back to the subtitle when the description is blank", () => {
       const product = createMockProduct({
-        subtitle: "   ",
-        description: "Descripción larga del producto",
+        subtitle: "Subtítulo editorial destacado",
+        description: " \n ",
       });
-      expect(resolveProductDescription(product)).toBe("Descripción larga del producto");
+      expect(resolveProductDescription(product)).toBe("Subtítulo editorial destacado");
     });
 
     it("uses neutral deterministic fallback when subtitle and description are absent", () => {
