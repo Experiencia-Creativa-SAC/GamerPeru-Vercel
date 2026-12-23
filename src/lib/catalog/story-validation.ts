@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { SafeString } from "@/lib/validation/safe-string";
+import {
+  ProductComparisonPayloadSchema,
+  type ProductComparisonPayload,
+} from "./product-comparison-schema";
 
 export const MAX_STORY_BLOCKS_PER_REVISION = 30;
 
@@ -175,6 +179,7 @@ export type CanonicalStoryBlockType =
   | "video"
   | "gallery"
   | "comparison"
+  | "product_comparison"
   | "dimensions"
   | "box_contents"
   | "technical_specs"
@@ -190,6 +195,7 @@ export const CANONICAL_STORY_BLOCK_TYPES: readonly CanonicalStoryBlockType[] = [
   "video",
   "gallery",
   "comparison",
+  "product_comparison",
   "dimensions",
   "box_contents",
   "technical_specs",
@@ -209,6 +215,10 @@ export const StoryBlockPayloadSchemas: Record<
   video: { canonicalType: "video", schema: VideoPayloadSchema },
   gallery: { canonicalType: "gallery", schema: GalleryPayloadSchema },
   comparison: { canonicalType: "comparison", schema: ComparisonPayloadSchema },
+  product_comparison: {
+    canonicalType: "product_comparison",
+    schema: ProductComparisonPayloadSchema,
+  },
   dimensions: { canonicalType: "dimensions", schema: DimensionsPayloadSchema },
   box_contents: { canonicalType: "box_contents", schema: BoxContentsPayloadSchema },
   technical_specs: { canonicalType: "technical_specs", schema: TechnicalSpecsPayloadSchema },
@@ -232,6 +242,12 @@ export type ValidatedStoryBlock =
   | { blockId: string; type: "video"; order: number; payload: VideoPayload }
   | { blockId: string; type: "gallery"; order: number; payload: GalleryPayload }
   | { blockId: string; type: "comparison"; order: number; payload: ComparisonPayload }
+  | {
+      blockId: string;
+      type: "product_comparison";
+      order: number;
+      payload: ProductComparisonPayload;
+    }
   | { blockId: string; type: "dimensions"; order: number; payload: DimensionsPayload }
   | { blockId: string; type: "box_contents"; order: number; payload: BoxContentsPayload }
   | { blockId: string; type: "technical_specs"; order: number; payload: TechnicalSpecsPayload }

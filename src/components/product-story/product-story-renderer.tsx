@@ -10,6 +10,8 @@ import { SpecFeatureBlock } from "./blocks/spec-feature-block";
 import { VideoBlock } from "./blocks/video-block";
 import { GalleryBlock } from "./blocks/gallery-block";
 import { ComparisonBlock } from "./blocks/comparison-block";
+import { ProductComparisonTable } from "./blocks/product-comparison-block";
+import { projectProductComparison } from "@/lib/catalog/product-comparison";
 import { DimensionsBlock } from "./blocks/dimensions-block";
 import { BoxContentsBlock } from "./blocks/box-contents-block";
 import { TechnicalSpecsBlock } from "./blocks/technical-specs-block";
@@ -28,7 +30,8 @@ function renderStoryBlock(
   block: ValidatedStoryBlock,
   productName: string,
   currentProductId: string,
-  relatedProductsMap?: ReadonlyMap<string, ProductDiscoveryItem>
+  relatedProductsMap?: ReadonlyMap<string, ProductDiscoveryItem>,
+  comparisonProducts?: ProductStoryRendererProps["comparisonProducts"]
 ): React.JSX.Element | null {
   switch (block.type) {
     case "hero_media":
@@ -47,6 +50,14 @@ function renderStoryBlock(
       return <GalleryBlock payload={block.payload} productName={productName} />;
     case "comparison":
       return <ComparisonBlock payload={block.payload} />;
+    case "product_comparison": {
+      const comparison =
+        comparisonProducts &&
+        projectProductComparison(currentProductId, block.payload, comparisonProducts);
+      return comparison ? (
+        <ProductComparisonTable title={block.payload.title} comparison={comparison} />
+      ) : null;
+    }
     case "dimensions":
       return <DimensionsBlock payload={block.payload} productName={productName} />;
     case "box_contents":
@@ -75,6 +86,7 @@ export function ProductStoryRenderer({
   currentProductId,
   productName,
   relatedProductsMap,
+  comparisonProducts,
 }: ProductStoryRendererProps): React.JSX.Element | null {
   if (!story || !story.blocks || story.blocks.length === 0) {
     return null;
@@ -82,7 +94,13 @@ export function ProductStoryRenderer({
 
   const renderedBlocks = story.blocks
     .map((block) => {
-      const element = renderStoryBlock(block, productName, currentProductId, relatedProductsMap);
+      const element = renderStoryBlock(
+        block,
+        productName,
+        currentProductId,
+        relatedProductsMap,
+        comparisonProducts
+      );
       if (!element) return null;
       return (
         <div

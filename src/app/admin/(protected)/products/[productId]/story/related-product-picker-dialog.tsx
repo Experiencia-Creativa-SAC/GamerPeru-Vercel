@@ -13,6 +13,7 @@ interface RelatedProductPickerDialogProps {
   isOpen: boolean;
   currentProductId: string;
   alreadySelectedProductIds: readonly string[];
+  comparison?: boolean;
   triggerRef: React.RefObject<HTMLElement | null>;
   onSelectProduct: (product: AdminStoryRelatedProductOption) => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function RelatedProductPickerDialog({
   isOpen,
   currentProductId,
   alreadySelectedProductIds,
+  comparison,
   triggerRef,
   onSelectProduct,
   onClose,
@@ -51,6 +53,7 @@ export function RelatedProductPickerDialog({
         const actionResult = await searchStoryRelatedProductsAction({
           productId: currentProductId,
           query: searchQuery,
+          ...(comparison ? { comparison: true } : {}),
         });
 
         // Guard against race conditions: ignore older responses
@@ -75,7 +78,7 @@ export function RelatedProductPickerDialog({
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [isOpen, searchQuery, currentProductId]);
+  }, [isOpen, searchQuery, currentProductId, comparison]);
 
   useEffect(() => {
     if (!isOpen) return;

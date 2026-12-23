@@ -24,6 +24,7 @@ import { getPreviewExtras } from "@/components/product-detail/pdp-preview-extras
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { getApprovedProductReviews } from "@/lib/reviews/reader";
 import { ProductStoryRenderer } from "@/components/product-story";
+import { loadStoryComparisonProducts } from "@/lib/catalog/product-comparison-reader";
 import type { ProductDiscoveryItem } from "@/lib/catalog/types";
 import styles from "./page.module.css";
 
@@ -66,6 +67,10 @@ export default async function ProductDetailPage({
   const recommendation = pdpConfig.recommendation;
   const showRecommendation = recommendation.enabled && hasPdpRecommendationContent(recommendation);
   const { reviews, summary: reviewSummary } = await getApprovedProductReviews(product.id);
+  const comparisonProducts =
+    product.story && pdpConfig.contentSections.includes("story")
+      ? await loadStoryComparisonProducts(product.id, product.story.blocks)
+      : undefined;
 
   // Narrow Client Component projection: strictly excludes specifications and story
   const heroProjection: CommerceHeroProjection = {
@@ -204,6 +209,7 @@ export default async function ProductDetailPage({
             currentProductId={product.id}
             productName={product.name}
             relatedProductsMap={relatedProductsMap}
+            comparisonProducts={comparisonProducts}
           />
         ) : null
       )}

@@ -18,4 +18,10 @@ Ejecuta `node scripts/cloudflare/apply-server-action-rules.mjs <config> <recibo>
 
 En las versiones que incluyen el aviso de actualización, una acción retirada ofrece abrir la página actualizada con un GET. El operador revisa el pedido, carrito o cambio administrativo antes de repetir una operación cuyo resultado desconozca. Las pestañas que cargaron un build anterior al aviso pueden requerir que el usuario recargue manualmente.
 
+## Versiones del editor de Historia
+
+El bloque `product_comparison` se guarda como un tipo propio dentro de una revisión de Historia. El editor anterior rechaza una revisión activa con un tipo desconocido en lugar de cargar una copia incompleta. Los identificadores esperados de borrador y publicación impiden que una pestaña abierta antes de esos cambios sustituya el documento. El servicio actualizado también rechaza acciones sin `storyEditorVersion: 2` si hay una comparación en cualquiera de las revisiones activas.
+
+Antes de habilitar el bloque en producción, valida un respaldo que conserve la revisión íntegra y aplique la misma protección de escritura. Prueba una pestaña del editor anterior contra ambos artefactos y retira sus reglas si la versión propietaria deja de estar autorizada. Si se requiere un respaldo que desconoce este tipo de bloque, suspende las ediciones de Historia hasta volver a una versión compatible. Las revisiones existentes se conservan y las comparaciones dinámicas reaparecen al volver a servir un build compatible.
+
 [Version Overrides de Cloudflare](https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/) · [Reglas de cabeceras de solicitud](https://developers.cloudflare.com/rules/transform/request-header-modification/)

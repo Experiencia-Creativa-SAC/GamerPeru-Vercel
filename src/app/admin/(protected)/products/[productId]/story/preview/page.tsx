@@ -9,6 +9,7 @@ import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { getAdminProductStoryPreview } from "@/lib/admin/catalog/story-reader";
 import { CatalogDomainError } from "@/lib/admin/catalog/types";
 import { ProductStoryRenderer } from "@/components/product-story";
+import { loadStoryComparisonProducts } from "@/lib/catalog/product-comparison-reader";
 import styles from "./preview.module.css";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +67,11 @@ export default async function ProductStoryPreviewPage({
   }
 
   const builderHref = `/admin/products/${productId}/story`;
+  const comparisonProducts = await loadStoryComparisonProducts(
+    productId,
+    preview.validatedBlocks,
+    true
+  );
 
   return (
     <div className={styles.previewContainer} data-testid="story-preview-page">
@@ -117,6 +123,7 @@ export default async function ProductStoryPreviewPage({
               currentProductId={preview.product.id}
               productName={preview.product.name}
               relatedProductsMap={preview.relatedProductsMap}
+              comparisonProducts={comparisonProducts}
             />
           </div>
         )}

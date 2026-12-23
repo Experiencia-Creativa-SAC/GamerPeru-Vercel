@@ -1115,6 +1115,7 @@ describe("GP-026 CHK4 Publish baseline & mutation safety", () => {
     await waitFor(() => {
       expect(mocks.publishStory).toHaveBeenCalledWith({
         productId: PRODUCT_ID,
+        storyEditorVersion: 2,
         expectedDraftRevisionId: DRAFT_ID,
         expectedPublishedRevisionId: null,
         mutationRequestId: expect.stringMatching(
@@ -1506,6 +1507,7 @@ describe("GP-026 CHK4 Unpublish state preservation (Amendments 1, 3, 14)", () =>
     await waitFor(() => {
       expect(mocks.unpublishStory).toHaveBeenCalledWith({
         productId: PRODUCT_ID,
+        storyEditorVersion: 2,
         expectedDraftRevisionId: DRAFT_ID,
         expectedPublishedRevisionId: PUBLISHED_ID,
         mutationRequestId: expect.any(String),
@@ -1540,6 +1542,7 @@ describe("GP-026 CHK4 Unpublish state preservation (Amendments 1, 3, 14)", () =>
     await waitFor(() => {
       expect(mocks.unpublishStory).toHaveBeenCalledWith({
         productId: PRODUCT_ID,
+        storyEditorVersion: 2,
         expectedDraftRevisionId: null,
         expectedPublishedRevisionId: PUBLISHED_ID,
         mutationRequestId: expect.any(String),

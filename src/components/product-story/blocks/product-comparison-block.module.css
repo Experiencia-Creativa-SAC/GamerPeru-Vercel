@@ -1,0 +1,104 @@
+.section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section h2 {
+  margin: 0 0 var(--space-5);
+  font:
+    700 clamp(1.375rem, 2.6vw, 2rem) var(--font-heading),
+    sans-serif;
+}
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-card);
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
+.table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 0.9375rem;
+}
+
+.table :is(th, td) {
+  min-inline-size: 10.5rem;
+  padding: var(--space-4);
+  border-block-end: 1px solid var(--color-border-subtle);
+  vertical-align: top;
+  text-align: start;
+}
+
+.table th:first-child {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  min-inline-size: 8.25rem;
+  max-inline-size: 10rem;
+  padding-inline: var(--space-3);
+  background: var(--color-surface-secondary);
+  border-inline-end: 1px solid var(--color-border-subtle);
+}
+
+.table thead th:first-child {
+  vertical-align: bottom;
+}
+
+.table tr:last-child td a {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.table tfoot tr:last-child > * {
+  border-block-end: 0;
+}
+
+.table th[data-current="true"] {
+  background: var(--color-surface-secondary);
+}
+
+.table img {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+  margin-block-end: var(--space-3);
+}
+
+.table thead :is(span, small) {
+  display: block;
+}
+
+.table thead small {
+  color: var(--color-text-secondary);
+}
+
+.price {
+  margin-block-start: var(--space-2);
+}
+
+.current {
+  color: var(--color-accent-gold);
+  font-size: 0.8125rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
