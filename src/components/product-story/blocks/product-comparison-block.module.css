@@ -41,7 +41,7 @@
   position: sticky;
   z-index: 1;
   inset-inline-start: 0;
-  min-inline-size: 8.25rem;
+  min-inline-size: 8.75rem;
   max-inline-size: 10rem;
   padding-inline: var(--space-3);
   background: var(--color-surface-secondary);

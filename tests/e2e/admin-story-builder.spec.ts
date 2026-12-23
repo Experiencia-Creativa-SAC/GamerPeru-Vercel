@@ -1041,7 +1041,19 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
           overflow: document.documentElement.scrollWidth > innerWidth + 1,
         }));
         expect(geometry.overflow).toBe(false);
-        if (width === 390) expect(geometry.scroll).toBe(true);
+        if (width === 390) {
+          expect(geometry.scroll).toBe(true);
+          const frame = section.getByRole("region");
+          const label = table.getByRole("rowheader", { name: "Sensor Óptico" });
+          await frame.focus();
+          const initialX = (await label.boundingBox())?.x;
+          await frame.press("ArrowRight");
+          await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+          expect((await label.boundingBox())?.x).toBeCloseTo(initialX!, 0);
+          await frame.evaluate((el) => {
+            el.scrollLeft = 0;
+          });
+        }
         await table.scrollIntoViewIfNeeded();
         await storefront.screenshot({ path: testInfo.outputPath(`comparacion-${width}.png`) });
       }
