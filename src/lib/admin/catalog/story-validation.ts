@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CatalogDomainError } from "./types";
+import { productComparisonSchema } from "@/lib/catalog/product-comparison-schema";
 
 export const MAX_AUTHORED_STORY_BLOCKS = 30;
 
@@ -228,6 +229,7 @@ const AuthoringPayloadSchemas = {
     })
     .strict(),
   comparison: comparisonPayloadSchema(),
+  product_comparison: productComparisonSchema(plainText),
   dimensions: AuthoringDimensionsPayloadSchema,
   box_contents: z
     .object({ title: OptionalTitleSchema, items: z.array(BoxAuthoringItemSchema).min(1).max(12) })
@@ -311,6 +313,7 @@ const PersistedPayloadSchemas = {
     })
     .strict(),
   comparison: comparisonPayloadSchema(),
+  product_comparison: productComparisonSchema(plainText),
   dimensions: PersistedDimensionsPayloadSchema,
   box_contents: z
     .object({ title: OptionalTitleSchema, items: z.array(BoxPersistedItemSchema).min(1).max(12) })
@@ -371,6 +374,7 @@ const AuthoringStoryBlockSchema = z.discriminatedUnion("type", [
   authoringBlockSchema("video"),
   authoringBlockSchema("gallery"),
   authoringBlockSchema("comparison"),
+  authoringBlockSchema("product_comparison"),
   authoringBlockSchema("dimensions"),
   authoringBlockSchema("box_contents"),
   authoringBlockSchema("technical_specs"),
@@ -387,6 +391,7 @@ const PersistedStoryBlockSchema = z.discriminatedUnion("type", [
   persistedBlockSchema("video"),
   persistedBlockSchema("gallery"),
   persistedBlockSchema("comparison"),
+  persistedBlockSchema("product_comparison"),
   persistedBlockSchema("dimensions"),
   persistedBlockSchema("box_contents"),
   persistedBlockSchema("technical_specs"),

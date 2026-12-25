@@ -1,5 +1,6 @@
 import type { ValidatedStoryBlock } from "@/lib/catalog/story-validation";
 import type { ProductDiscoveryItem } from "@/lib/catalog/types";
+import type { ComparisonProduct } from "@/lib/catalog/product-comparison";
 
 export interface RenderableProductStory {
   blocks: ValidatedStoryBlock[];
@@ -14,4 +15,5 @@ export interface ProductStoryRendererProps {
   currentProductId: string;
   productName: string;
   relatedProductsMap?: ReadonlyMap<string, ProductDiscoveryItem>;
+  comparisonProducts?: ReadonlyMap<string, ComparisonProduct>;
 }

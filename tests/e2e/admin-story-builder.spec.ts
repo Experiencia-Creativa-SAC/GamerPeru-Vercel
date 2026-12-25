@@ -227,7 +227,8 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
     await page.keyboard.press("Enter");
     const chooser = page.getByRole("dialog", { name: "Agregar bloque" });
     await expect(chooser).toBeVisible();
-    await expect(chooser.locator("[data-story-block-type]")).toHaveCount(13);
+    await expect(chooser.locator("[data-story-block-type]")).toHaveCount(14);
+    await expect(chooser.getByRole("button", { name: /^Comparación de productos/ })).toBeVisible();
 
     const heroOption = chooser.getByRole("button", { name: /Portada multimedia/i });
     await heroOption.focus();
@@ -610,7 +611,7 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
     await loginAndNavigateTo(page, ADMIN_E2E_USERS.catalog.email, storyPath);
 
     // 1. Add comparison
-    await addBlockViaLibrary(page, /Comparación/i);
+    await addBlockViaLibrary(page, /^Comparación(?! de productos)/i);
     const compCard = getStoryCards(page).first();
     await compCard.getByLabel(/Título de la comparación/i).fill("Comparativa de Modelos");
     // Add column (increases headers to 3 and adds cell to all rows)
@@ -788,7 +789,7 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
       .fill("26K");
 
     // 2. Add Comparison (table with internal scroll region)
-    await addBlockViaLibrary(page, /Comparación/i);
+    await addBlockViaLibrary(page, /^Comparación(?! de productos)/i);
     const compCard = getStoryCards(page).nth(1);
     await compCard.getByRole("button", { name: /Agregar columna a la comparación/i }).click();
 
@@ -930,6 +931,237 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
     const faqLd = pdpJsonLdAfter.find((raw) => raw.includes('"@type":"FAQPage"'));
     expect(faqLd).toBeDefined();
     expect(faqLd).toContain("¿Incluye cable?");
+  });
+
+  test("comparación de catálogo conserva selección y muestra datos vigentes sin JavaScript", async ({
+    page,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    test.setTimeout(90000);
+    const { brand, categoryA } = ADMIN_E2E_PRODUCT_FIXTURES;
+    const first = "018f0026-2000-7000-8000-000000000451";
+    const second = "018f0026-2000-7000-8000-000000000452";
+    const explicitVariant = "018f0026-2000-7000-8000-000000000454";
+    const root = "/productos/" + product.slug;
+    const title = "Compara estos mouses";
+    const stockId = "018f0026-2000-7000-8000-000000000456";
+    const manual = {
+      block_id: "018f0026-2000-7000-8000-000000000457",
+      type: "comparison",
+      order: 3,
+      payload: {
+        title: "Comparación histórica",
+        headers: ["Campo", "Valor"],
+        rows: [["Medida", "Manual"]],
+      },
+    };
+    await sql`UPDATE products SET status='PUBLISHED', name='MCHOSE K7 V2 Ultra+' WHERE id=${product.id}`;
+    await sql`UPDATE product_story_revisions SET blocks=${sql.json([...validBlocks, manual])}
+      WHERE id=${draftRevisionId}`;
+    await sql`INSERT INTO products (id, brand_id, category_id, name, slug, status, primary_media_id)
+      VALUES (${first},${brand.id},${categoryA.id},'MCHOSE A7 V3 Pro+','mchose-a7-prueba-comparacion','PUBLISHED',${product.mediaAssetId}),
+             (${second},${brand.id},${categoryA.id},'ATK A9 Plus 2.0','atk-a9-prueba-comparacion','PUBLISHED',${product.mediaAsset2Id})`;
+    await sql`INSERT INTO product_variants (id, product_id, sku, title, price_cents, status, attributes)
+      VALUES ('018f0026-2000-7000-8000-000000000453',${first},'CMP-E2E-1','Estándar',19900,'ACTIVE','{}'),
+             (${explicitVariant},${first},'CMP-E2E-2','Edición negra',22900,'ACTIVE',${sql.json({ sensor: "Sensor por variante", dpi_max: 26000 })}),
+             ('018f0026-2000-7000-8000-000000000455',${second},'CMP-E2E-3','Estándar',11900,'ACTIVE','{}')`;
+    async function installComparisonImages(target: Page) {
+      await installGp014MediaFixtures(target);
+      await target.route("**/media/products/test-e2e-public-asset*.webp", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        const index = path.endsWith("-2.webp") ? 2 : path.endsWith("-3.webp") ? 3 : 1;
+        await route.fulfill({
+          path: `public/media/mega-menu/angulo-${index}.webp`,
+          contentType: "image/webp",
+        });
+      });
+    }
+    const publicContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    const interactiveContext = await browser.newContext({ baseURL, hasTouch: true });
+    try {
+      const storefront = await publicContext.newPage();
+      const interactive = await interactiveContext.newPage();
+      await installComparisonImages(storefront);
+      await installComparisonImages(interactive);
+      await storefront.goto(root);
+      await expect(storefront.getByRole("region", { name: title, exact: true })).toHaveCount(0);
+
+      await loginAndNavigateTo(page, ADMIN_E2E_USERS.superadmin.email, storyPath);
+      await addBlockViaLibrary(page, /^Comparación de productos/);
+      const editor = page.locator('[data-testid^="editor-product-comparison-"]');
+      await editor.getByLabel("Título de la comparación").fill(title);
+      await editor.getByLabel("Añadir característica").selectOption("dpi_max");
+      await editor.getByLabel("Añadir característica").selectOption("sensor");
+      await editor.getByRole("button", { name: "Subir Sensor Óptico" }).click();
+      for (const name of ["MCHOSE A7 V3 Pro+", "ATK A9 Plus 2.0"]) {
+        await editor.getByRole("button", { name: "Buscar productos para comparar" }).click();
+        await page.getByRole("button", { name: `Agregar ${name}`, exact: true }).click();
+      }
+      const model = editor.getByRole("group", { name: "MCHOSE A7 V3 Pro+", exact: true });
+      await model.getByLabel("Variante").selectOption(explicitVariant);
+      await model.getByLabel("Recomendación editorial").fill("Opción editorial de prueba.");
+      await editor.getByRole("button", { name: "Subir ATK A9 Plus 2.0" }).click();
+      await editor.getByText("Vista previa de la comparación", { exact: true }).click();
+      const preview = editor.getByRole("table");
+      await expect(preview.getByRole("row", { name: /Sensor Óptico/ })).toContainText(
+        "Sensor por variante"
+      );
+      await expect(preview.getByRole("columnheader").nth(2)).toContainText("ATK A9 Plus 2.0");
+      await page.getByTestId("story-save-draft").click();
+      await expect(page.getByTestId("story-success")).toBeVisible();
+      await page.reload();
+      const block = page.getByRole("article").filter({
+        has: page.getByRole("heading", { name: "Comparación de productos", exact: true }),
+      });
+      const openEditor = async () => {
+        await expect(block).toBeVisible();
+        const collapsed = block.getByRole("button", { name: /^Expandir bloque/ });
+        if (await collapsed.isVisible()) await collapsed.click();
+      };
+      await openEditor();
+      await expect(editor.getByLabel("Título de la comparación")).toHaveValue(title);
+      await expect(model.getByLabel("Variante")).toHaveValue(explicitVariant);
+      await page.getByTestId("story-publish-button").click();
+      await page
+        .getByRole("dialog", { name: "Publicar historia" })
+        .getByRole("button", { name: "Publicar historia" })
+        .click();
+      await expect(page.getByTestId("story-lifecycle-status")).toContainText("Publicada");
+
+      await storefront.reload();
+      const serverTable = storefront
+        .getByRole("region", { name: title, exact: true })
+        .getByRole("table");
+      await expect(serverTable.getByRole("cell", { name: "Sensor por variante" })).toBeVisible();
+      await expect(
+        serverTable.getByRole("link", { name: "Ver producto: MCHOSE A7 V3 Pro+" })
+      ).toHaveAttribute("href", "/productos/mchose-a7-prueba-comparacion?color=edicion-negra");
+      const initialModel = serverTable.getByRole("columnheader", { name: /MCHOSE A7/ });
+      await expect(initialModel).toContainText("S/ 229.00");
+      await expect(initialModel).toContainText("Agotado");
+      await expect(initialModel.locator("img")).toHaveAttribute(
+        "src",
+        "/media/products/test-e2e-public-asset.webp"
+      );
+
+      await interactive.goto(root);
+      for (const width of [1440, 430, 390, 360]) {
+        await interactive.setViewportSize({ width, height: 900 });
+        const section = interactive.getByRole("region", { name: title, exact: true });
+        const table = section.getByRole("table");
+        await expect(table).toBeVisible();
+        await expect(table.getByRole("rowheader", { name: "Sensor Óptico" })).toBeVisible();
+        await expect(table.getByRole("cell", { name: "Sensor por variante" })).toHaveCount(1);
+        await expect(table.getByText("Opción editorial de prueba.")).toBeVisible();
+        await expect(
+          table.getByRole("link", { name: "Ver producto: MCHOSE A7 V3 Pro+" })
+        ).toHaveAttribute("href", "/productos/mchose-a7-prueba-comparacion?color=edicion-negra");
+        await expect(
+          interactive.getByRole("heading", { name: "Comparación histórica" })
+        ).toBeVisible();
+        const geometry = await section.getByRole("region").evaluate((el) => ({
+          scroll: el.scrollWidth > el.clientWidth,
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        }));
+        expect(geometry.overflow).toBe(false);
+        expect(geometry.scroll).toBe(width < 640);
+        const hint = section.getByText("Desliza para comparar", { exact: true });
+        const images = await table.locator("thead img").evaluateAll((elements) =>
+          elements.map((img) => ({
+            width: img.getBoundingClientRect().width,
+            height: img.getBoundingClientRect().height,
+            fit: getComputedStyle(img).objectFit,
+          }))
+        );
+        expect(images).toHaveLength(3);
+        expect(
+          images.every(
+            (img) =>
+              img.width === images[0]?.width && img.width === img.height && img.fit === "contain"
+          )
+        ).toBe(true);
+        await expect(table.getByRole("columnheader").nth(1)).toHaveCSS("text-align", "center");
+        if (width < 640) {
+          await expect(hint).toBeVisible();
+          const frame = section.getByRole("region");
+          const label = table.getByRole("rowheader", { name: "Sensor Óptico" });
+          expect((await label.boundingBox())?.width).toBeLessThan(112);
+          await expect(frame).toHaveAccessibleDescription("Desliza para comparar");
+          await frame.focus();
+          const initialX = (await label.boundingBox())?.x;
+          await frame.press("ArrowRight");
+          await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+          expect((await label.boundingBox())?.x).toBeCloseTo(initialX!, 0);
+          await frame.evaluate((el) => {
+            el.scrollLeft = 0;
+          });
+        } else {
+          await expect(hint).toHaveCount(0);
+        }
+        await section.screenshot({ path: testInfo.outputPath(`comparacion-${width}.png`) });
+      }
+
+      await sql`UPDATE product_variants SET price_cents=23900, attributes=${sql.json({ sensor: "Sensor actualizado" })}
+        WHERE id=${explicitVariant}`;
+      await sql`INSERT INTO product_media (id, product_id, media_asset_id, variant_id, display_order)
+        VALUES ('018f0026-2000-7000-8000-000000000458', ${first}, ${product.mediaAsset3Id}, ${explicitVariant}, 0)`;
+      await sql`INSERT INTO inventory_items (id, variant_id, location_id, quantity_on_hand)
+        SELECT ${stockId}, ${explicitVariant}, id, 5 FROM inventory_locations WHERE code='ADMIN_E2E_LOCATION'`;
+      await sql`UPDATE products SET status='ARCHIVED' WHERE id=${second}`;
+      await storefront.reload();
+      const table = storefront.getByRole("region", { name: title, exact: true }).getByRole("table");
+      await expect(table.getByRole("columnheader", { name: /MCHOSE A7/ })).toContainText(
+        "S/ 239.00"
+      );
+      await expect(table.getByText("Sensor actualizado")).toBeVisible();
+      await expect(table.getByRole("columnheader", { name: /ATK/ })).toHaveCount(0);
+      const updated = table.getByRole("columnheader", { name: /MCHOSE A7/ });
+      await expect(updated).toContainText("En stock");
+      await expect(updated.locator("img")).toHaveAttribute(
+        "src",
+        "/media/products/test-e2e-public-asset-3.webp"
+      );
+      await interactive.setViewportSize({ width: 430, height: 900 });
+      await interactive.reload();
+      const reduced = interactive.getByRole("region", { name: title, exact: true });
+      await expect(reduced.getByRole("columnheader")).toHaveCount(3);
+      await expect(reduced.getByText("Desliza para comparar")).toHaveCount(0);
+
+      await openEditor();
+      await editor.getByRole("switch", { name: "Mostrar comparación en la tienda" }).uncheck();
+      await page.getByTestId("story-save-draft").click();
+      await expect(page.getByTestId("story-success")).toBeVisible();
+      await page.getByTestId("story-publish-button").click();
+      await page
+        .getByRole("dialog", { name: "Publicar historia" })
+        .getByRole("button", { name: "Publicar historia" })
+        .click();
+      await expect
+        .poll(async () => {
+          const [revision] = await sql`SELECT r.blocks FROM product_stories s
+          JOIN product_story_revisions r ON r.id=s.published_revision_id WHERE s.product_id=${product.id}`;
+          return revision?.blocks.find(
+            (item: { type: string }) => item.type === "product_comparison"
+          )?.payload.enabled;
+        })
+        .toBe(false);
+      await expect
+        .poll(async () => {
+          await storefront.reload();
+          return table.count();
+        })
+        .toBe(0);
+      await expect(
+        storefront.getByRole("heading", { name: "Comparación histórica" })
+      ).toBeVisible();
+    } finally {
+      await publicContext.close();
+      await interactiveContext.close();
+      await sql`DELETE FROM inventory_items WHERE id=${stockId}`;
+      await sql`DELETE FROM products WHERE id IN (${first}, ${second})`;
+      await sql`UPDATE products SET name=${product.name} WHERE id=${product.id}`;
+    }
   });
 
   test("unpublishes story, removes from public PDP, and preserves local editor document (Amendments 1, 3, 14)", async ({

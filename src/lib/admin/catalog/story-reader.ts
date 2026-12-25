@@ -365,7 +365,7 @@ async function loadRelatedProductOptionsByIds(
 export async function searchStoryRelatedProducts(
   currentProductId: string,
   query: string,
-  options?: StoryReaderOptions
+  options?: StoryReaderOptions & { comparison?: boolean }
 ): Promise<AdminStoryRelatedProductOption[]> {
   await assertManagePermission(options);
   if (!z.string().uuid().safeParse(currentProductId).success) {
@@ -397,7 +397,26 @@ export async function searchStoryRelatedProducts(
     INNER JOIN categories ON categories.id = products.category_id
     WHERE products.id != ${currentProductId}::uuid
       AND (products.name ILIKE ${pattern} OR products.slug ILIKE ${pattern})
-    ORDER BY products.name ASC
+      ${
+        options?.comparison
+          ? sql`
+        AND products.status = 'PUBLISHED' AND brands.status = 'PUBLISHED'
+        AND categories.status = 'PUBLISHED'
+        AND EXISTS (
+          SELECT 1 FROM product_variants
+          WHERE product_id = products.id AND status = 'ACTIVE'
+        )
+      `
+          : sql``
+      }
+    ORDER BY ${
+      options?.comparison
+        ? sql`
+      (products.category_id IS DISTINCT FROM
+        (SELECT category_id FROM products WHERE id = ${currentProductId}::uuid)),
+    `
+        : sql``
+    } products.name ASC
     LIMIT 20;
   `)) as unknown as RelatedProductMetadataRow[];
 

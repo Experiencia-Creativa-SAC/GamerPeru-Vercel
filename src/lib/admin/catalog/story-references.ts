@@ -107,6 +107,7 @@ function collectAuthoringMedia(document: AuthoringStoryDocument): MediaSelection
         break;
       case "stat_highlight":
       case "comparison":
+      case "product_comparison":
       case "technical_specs":
       case "faq":
       case "related_products":
@@ -159,6 +160,7 @@ function collectPersistedMedia(document: StrictPersistedStoryDocument): Persiste
         break;
       case "stat_highlight":
       case "comparison":
+      case "product_comparison":
       case "technical_specs":
       case "faq":
       case "related_products":
@@ -421,6 +423,36 @@ export async function resolveAuthoringStoryDocument(
     mediaSelections.map((selection) => selection.id)
   );
   const relatedById = await loadRelatedProducts(executor, collectAuthoringRelatedIds(document));
+  const comparisons = document.filter((block) => block.type === "product_comparison");
+  const selection = comparisons.flatMap(({ payload }) => [
+    { ...payload.current, productId },
+    ...payload.alternatives,
+  ]);
+  const variantIds = [...new Set(selection.flatMap(({ variantId }) => variantId ?? []))];
+  const variants = variantIds.length
+    ? ((await executor.execute(sql`
+        SELECT id, product_id FROM product_variants WHERE id IN (${sql.join(
+          variantIds.map((id) => sql`${id}::uuid`),
+          sql`, `
+        )})
+      `)) as unknown as Array<{ id: string; product_id: string }>)
+    : [];
+  const owner = new Map(variants.map(({ id, product_id }) => [id, product_id]));
+  if (
+    comparisons.some(({ payload }) =>
+      payload.alternatives.some((option) => option.productId === productId)
+    ) ||
+    selection.some(
+      ({ variantId, productId }) =>
+        variantId && owner.has(variantId) && owner.get(variantId) !== productId
+    )
+  ) {
+    throw referenceError(
+      "blocks",
+      "STORY_INVALID_COMPARISON",
+      "Revisa que los productos sean distintos y que cada variante corresponda a su producto."
+    );
+  }
 
   const mediaKey = (id: string | undefined, kind: MediaKind, path: string): string | undefined => {
     if (id === undefined) {
@@ -470,6 +502,8 @@ export async function resolveAuthoringStoryDocument(
       case "stat_highlight":
         return { ...envelope, type: block.type, payload: block.payload };
       case "comparison":
+        return { ...envelope, type: block.type, payload: block.payload };
+      case "product_comparison":
         return { ...envelope, type: block.type, payload: block.payload };
       case "technical_specs":
         return { ...envelope, type: block.type, payload: block.payload };
@@ -673,6 +707,8 @@ export async function convertPersistedStoryToAuthoring(
       case "stat_highlight":
         return { ...envelope, type: block.type, payload: block.payload };
       case "comparison":
+        return { ...envelope, type: block.type, payload: block.payload };
+      case "product_comparison":
         return { ...envelope, type: block.type, payload: block.payload };
       case "technical_specs":
         return { ...envelope, type: block.type, payload: block.payload };

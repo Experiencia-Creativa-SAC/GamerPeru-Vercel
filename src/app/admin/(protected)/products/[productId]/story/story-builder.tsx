@@ -83,6 +83,8 @@ import { SpecFeatureEditor } from "./block-editors/spec-feature-editor";
 import { VideoEditor } from "./block-editors/video-editor";
 import { GalleryEditor } from "./block-editors/gallery-editor";
 import { ComparisonEditor } from "./block-editors/comparison-editor";
+import { ProductComparisonEditor } from "./block-editors/product-comparison-editor";
+import { MAX_COMPARISON_ALTERNATIVES } from "@/lib/catalog/product-comparison-schema";
 import { DimensionsEditor } from "./block-editors/dimensions-editor";
 import { BoxContentsEditor } from "./block-editors/box-contents-editor";
 import { TechnicalSpecsEditor } from "./block-editors/technical-specs-editor";
@@ -730,6 +732,7 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
     const validDocument = normResult.document;
     const payload = {
       productId: initialStory.product.id,
+      storyEditorVersion: 2 as const,
       expectedDraftRevisionId: durableStory.draftRevisionId,
       expectedPublishedRevisionId: durableStory.publishedRevisionId,
       document: validDocument,
@@ -815,6 +818,7 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
 
     const payload = {
       productId: initialStory.product.id,
+      storyEditorVersion: 2 as const,
       expectedDraftRevisionId: durableStory.draftRevisionId,
       expectedPublishedRevisionId: durableStory.publishedRevisionId,
     };
@@ -872,6 +876,7 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
 
     const payload = {
       productId: initialStory.product.id,
+      storyEditorVersion: 2 as const,
       expectedDraftRevisionId: durableStory.draftRevisionId,
       expectedPublishedRevisionId: durableStory.publishedRevisionId,
     };
@@ -965,6 +970,7 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
 
     const payload = {
       productId: initialStory.product.id,
+      storyEditorVersion: 2 as const,
       expectedDraftRevisionId: durableStory.draftRevisionId,
       expectedPublishedRevisionId: durableStory.publishedRevisionId,
     };
@@ -1255,6 +1261,19 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
             onAnnounce={announce}
           />
         );
+      case "product_comparison":
+        return (
+          <ProductComparisonEditor
+            blockId={block.blockId}
+            product={initialStory.product}
+            payload={block.payload}
+            issues={blockIssues}
+            onChange={(payload) => updateBlockPayload<"product_comparison">(index, payload)}
+            onOpenProductPicker={(triggerRef) =>
+              setRelatedProductPickerState({ isOpen: true, blockId: block.blockId, triggerRef })
+            }
+          />
+        );
       case "comparison":
         return (
           <ComparisonEditor
@@ -1329,6 +1348,10 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
         );
     }
   }
+
+  const pickerBlock = document.find(
+    (block) => block.blockId === relatedProductPickerState?.blockId
+  );
 
   return (
     <div
@@ -1873,22 +1896,31 @@ export function StoryBuilder({ initialStory, canPublish = false }: StoryBuilderP
         <RelatedProductPickerDialog
           isOpen={relatedProductPickerState.isOpen}
           currentProductId={initialStory.product.id}
+          comparison={pickerBlock?.type === "product_comparison"}
           alreadySelectedProductIds={
-            document.find((b) => b.blockId === relatedProductPickerState.blockId)?.type ===
-            "related_products"
-              ? (
-                  document.find((b) => b.blockId === relatedProductPickerState.blockId) as Extract<
-                    EditorStoryBlock,
-                    { type: "related_products" }
-                  >
-                ).payload.productIds
-              : []
+            pickerBlock?.type === "product_comparison"
+              ? pickerBlock.payload.alternatives.map(({ productId }) => productId)
+              : pickerBlock?.type === "related_products"
+                ? pickerBlock.payload.productIds
+                : []
           }
           triggerRef={relatedProductPickerState.triggerRef}
           onSelectProduct={(product) => {
-            const targetBlock = document.find(
-              (b) => b.blockId === relatedProductPickerState.blockId
-            );
+            const targetBlock = pickerBlock;
+            if (targetBlock?.type === "product_comparison") {
+              const { alternatives } = targetBlock.payload;
+              if (
+                product.isPublicEligible &&
+                alternatives.length < MAX_COMPARISON_ALTERNATIVES &&
+                !alternatives.some(({ productId }) => productId === product.productId)
+              ) {
+                updateBlockPayload<"product_comparison">(document.indexOf(targetBlock), {
+                  ...targetBlock.payload,
+                  alternatives: [...alternatives, { productId: product.productId }],
+                });
+                announce(`Producto ${product.name} agregado.`);
+              }
+            }
             if (targetBlock && targetBlock.type === "related_products") {
               const blockIdx = document.findIndex(
                 (b) => b.blockId === relatedProductPickerState.blockId

@@ -1,0 +1,162 @@
+.section {
+  --comparison-feature-width: 10rem;
+  --comparison-model-width: 9rem;
+  --comparison-image-size: 7rem;
+  min-width: 0;
+}
+
+.section h2 {
+  margin: 0 0 var(--space-4);
+  font:
+    700 clamp(1.375rem, 2.6vw, 2rem) var(--font-heading),
+    sans-serif;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-card);
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
+.table {
+  width: 100%;
+  min-width: calc(
+    var(--comparison-feature-width) + var(--comparison-models) * var(--comparison-model-width)
+  );
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: 0.9375rem;
+}
+
+.featureColumn {
+  width: var(--comparison-feature-width);
+}
+
+.table :is(th, td) {
+  padding: var(--space-3) var(--space-2);
+  border-block-end: 1px solid var(--color-border-subtle);
+  vertical-align: top;
+  text-align: center;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.table th:first-child {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  padding-inline: var(--space-3);
+  background: var(--color-surface-secondary);
+  border-inline-end: 1px solid var(--color-border-subtle);
+  text-align: start;
+}
+
+.table thead th:first-child {
+  vertical-align: bottom;
+}
+
+.table tfoot a {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.table tfoot tr:last-child > * {
+  border-block-end: 0;
+}
+
+.table th[data-current="true"] {
+  background: var(--color-surface-secondary);
+  box-shadow: inset 0 2px var(--color-accent-gold);
+}
+
+.productHeader {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  line-height: 1.3;
+}
+
+.imageSlot {
+  position: relative;
+  inline-size: var(--comparison-image-size);
+  block-size: var(--comparison-image-size);
+  margin-block-end: var(--space-1);
+}
+
+.imageSlot img {
+  object-fit: contain;
+}
+
+.productName {
+  font-weight: 650;
+}
+
+.table thead small {
+  color: var(--color-text-secondary);
+}
+
+.price {
+  margin-block-start: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.current {
+  color: var(--color-accent-gold);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .section {
+    --comparison-feature-width: 6.25rem;
+    --comparison-model-width: 7.125rem;
+    --comparison-image-size: 4.5rem;
+  }
+
+  .table {
+    font-size: 0.8125rem;
+  }
+
+  .table :is(th, td) {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .table th:first-child {
+    font-size: 0.75rem;
+    padding-inline: var(--space-2);
+  }
+
+  .table tfoot a {
+    padding-inline: var(--space-2);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

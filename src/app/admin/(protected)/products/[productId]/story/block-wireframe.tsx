@@ -52,6 +52,15 @@ const WIREFRAMES: Record<StoryBlockType, readonly Shape[]> = {
     ["img", 62, 42, 24, 28],
     ["img", 90, 42, 24, 28],
   ],
+  product_comparison: [
+    ["img", 44, 10, 24, 25],
+    ["img", 80, 10, 24, 25],
+    ...rows([43, 53, 63], (y): Shape[] => [
+      ["t", 12, y, 22, 4],
+      ["t", 44, y, 26, 4],
+      ["t", 80, y, 26, 4],
+    ]),
+  ],
   comparison: [
     ["box", 6, 8, 108, 64],
     ["h", 44, 14, 26, 5],

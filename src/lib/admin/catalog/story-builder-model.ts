@@ -1,4 +1,5 @@
 import { canonicalJsonStringify } from "./mutation-request";
+import type { ProductComparisonPayload } from "@/lib/catalog/product-comparison-schema";
 import {
   StoryValidationError,
   validateAuthoringStoryDocument,
@@ -65,6 +66,11 @@ export const STORY_BLOCK_LIBRARY = [
     type: "comparison",
     label: "Comparación",
     description: "Tabla para contrastar características o configuraciones.",
+  },
+  {
+    type: "product_comparison",
+    label: "Comparación de productos",
+    description: "Contrasta modelos del catálogo con sus datos vigentes.",
   },
   {
     type: "dimensions",
@@ -235,6 +241,7 @@ export type EditorStoryBlock =
   | { blockId: string; type: "video"; payload: EditorVideoPayload }
   | { blockId: string; type: "gallery"; payload: EditorGalleryPayload }
   | { blockId: string; type: "comparison"; payload: EditorComparisonPayload }
+  | { blockId: string; type: "product_comparison"; payload: ProductComparisonPayload }
   | { blockId: string; type: "dimensions"; payload: EditorDimensionsPayload }
   | { blockId: string; type: "box_contents"; payload: EditorBoxContentsPayload }
   | { blockId: string; type: "technical_specs"; payload: EditorTechnicalSpecsPayload }
@@ -372,6 +379,12 @@ export function createInitialEditorBlock(
             { clientId: idFactory(), mediaId: undefined, altText: "", caption: "" },
           ],
         },
+      };
+    case "product_comparison":
+      return {
+        blockId,
+        type,
+        payload: { enabled: true, current: {}, alternatives: [], fields: [] },
       };
     case "comparison":
       return {
@@ -533,6 +546,12 @@ export function createEditorDocument(
               caption: i.caption ?? "",
             })),
           },
+        };
+      case "product_comparison":
+        return {
+          blockId: block.blockId,
+          type: block.type,
+          payload: structuredClone(block.payload),
         };
       case "comparison":
         return {
@@ -766,6 +785,25 @@ export function normalizeEditorStoryDocument(
             })),
           },
         };
+      case "product_comparison": {
+        const normalizeModel = (model: ProductComparisonPayload["current"]) => ({
+          variantId: model.variantId,
+          note: optionalString(model.note),
+        });
+        return {
+          blockId: block.blockId,
+          type: block.type,
+          payload: {
+            ...block.payload,
+            title: optionalString(block.payload.title),
+            current: normalizeModel(block.payload.current),
+            alternatives: block.payload.alternatives.map((model) => ({
+              productId: model.productId,
+              ...normalizeModel(model),
+            })),
+          },
+        };
+      }
       case "comparison":
         return {
           blockId: block.blockId,
@@ -930,6 +968,13 @@ export function duplicateEditorBlock(
             clientId: idFactory(),
           })),
         },
+      };
+      break;
+    case "product_comparison":
+      duplicate = {
+        blockId: newBlockId,
+        type: source.type,
+        payload: structuredClone(source.payload),
       };
       break;
     case "comparison":

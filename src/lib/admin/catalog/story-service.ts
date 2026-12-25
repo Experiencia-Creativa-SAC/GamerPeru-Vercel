@@ -43,6 +43,7 @@ export interface StoryServiceOptions {
 
 export interface SaveProductStoryDraftInput {
   productId: string;
+  storyEditorVersion?: 2;
   expectedDraftRevisionId: string | null;
   expectedPublishedRevisionId: string | null;
   document: unknown;
@@ -51,6 +52,7 @@ export interface SaveProductStoryDraftInput {
 
 export interface StoryPointerMutationInput {
   productId: string;
+  storyEditorVersion?: 2;
   expectedDraftRevisionId: string | null;
   expectedPublishedRevisionId: string | null;
   mutationRequestId: string;
@@ -145,6 +147,7 @@ const MutationRequestIdSchema = z.string().uuid();
 const SaveDraftInputSchema = z
   .object({
     productId: UuidSchema,
+    storyEditorVersion: z.literal(2).optional(),
     expectedDraftRevisionId: NullableUuidSchema,
     expectedPublishedRevisionId: NullableUuidSchema,
     document: z.unknown(),
@@ -155,6 +158,7 @@ const SaveDraftInputSchema = z
 const PointerMutationInputSchema = z
   .object({
     productId: UuidSchema,
+    storyEditorVersion: z.literal(2).optional(),
     expectedDraftRevisionId: NullableUuidSchema,
     expectedPublishedRevisionId: NullableUuidSchema,
     mutationRequestId: MutationRequestIdSchema,
@@ -334,6 +338,31 @@ function assertExpectedPointers(
     aggregate.published_revision_id !== expectedPublishedRevisionId
   ) {
     throw new StoryStaleWriteError(aggregate.draft_revision_id, aggregate.published_revision_id);
+  }
+}
+
+function assertComparisonEditorCompatibility(
+  version: number | undefined,
+  revisions: ReadonlyMap<string, StoryRevisionRow>
+) {
+  if (version === 2) return;
+  for (const { blocks } of revisions.values()) {
+    if (
+      Array.isArray(blocks) &&
+      blocks.some(
+        (block: unknown) =>
+          block !== null &&
+          typeof block === "object" &&
+          "type" in block &&
+          block.type === "product_comparison"
+      )
+    ) {
+      throw new CatalogDomainError(
+        "Recarga el editor antes de modificar una historia con comparación de productos.",
+        "STORY_EDITOR_UPGRADE_REQUIRED",
+        409
+      );
+    }
   }
 }
 
@@ -604,6 +633,7 @@ export async function saveProductStoryDraft(
       input.expectedDraftRevisionId,
       input.expectedPublishedRevisionId
     );
+    assertComparisonEditorCompatibility(input.storyEditorVersion, currentRevisions);
     const strictDocument = validateAuthoringStoryDocument(input.document, { allowEmpty: true });
     const persistedDocument = await resolveAuthoringStoryDocument(
       tx,
@@ -734,6 +764,7 @@ export async function discardProductStoryDraft(
       input.expectedPublishedRevisionId
     );
 
+    assertComparisonEditorCompatibility(input.storyEditorVersion, currentRevisions);
     if (aggregate.draft_revision_id === null) {
       throw new CatalogDomainError(
         "No existe un borrador activo para descartar.",
@@ -841,6 +872,7 @@ export async function publishProductStory(
       input.expectedPublishedRevisionId
     );
 
+    assertComparisonEditorCompatibility(input.storyEditorVersion, currentRevisions);
     const draft = currentRevisions.get(input.expectedDraftRevisionId);
     if (
       !draft ||
@@ -953,6 +985,7 @@ export async function unpublishProductStory(
       input.expectedPublishedRevisionId
     );
 
+    assertComparisonEditorCompatibility(input.storyEditorVersion, currentRevisions);
     if (aggregate.published_revision_id === null) {
       throw new CatalogDomainError(
         "No existe una revisión publicada para retirar.",

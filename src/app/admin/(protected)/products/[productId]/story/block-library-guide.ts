@@ -13,7 +13,7 @@ export const BLOCK_LIBRARY_GROUPS: readonly BlockLibraryGroup[] = [
   },
   {
     title: "Destacar el producto",
-    types: ["stat_highlight", "spec_feature", "comparison"],
+    types: ["stat_highlight", "spec_feature", "comparison", "product_comparison"],
   },
   {
     title: "Ficha y detalles",
@@ -35,6 +35,7 @@ export const BLOCK_REQUIREMENTS: Record<StoryBlockType, string> = {
   stat_highlight: "Cifras con su etiqueta.",
   spec_feature: "Título y descripción. Imagen opcional.",
   comparison: "Las columnas y filas de la tabla.",
+  product_comparison: "Selecciona productos y características del catálogo.",
   dimensions: "Las medidas. Plano opcional.",
   box_contents: "La lista de accesorios.",
   technical_specs: "Etiquetas y valores técnicos.",

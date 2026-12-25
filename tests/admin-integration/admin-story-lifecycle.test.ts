@@ -118,6 +118,75 @@ describe("GP-026 CHK1 Story lifecycle live integration", () => {
     return productId;
   }
 
+  it("preserves comparison revisions when a previous editor tries to save, publish or discard", async () => {
+    const productId = await createProduct({ status: "PUBLISHED", activeVariant: true });
+    const alternativeId = await createProduct({ status: "PUBLISHED", activeVariant: true });
+    const comparison = {
+      blockId: randomUUID(),
+      type: "product_comparison",
+      payload: {
+        enabled: true,
+        current: {},
+        alternatives: [{ productId: alternativeId }],
+        fields: ["sensor"],
+      },
+    };
+    const start = {
+      productId,
+      expectedDraftRevisionId: null,
+      expectedPublishedRevisionId: null,
+      mutationRequestId: randomUUID(),
+    };
+    const draft = await saveProductStoryDraft(
+      { ...start, storyEditorVersion: 2, document: [comparison] },
+      { authContext: authorized }
+    );
+    const requests = {
+      ...start,
+      expectedDraftRevisionId: draft.draftRevisionId!,
+    };
+    await expect(
+      saveProductStoryDraft(
+        { ...requests, mutationRequestId: randomUUID(), document: [] },
+        { authContext: authorized }
+      )
+    ).rejects.toMatchObject({ code: "STORY_EDITOR_UPGRADE_REQUIRED" });
+    await expect(
+      discardProductStoryDraft(
+        { ...requests, mutationRequestId: randomUUID() },
+        { authContext: authorized }
+      )
+    ).rejects.toMatchObject({ code: "STORY_EDITOR_UPGRADE_REQUIRED" });
+    await expect(
+      publishProductStory(
+        { ...requests, mutationRequestId: randomUUID() },
+        { authContext: authorized }
+      )
+    ).rejects.toMatchObject({ code: "STORY_EDITOR_UPGRADE_REQUIRED" });
+    await expect(
+      saveProductStoryDraft(
+        { ...start, mutationRequestId: randomUUID(), document: [] },
+        { authContext: authorized }
+      )
+    ).rejects.toBeInstanceOf(StoryStaleWriteError);
+    const published = await publishProductStory(
+      { ...requests, storyEditorVersion: 2, mutationRequestId: randomUUID() },
+      { authContext: authorized }
+    );
+    await expect(
+      unpublishProductStory(
+        {
+          ...start,
+          expectedPublishedRevisionId: published.publishedRevisionId,
+          mutationRequestId: randomUUID(),
+        },
+        { authContext: authorized }
+      )
+    ).rejects.toMatchObject({ code: "STORY_EDITOR_UPGRADE_REQUIRED" });
+    const editor = await getAdminProductStory(productId, { authContext: authorized });
+    expect(editor.initialDocument).toEqual([comparison]);
+  });
+
   async function attachMedia(
     productId: string,
     options?: {

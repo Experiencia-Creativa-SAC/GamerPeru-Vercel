@@ -22,6 +22,9 @@ import {
 } from "./story-service";
 import { StoryValidationError, type StoryValidationIssue } from "./story-validation";
 import { searchStoryRelatedProducts, type AdminStoryRelatedProductOption } from "./story-reader";
+import { readComparisonProducts } from "@/lib/catalog/product-comparison-reader";
+import type { ComparisonProduct } from "@/lib/catalog/product-comparison";
+import { MAX_COMPARISON_ALTERNATIVES } from "@/lib/catalog/product-comparison-schema";
 
 export interface StoryActionResult<T = unknown> {
   success: boolean;
@@ -119,6 +122,8 @@ function mapStoryError(error: unknown): StoryActionResult<StoryMutationResult> {
           error: "La historia no puede renderizarse completamente y no puede publicarse.",
           code: error.code,
         };
+      case "STORY_EDITOR_UPGRADE_REQUIRED":
+        return { success: false, error: error.message, code: error.code };
       case "FORBIDDEN":
         return forbiddenResult();
     }
@@ -187,7 +192,7 @@ export async function unpublishProductStoryAction(
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function searchStoryRelatedProductsAction(
-  productIdOrInput: string | { productId: string; query: string },
+  productIdOrInput: string | { productId: string; query: string; comparison?: boolean },
   queryParam?: string
 ): Promise<StoryActionResult<AdminStoryRelatedProductOption[]>> {
   const authContext = await getVerifiedAuthContext();
@@ -218,6 +223,9 @@ export async function searchStoryRelatedProductsAction(
   try {
     const results = await searchStoryRelatedProducts(productId, trimmedQuery, {
       authContext,
+      ...(typeof productIdOrInput !== "string" && productIdOrInput?.comparison === true
+        ? { comparison: true }
+        : {}),
     });
     return { success: true, data: results };
   } catch (error) {
@@ -233,5 +241,34 @@ export async function searchStoryRelatedProductsAction(
       error: "Ocurrió un error inesperado al buscar productos relacionados.",
       code: "UNKNOWN_ERROR",
     };
+  }
+}
+
+export async function readStoryComparisonAction(
+  productId: string,
+  alternatives: string[]
+): Promise<StoryActionResult<ComparisonProduct[]>> {
+  const auth = await getVerifiedAuthContext();
+  if (auth.status !== "READY")
+    return { success: false, error: "Inicia sesión para consultar el catálogo." };
+  if (!auth.permissions.has("catalog:manage"))
+    return { success: false, error: "No tienes permisos para consultar el catálogo." };
+  if (
+    typeof productId !== "string" ||
+    !UUID_REGEX.test(productId) ||
+    !Array.isArray(alternatives) ||
+    alternatives.length > MAX_COMPARISON_ALTERNATIVES ||
+    alternatives.some((id) => typeof id !== "string" || !UUID_REGEX.test(id))
+  )
+    return { success: false, error: "Revisa la selección de productos." };
+
+  try {
+    const data = await readComparisonProducts(
+      [...new Set([productId, ...alternatives])],
+      productId
+    );
+    return { success: true, data };
+  } catch {
+    return { success: false, error: "No se pudieron cargar los datos de la comparación." };
   }
 }
