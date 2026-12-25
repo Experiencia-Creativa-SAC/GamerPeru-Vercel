@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/catalog";
 import { assertLocalDatabaseTarget } from "@/lib/admin/test-target-guard";
 import type { VerifiedAuthContextReady } from "@/lib/auth/rbac";
+import { validateStoryBlocks } from "@/lib/catalog/story-validation";
 
 describe("GP-026 CHK1 Story lifecycle live integration", () => {
   const rawDatabaseUrl =
@@ -165,6 +166,77 @@ describe("GP-026 CHK1 Story lifecycle live integration", () => {
   function heroDocument(headline = "Historia principal") {
     return [{ blockId: "hero", type: "hero_media", payload: { headline } }];
   }
+
+  it.each(["DRAFT", "PUBLISHED"] as const)(
+    "protects a %s comparison from every Story mutation on the rollback build",
+    async (protectedStatus) => {
+      const productId = await createProduct({ status: "PUBLISHED", activeVariant: true });
+      const alternativeId = await createProduct({ status: "PUBLISHED", activeVariant: true });
+      const draftId = randomUUID();
+      const publishedId = randomUUID();
+      const manual = {
+        block_id: "manual",
+        type: "comparison",
+        order: 1,
+        payload: { headers: ["Campo", "Valor"], rows: [["Peso", "56 g"]] },
+      };
+      const comparison = {
+        block_id: "live",
+        type: "product_comparison",
+        order: 2,
+        payload: {
+          enabled: false,
+          current: {},
+          alternatives: [{ productId: alternativeId }],
+          fields: ["peso"],
+        },
+      };
+      const protectedBlocks = [manual, comparison];
+      await pgSql`
+        INSERT INTO product_story_revisions
+          (id, product_id, revision_number, status, blocks, created_by_auth_user_id, published_at)
+        VALUES
+          (${publishedId}, ${productId}, 1, 'PUBLISHED',
+            ${pgSql.json(protectedStatus === "PUBLISHED" ? protectedBlocks : [manual])},
+            ${fixture.actorId}, NOW()),
+          (${draftId}, ${productId}, 2, 'DRAFT',
+            ${pgSql.json(protectedStatus === "DRAFT" ? protectedBlocks : [manual])},
+            ${fixture.actorId}, NULL);
+      `;
+      await pgSql`INSERT INTO product_stories (product_id, draft_revision_id, published_revision_id)
+        VALUES (${productId}, ${draftId}, ${publishedId})`;
+      const snapshot = () => pgSql`
+        SELECT r.id, r.status, r.blocks::text, s.draft_revision_id, s.published_revision_id
+        FROM product_story_revisions r JOIN product_stories s USING (product_id)
+        WHERE r.product_id=${productId} ORDER BY r.revision_number
+      `;
+      const before = await snapshot();
+      const attempt = () => ({
+        productId,
+        expectedDraftRevisionId: draftId,
+        expectedPublishedRevisionId: publishedId,
+        mutationRequestId: randomUUID(),
+      });
+      const auth = { authContext: authorized };
+      await expect(getAdminProductStory(productId, auth)).rejects.toMatchObject({
+        code: "STORY_COMPARISON_READ_ONLY",
+      });
+      await expect(
+        saveProductStoryDraft({ ...attempt(), document: heroDocument() }, auth)
+      ).rejects.toMatchObject({ code: "STORY_COMPARISON_READ_ONLY" });
+      await expect(discardProductStoryDraft(attempt(), auth)).rejects.toMatchObject({
+        code: "STORY_COMPARISON_READ_ONLY",
+      });
+      await expect(publishProductStory(attempt(), auth)).rejects.toMatchObject({
+        code: "STORY_COMPARISON_READ_ONLY",
+      });
+      await expect(unpublishProductStory(attempt(), auth)).rejects.toMatchObject({
+        code: "STORY_COMPARISON_READ_ONLY",
+      });
+      expect(await snapshot()).toEqual(before);
+      expect(validateStoryBlocks(protectedBlocks)?.map(({ type }) => type)).toEqual(["comparison"]);
+    }
+  );
 
   async function firstDraft(productId: string, requestId = randomUUID()) {
     return saveProductStoryDraft(

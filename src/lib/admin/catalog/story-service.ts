@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { generateUuidV7 } from "@/db/utils/uuid";
 import { validateStoryBlocks } from "@/lib/catalog/story-validation";
 import { requirePermission, type VerifiedAuthContextReady } from "@/lib/auth/rbac";
+import { assertStoryEditableDuringRollback } from "./story-rollback-guard";
 import {
   computeMutationRequestDigest,
   computeRequestFingerprint,
@@ -604,6 +605,7 @@ export async function saveProductStoryDraft(
       input.expectedDraftRevisionId,
       input.expectedPublishedRevisionId
     );
+    assertStoryEditableDuringRollback(currentRevisions.values());
     const strictDocument = validateAuthoringStoryDocument(input.document, { allowEmpty: true });
     const persistedDocument = await resolveAuthoringStoryDocument(
       tx,
@@ -734,6 +736,7 @@ export async function discardProductStoryDraft(
       input.expectedPublishedRevisionId
     );
 
+    assertStoryEditableDuringRollback(currentRevisions.values());
     if (aggregate.draft_revision_id === null) {
       throw new CatalogDomainError(
         "No existe un borrador activo para descartar.",
@@ -841,6 +844,7 @@ export async function publishProductStory(
       input.expectedPublishedRevisionId
     );
 
+    assertStoryEditableDuringRollback(currentRevisions.values());
     const draft = currentRevisions.get(input.expectedDraftRevisionId);
     if (
       !draft ||
@@ -953,6 +957,7 @@ export async function unpublishProductStory(
       input.expectedPublishedRevisionId
     );
 
+    assertStoryEditableDuringRollback(currentRevisions.values());
     if (aggregate.published_revision_id === null) {
       throw new CatalogDomainError(
         "No existe una revisión publicada para retirar.",

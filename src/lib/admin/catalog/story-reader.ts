@@ -11,6 +11,7 @@ import {
   validatePersistedStoryReferences,
 } from "./story-references";
 import { StoryLifecycleIntegrityError } from "./story-service";
+import { assertStoryEditableDuringRollback } from "./story-rollback-guard";
 import { validatePersistedStoryDocument, type AuthoringStoryDocument } from "./story-validation";
 import { validateStoryBlocks, type ValidatedStoryBlock } from "@/lib/catalog/story-validation";
 import { getCachedStoryRelatedProducts } from "@/lib/catalog/cached-queries";
@@ -199,6 +200,7 @@ export async function getAdminProductStory(
     throw new StoryLifecycleIntegrityError();
   }
 
+  assertStoryEditableDuringRollback([draftRow, publishedRow]);
   let savedDraftDocument: AuthoringStoryDocument | null = null;
   let initialDocument: AuthoringStoryDocument = [];
   let initialDocumentSource: AdminProductStoryDto["initialDocumentSource"] = "EMPTY";

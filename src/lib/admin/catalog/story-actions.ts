@@ -21,6 +21,7 @@ import {
   type StoryPointerMutationInput,
 } from "./story-service";
 import { StoryValidationError, type StoryValidationIssue } from "./story-validation";
+import { STORY_COMPARISON_READ_ONLY } from "./story-rollback-guard";
 import { searchStoryRelatedProducts, type AdminStoryRelatedProductOption } from "./story-reader";
 
 export interface StoryActionResult<T = unknown> {
@@ -119,6 +120,8 @@ function mapStoryError(error: unknown): StoryActionResult<StoryMutationResult> {
           error: "La historia no puede renderizarse completamente y no puede publicarse.",
           code: error.code,
         };
+      case STORY_COMPARISON_READ_ONLY:
+        return { success: false, error: error.message, code: error.code };
       case "FORBIDDEN":
         return forbiddenResult();
     }

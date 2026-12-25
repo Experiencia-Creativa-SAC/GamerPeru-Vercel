@@ -287,6 +287,8 @@ export function validateStoryBlocks(
     }
 
     const { block_id, type, order, payload } = envelopeResult.data;
+    // This recovery build keeps the revision intact and renders the blocks it supports.
+    if (type === "product_comparison") continue;
 
     const entry = (
       StoryBlockPayloadSchemas as Record<
