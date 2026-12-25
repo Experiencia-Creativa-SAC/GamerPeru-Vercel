@@ -227,7 +227,8 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
     await page.keyboard.press("Enter");
     const chooser = page.getByRole("dialog", { name: "Agregar bloque" });
     await expect(chooser).toBeVisible();
-    await expect(chooser.locator("[data-story-block-type]")).toHaveCount(13);
+    await expect(chooser.locator("[data-story-block-type]")).toHaveCount(14);
+    await expect(chooser.getByRole("button", { name: /^Comparación de productos/ })).toBeVisible();
 
     const heroOption = chooser.getByRole("button", { name: /Portada multimedia/i });
     await heroOption.focus();
