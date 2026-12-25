@@ -1,7 +1,9 @@
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { ProductComparisonPayload } from "@/lib/catalog/product-comparison-schema";
 import { projectProductComparison, type ComparisonProduct } from "@/lib/catalog/product-comparison";
 import { formatCurrency } from "@/lib/utils/currency";
+import { ProductComparisonScroll } from "./product-comparison-scroll";
 import styles from "./product-comparison-block.module.css";
 
 interface Props {
@@ -28,8 +30,15 @@ export function ProductComparisonTable({
   return (
     <section className={styles.section} aria-label={title}>
       <h2>{title}</h2>
-      <div className={styles.scroll} role="region" aria-label={`Tabla de ${title}`} tabIndex={0}>
-        <table className={styles.table}>
+      <ProductComparisonScroll label={`Tabla de ${title}`}>
+        <table
+          className={styles.table}
+          style={{ "--comparison-models": models.length } as CSSProperties}
+        >
+          <colgroup>
+            <col className={styles.featureColumn} />
+            <col span={models.length} />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">Característica</th>
@@ -37,21 +46,25 @@ export function ProductComparisonTable({
                 const imageUrl = variant.imageUrl ?? product.imageUrl;
                 return (
                   <th scope="col" key={product.id} data-current={current}>
-                    {imageUrl && (
-                      <Image
-                        src={imageUrl}
-                        alt=""
-                        width={144}
-                        height={144}
-                        unoptimized
-                        loading="lazy"
-                      />
-                    )}
-                    {current && <span className={styles.current}>Producto actual</span>}
-                    <span>{product.name}</span>
-                    {product.variants.length > 1 && <small>{variant.title}</small>}
-                    <span className={styles.price}>{formatCurrency(variant.priceCents)}</span>
-                    <small>{variant.inStock ? "En stock" : "Agotado"}</small>
+                    <div className={styles.productHeader}>
+                      <div className={styles.imageSlot}>
+                        {imageUrl && (
+                          <Image
+                            src={imageUrl}
+                            alt=""
+                            fill
+                            sizes="(max-width: 640px) 72px, 112px"
+                            unoptimized
+                            loading="lazy"
+                          />
+                        )}
+                      </div>
+                      <span className={styles.productName}>{product.name}</span>
+                      {product.variants.length > 1 && <small>{variant.title}</small>}
+                      <span className={styles.price}>{formatCurrency(variant.priceCents)}</span>
+                      <small>{variant.inStock ? "En stock" : "Agotado"}</small>
+                      {current && <span className={styles.current}>Producto actual</span>}
+                    </div>
                   </th>
                 );
               })}
@@ -92,7 +105,7 @@ export function ProductComparisonTable({
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ProductComparisonScroll>
     </section>
   );
 }

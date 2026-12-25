@@ -698,9 +698,9 @@ describe("GP-014 — Product Detail Reader & Data Layer (DB3A)", () => {
     });
   });
 
-  describe("Remediation B — Canonical 13 Story Blocks Runtime Validation & Bounds", () => {
-    it("A: exactly 13 canonical semantic Story block types exist in registry", () => {
-      expect(CANONICAL_STORY_BLOCK_TYPES).toHaveLength(13);
+  describe("Remediation B — Canonical Story Blocks Runtime Validation & Bounds", () => {
+    it("A: exactly 14 canonical semantic Story block types exist in registry", () => {
+      expect(CANONICAL_STORY_BLOCK_TYPES).toHaveLength(14);
       expect(CANONICAL_STORY_BLOCK_TYPES).toEqual([
         "hero_media",
         "full_bleed_image",
@@ -710,6 +710,7 @@ describe("GP-014 — Product Detail Reader & Data Layer (DB3A)", () => {
         "video",
         "gallery",
         "comparison",
+        "product_comparison",
         "dimensions",
         "box_contents",
         "technical_specs",
@@ -718,8 +719,8 @@ describe("GP-014 — Product Detail Reader & Data Layer (DB3A)", () => {
       ]);
     });
 
-    it("B: validates all 13 canonical Story block types with valid payloads", () => {
-      const all13Blocks = [
+    it("B: validates all 14 canonical Story block types with valid payloads", () => {
+      const blocks = [
         {
           block_id: "blk-01",
           type: "hero_media",
@@ -779,20 +780,38 @@ describe("GP-014 — Product Detail Reader & Data Layer (DB3A)", () => {
         },
         {
           block_id: "blk-09",
-          type: "dimensions",
+          type: "product_comparison",
           order: 9,
-          payload: { lengthMm: 122, widthMm: 62, heightMm: 37, gripTypes: ["Claw", "Fingertip"] },
+          payload: {
+            enabled: true,
+            title: "Comparación de mouses",
+            current: { variantId: "018f0026-2000-7000-8000-000000000450" },
+            alternatives: [
+              {
+                productId: "018f0026-2000-7000-8000-000000000451",
+                variantId: "018f0026-2000-7000-8000-000000000452",
+                note: "Para escritorios pequeños.",
+              },
+            ],
+            fields: ["sensor", "peso"],
+          },
         },
         {
           block_id: "blk-10",
-          type: "box_contents",
+          type: "dimensions",
           order: 10,
-          payload: { items: [{ title: "WLMouse Beast X Max", count: 1 }] },
+          payload: { lengthMm: 122, widthMm: 62, heightMm: 37, gripTypes: ["Claw", "Fingertip"] },
         },
         {
           block_id: "blk-11",
-          type: "technical_specs",
+          type: "box_contents",
           order: 11,
+          payload: { items: [{ title: "WLMouse Beast X Max", count: 1 }] },
+        },
+        {
+          block_id: "blk-12",
+          type: "technical_specs",
+          order: 12,
           payload: {
             groups: [
               {
@@ -803,30 +822,30 @@ describe("GP-014 — Product Detail Reader & Data Layer (DB3A)", () => {
           },
         },
         {
-          block_id: "blk-12",
+          block_id: "blk-13",
           type: "faq",
-          order: 12,
+          order: 13,
           payload: {
             items: [{ question: "How to update firmware?", answer: "Use the web driver." }],
           },
         },
         {
-          block_id: "blk-13",
+          block_id: "blk-14",
           type: "related_products",
-          order: 13,
+          order: 14,
           payload: { categorySlugs: ["mousepads", "accesorios"] },
         },
       ];
 
-      const validated = validateStoryBlocks(all13Blocks);
-      expect(validated).not.toBeNull();
-      expect(validated).toHaveLength(13);
-      for (let i = 0; i < 13; i++) {
-        expect(validated![i]!.type).toBe(CANONICAL_STORY_BLOCK_TYPES[i]);
-      }
+      const validated = validateStoryBlocks(blocks);
+      expect(validated).toHaveLength(14);
+      expect(validated?.map(({ type }) => type)).toEqual(CANONICAL_STORY_BLOCK_TYPES);
+      expect(validated?.find(({ type }) => type === "product_comparison")?.payload).toEqual(
+        blocks.find(({ type }) => type === "product_comparison")?.payload
+      );
     });
 
-    it("C: rejects unknown 14th block type safely", () => {
+    it("C: rejects unknown block types safely", () => {
       const warnSpy = vi.spyOn(logger, "warn");
       const blocks = [
         {

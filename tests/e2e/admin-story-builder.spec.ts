@@ -944,6 +944,7 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
     const explicitVariant = "018f0026-2000-7000-8000-000000000454";
     const root = "/productos/" + product.slug;
     const title = "Compara estos mouses";
+    const stockId = "018f0026-2000-7000-8000-000000000456";
     const manual = {
       block_id: "018f0026-2000-7000-8000-000000000457",
       type: "comparison",
@@ -964,11 +965,9 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
       VALUES ('018f0026-2000-7000-8000-000000000453',${first},'CMP-E2E-1','Estándar',19900,'ACTIVE','{}'),
              (${explicitVariant},${first},'CMP-E2E-2','Edición negra',22900,'ACTIVE',${sql.json({ sensor: "Sensor por variante", dpi_max: 26000 })}),
              ('018f0026-2000-7000-8000-000000000455',${second},'CMP-E2E-3','Estándar',11900,'ACTIVE','{}')`;
-    const publicContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
-    try {
-      const storefront = await publicContext.newPage();
-      await installGp014MediaFixtures(storefront);
-      await storefront.route("**/media/products/test-e2e-public-asset*.webp", async (route) => {
+    async function installComparisonImages(target: Page) {
+      await installGp014MediaFixtures(target);
+      await target.route("**/media/products/test-e2e-public-asset*.webp", async (route) => {
         const path = new URL(route.request().url()).pathname;
         const index = path.endsWith("-2.webp") ? 2 : path.endsWith("-3.webp") ? 3 : 1;
         await route.fulfill({
@@ -976,6 +975,14 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
           contentType: "image/webp",
         });
       });
+    }
+    const publicContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    const interactiveContext = await browser.newContext({ baseURL, hasTouch: true });
+    try {
+      const storefront = await publicContext.newPage();
+      const interactive = await interactiveContext.newPage();
+      await installComparisonImages(storefront);
+      await installComparisonImages(interactive);
       await storefront.goto(root);
       await expect(storefront.getByRole("region", { name: title, exact: true })).toHaveCount(0);
 
@@ -1021,10 +1028,26 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
         .click();
       await expect(page.getByTestId("story-lifecycle-status")).toContainText("Publicada");
 
-      for (const width of [1440, 390]) {
-        await storefront.setViewportSize({ width, height: 900 });
-        await storefront.reload();
-        const section = storefront.getByRole("region", { name: title, exact: true });
+      await storefront.reload();
+      const serverTable = storefront
+        .getByRole("region", { name: title, exact: true })
+        .getByRole("table");
+      await expect(serverTable.getByRole("cell", { name: "Sensor por variante" })).toBeVisible();
+      await expect(
+        serverTable.getByRole("link", { name: "Ver producto: MCHOSE A7 V3 Pro+" })
+      ).toHaveAttribute("href", "/productos/mchose-a7-prueba-comparacion?color=edicion-negra");
+      const initialModel = serverTable.getByRole("columnheader", { name: /MCHOSE A7/ });
+      await expect(initialModel).toContainText("S/ 229.00");
+      await expect(initialModel).toContainText("Agotado");
+      await expect(initialModel.locator("img")).toHaveAttribute(
+        "src",
+        "/media/products/test-e2e-public-asset.webp"
+      );
+
+      await interactive.goto(root);
+      for (const width of [1440, 430, 390, 360]) {
+        await interactive.setViewportSize({ width, height: 900 });
+        const section = interactive.getByRole("region", { name: title, exact: true });
         const table = section.getByRole("table");
         await expect(table).toBeVisible();
         await expect(table.getByRole("rowheader", { name: "Sensor Óptico" })).toBeVisible();
@@ -1034,17 +1057,36 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
           table.getByRole("link", { name: "Ver producto: MCHOSE A7 V3 Pro+" })
         ).toHaveAttribute("href", "/productos/mchose-a7-prueba-comparacion?color=edicion-negra");
         await expect(
-          storefront.getByRole("heading", { name: "Comparación histórica" })
+          interactive.getByRole("heading", { name: "Comparación histórica" })
         ).toBeVisible();
         const geometry = await section.getByRole("region").evaluate((el) => ({
           scroll: el.scrollWidth > el.clientWidth,
           overflow: document.documentElement.scrollWidth > innerWidth + 1,
         }));
         expect(geometry.overflow).toBe(false);
-        if (width === 390) {
-          expect(geometry.scroll).toBe(true);
+        expect(geometry.scroll).toBe(width < 640);
+        const hint = section.getByText("Desliza para comparar", { exact: true });
+        const images = await table.locator("thead img").evaluateAll((elements) =>
+          elements.map((img) => ({
+            width: img.getBoundingClientRect().width,
+            height: img.getBoundingClientRect().height,
+            fit: getComputedStyle(img).objectFit,
+          }))
+        );
+        expect(images).toHaveLength(3);
+        expect(
+          images.every(
+            (img) =>
+              img.width === images[0]?.width && img.width === img.height && img.fit === "contain"
+          )
+        ).toBe(true);
+        await expect(table.getByRole("columnheader").nth(1)).toHaveCSS("text-align", "center");
+        if (width < 640) {
+          await expect(hint).toBeVisible();
           const frame = section.getByRole("region");
           const label = table.getByRole("rowheader", { name: "Sensor Óptico" });
+          expect((await label.boundingBox())?.width).toBeLessThan(112);
+          await expect(frame).toHaveAccessibleDescription("Desliza para comparar");
           await frame.focus();
           const initialX = (await label.boundingBox())?.x;
           await frame.press("ArrowRight");
@@ -1053,13 +1095,18 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
           await frame.evaluate((el) => {
             el.scrollLeft = 0;
           });
+        } else {
+          await expect(hint).toHaveCount(0);
         }
-        await table.scrollIntoViewIfNeeded();
-        await storefront.screenshot({ path: testInfo.outputPath(`comparacion-${width}.png`) });
+        await section.screenshot({ path: testInfo.outputPath(`comparacion-${width}.png`) });
       }
 
       await sql`UPDATE product_variants SET price_cents=23900, attributes=${sql.json({ sensor: "Sensor actualizado" })}
         WHERE id=${explicitVariant}`;
+      await sql`INSERT INTO product_media (id, product_id, media_asset_id, variant_id, display_order)
+        VALUES ('018f0026-2000-7000-8000-000000000458', ${first}, ${product.mediaAsset3Id}, ${explicitVariant}, 0)`;
+      await sql`INSERT INTO inventory_items (id, variant_id, location_id, quantity_on_hand)
+        SELECT ${stockId}, ${explicitVariant}, id, 5 FROM inventory_locations WHERE code='ADMIN_E2E_LOCATION'`;
       await sql`UPDATE products SET status='ARCHIVED' WHERE id=${second}`;
       await storefront.reload();
       const table = storefront.getByRole("region", { name: title, exact: true }).getByRole("table");
@@ -1068,6 +1115,17 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
       );
       await expect(table.getByText("Sensor actualizado")).toBeVisible();
       await expect(table.getByRole("columnheader", { name: /ATK/ })).toHaveCount(0);
+      const updated = table.getByRole("columnheader", { name: /MCHOSE A7/ });
+      await expect(updated).toContainText("En stock");
+      await expect(updated.locator("img")).toHaveAttribute(
+        "src",
+        "/media/products/test-e2e-public-asset-3.webp"
+      );
+      await interactive.setViewportSize({ width: 430, height: 900 });
+      await interactive.reload();
+      const reduced = interactive.getByRole("region", { name: title, exact: true });
+      await expect(reduced.getByRole("columnheader")).toHaveCount(3);
+      await expect(reduced.getByText("Desliza para comparar")).toHaveCount(0);
 
       await openEditor();
       await editor.getByRole("switch", { name: "Mostrar comparación en la tienda" }).uncheck();
@@ -1098,6 +1156,8 @@ test.describe("GP-026 CHK3 — Admin Product Story Builder", () => {
       ).toBeVisible();
     } finally {
       await publicContext.close();
+      await interactiveContext.close();
+      await sql`DELETE FROM inventory_items WHERE id=${stockId}`;
       await sql`DELETE FROM products WHERE id IN (${first}, ${second})`;
       await sql`UPDATE products SET name=${product.name} WHERE id=${product.id}`;
     }
