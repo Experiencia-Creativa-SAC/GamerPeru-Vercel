@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { APP_CONFIG } from "@/config/app";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
-import type { ProductDetailEntity } from "./product-detail-types";
+import type { ProductDetailEntity, ProductVariantDetail } from "./product-detail-types";
+import { buildEligibleGallery, resolveDefaultFocusedIndex } from "./product-gallery-selection";
+import { EMPTY_PRODUCT_PDP_CONFIG, projectPdpVariants } from "./product-pdp-config";
+import {
+  buildVariantHref,
+  resolveCanonicalDefaultVariant,
+  variantUrlSlug,
+} from "./product-variant-selection";
 
 /**
  * Normalizes text for SEO metadata (subtitle / description).
@@ -134,62 +141,158 @@ export function buildProductMetadata(product: ProductDetailEntity): Metadata {
   };
 }
 
-/**
- * Builds Schema.org JSON-LD structured data graph for the Product Detail Page.
- */
+const variantDimensions = {
+  color: ["color", "colorway"],
+  size: ["size", "talla", "tamaño"],
+  material: ["material"],
+  pattern: ["pattern", "patrón"],
+} as const;
+
+function getVariantDimensions(variant: ProductVariantDetail): Record<string, string> {
+  const attributes = Object.entries(variant.attributes);
+  return Object.fromEntries(
+    Object.entries(variantDimensions).flatMap(([property, aliases]) => {
+      const value = attributes.find(([key]) =>
+        (aliases as readonly string[]).includes(key.toLowerCase().trim())
+      )?.[1];
+      return typeof value === "string" && value.trim() ? [[property, value.trim()]] : [];
+    })
+  );
+}
+
+function structuredVariantImage(product: ProductDetailEntity, variant: ProductVariantDetail) {
+  const ordered = buildEligibleGallery(product.media, product.primaryMedia, variant.id);
+  const index = resolveDefaultFocusedIndex(
+    ordered,
+    product.primaryMedia,
+    variant.id,
+    variant.thumbnailMediaAssetId
+  );
+  const candidates = [
+    ordered[index],
+    ...ordered.filter((item) => item.variantId === variant.id),
+    ...ordered,
+  ];
+  for (const item of candidates) {
+    if (!item?.asset.mimeType.startsWith("image/")) continue;
+    const url = resolvePublicMediaUrl(item.asset.objectKey);
+    if (url) return new URL(url, `https://${APP_CONFIG.canonicalHost}`).href;
+  }
+  return undefined;
+}
+
+/** Emits only catalog-backed offers; the PDP reader supplies sellable stock and current pricing. */
 export function buildProductStructuredData(
   product: ProductDetailEntity,
-  /** Approved reviews only; Google ignores (and may penalize) ratings that are not on the page. */
-  rating?: { average: number | null; count: number }
+  rating?: { average: number | null; count: number },
+  selection?: ProductVariantDetail,
+  projectedVariants = projectPdpVariants(
+    product.variants,
+    product.pdpConfig ?? EMPTY_PRODUCT_PDP_CONFIG
+  )
 ): Record<string, unknown> | null {
   const canonicalUrl = `https://${APP_CONFIG.canonicalHost}/productos/${product.slug}`;
   const description = resolveVisibleProductDescription(product);
-  const socialImage = resolveProductSocialImage(product);
+  const variants = projectedVariants.filter(
+    (variant) => variant.productId === product.id && variant.status === "ACTIVE"
+  );
+  if (!variants.length) return null;
 
-  // 1. Offer resolution: Single Offer if all active variants share same price; omit offers if variable
-  const activePrices = product.variants.map((v) => v.priceCents);
-  const distinctPrices = Array.from(new Set(activePrices));
-
-  let offers: Record<string, unknown> | undefined;
-  if (distinctPrices.length === 1 && typeof distinctPrices[0] === "number") {
-    offers = {
-      "@type": "Offer",
-      price: (distinctPrices[0] / 100).toFixed(2),
-      priceCurrency: APP_CONFIG.defaultCurrency,
-      url: canonicalUrl,
-    };
-  }
-
-  // 2. Product Node
-  const productNode: Record<string, unknown> = {
-    "@type": "Product",
-    name: product.name,
+  const selected =
+    variants.find(({ id }) => id === selection?.id) ?? resolveCanonicalDefaultVariant(variants);
+  const aggregateRating =
+    rating && rating.count > 0 && rating.average !== null
+      ? {
+          "@type": "AggregateRating",
+          ratingValue: rating.average.toFixed(1),
+          reviewCount: rating.count,
+          bestRating: "5",
+          worstRating: "1",
+        }
+      : undefined;
+  const common = {
     ...(description ? { description } : {}),
-    url: canonicalUrl,
-    brand: {
-      "@type": "Brand",
-      name: product.brand.name,
-    },
+    brand: { "@type": "Brand", name: product.brand.name },
     category: product.category.name,
   };
 
-  if (socialImage) {
-    productNode.image = socialImage.url;
-  }
+  const members = variants.map((variant) => ({
+    variant,
+    dimensions: getVariantDimensions(variant),
+    slug: variantUrlSlug(variant),
+    image: structuredVariantImage(product, variant),
+  }));
+  const axes = Object.keys(variantDimensions).filter(
+    (axis) =>
+      members.every(({ dimensions }) => Boolean(dimensions[axis])) &&
+      new Set(members.map(({ dimensions }) => dimensions[axis]!.toLowerCase())).size > 1
+  );
+  const variationKeys = members.map(({ dimensions }) =>
+    JSON.stringify(axes.map((axis) => dimensions[axis]!.toLowerCase()))
+  );
+  const canGroup =
+    variants.length > 1 &&
+    axes.length > 0 &&
+    new Set(variationKeys).size === variants.length &&
+    new Set(members.map(({ slug }) => slug)).size === variants.length &&
+    new Set(variants.map(({ sku }) => sku.trim().toLowerCase())).size === variants.length &&
+    members.every(
+      ({ slug, variant, image }) =>
+        /^[a-z0-9][a-z0-9-]{0,149}$/.test(slug) && variant.sku.trim() && image
+    );
 
-  if (offers) {
-    productNode.offers = offers;
-  }
-
-  if (rating && rating.count > 0 && rating.average !== null) {
-    productNode.aggregateRating = {
-      "@type": "AggregateRating",
-      ratingValue: rating.average.toFixed(1),
-      reviewCount: rating.count,
-      bestRating: "5",
-      worstRating: "1",
+  function productNode(member: (typeof members)[number], useVariantUrl: boolean) {
+    const { variant, dimensions, image } = member;
+    const url = useVariantUrl
+      ? new URL(buildVariantHref(canonicalUrl, variant), canonicalUrl).href
+      : canonicalUrl;
+    return {
+      "@type": "Product",
+      "@id": `${canonicalUrl}#variant-${encodeURIComponent(variant.id)}`,
+      ...common,
+      name: variants.length > 1 ? `${product.name} — ${variant.title}` : product.name,
+      url,
+      ...(variant.sku.trim() ? { sku: variant.sku } : {}),
+      ...(image ? { image } : {}),
+      ...dimensions,
+      offers: {
+        "@type": "Offer",
+        price: (variant.priceCents / 100).toFixed(2),
+        priceCurrency: APP_CONFIG.defaultCurrency,
+        url,
+        ...(variant.inStock === undefined
+          ? {}
+          : {
+              availability: variant.inStock
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+            }),
+      },
     };
   }
+
+  const selectedMember = members.find(({ variant }) => variant.id === selected.id)!;
+  const groupId = `${canonicalUrl}#product-group`;
+  const entity = canGroup
+    ? {
+        "@type": "ProductGroup",
+        "@id": groupId,
+        ...common,
+        name: product.name,
+        url: canonicalUrl,
+        productGroupID: product.id,
+        variesBy: axes.map((axis) => `https://schema.org/${axis}`),
+        hasVariant: members.map((member) => ({
+          ...productNode(member, true),
+          isVariantOf: { "@id": groupId },
+        })),
+      }
+    : productNode(
+        selectedMember,
+        variants.length > 1 &&
+          /^[a-z0-9][a-z0-9-]{0,149}$/.test(selectedMember.slug) &&
+          members.filter(({ slug }) => slug === selectedMember.slug).length === 1
+      );
 
   // 3. BreadcrumbList Node
   const breadcrumbNode: Record<string, unknown> = {
@@ -246,7 +349,11 @@ export function buildProductStructuredData(
     }
   }
 
-  const graphNodes = [productNode, breadcrumbNode, ...(faqNode ? [faqNode] : [])];
+  const graphNodes = [
+    { ...entity, ...(aggregateRating ? { aggregateRating } : {}) },
+    breadcrumbNode,
+    ...(faqNode ? [faqNode] : []),
+  ];
 
   return {
     "@context": "https://schema.org",

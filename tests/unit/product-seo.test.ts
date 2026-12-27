@@ -340,7 +340,7 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
       expect(img?.alt).toBe("Global Gallery Image");
     });
 
-    it("E: omits image when only variant-specific images exist", () => {
+    it("uses the selected variant image in Product, while the general social card stays unchanged", () => {
       const product = createMockProduct({
         primaryMedia: null,
         media: [
@@ -370,7 +370,7 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
       const structured = buildProductStructuredData(product);
       const graph = structured?.["@graph"] as Array<Record<string, unknown>>;
       const productNode = graph.find((n) => n["@type"] === "Product");
-      expect(productNode?.image).toBeUndefined();
+      expect(productNode?.image).toBe("https://gamerperu.com/media/products/mouse/variant1.png");
     });
 
     it("adds AggregateRating only when approved reviews exist", () => {
@@ -378,7 +378,7 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
       const nodeFor = (rating?: { average: number | null; count: number }) =>
         (
           buildProductStructuredData(product, rating)?.["@graph"] as Array<Record<string, unknown>>
-        ).find((n) => n["@type"] === "Product");
+        ).find((n) => n["@type"] === "ProductGroup");
 
       expect(nodeFor()?.aggregateRating).toBeUndefined();
       expect(nodeFor({ average: null, count: 0 })?.aggregateRating).toBeUndefined();
@@ -416,109 +416,89 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
   });
 
   describe("Product JSON-LD & Canonical Offer Policy", () => {
-    it("UNIFORM PRICE: emits single Offer when all active variants have identical price", () => {
+    it("groups identified colors and emits the real SKU, current price and availability for each", () => {
+      const base = createMockProduct();
+      const [black, white] = base.variants;
       const product = createMockProduct({
         variants: [
+          { ...black!, compareAtPriceCents: 15990, inStock: true },
+          { ...white!, priceCents: 14990, inStock: false },
+        ],
+      });
+      const graph = buildProductStructuredData(product)?.["@graph"] as Record<string, unknown>[];
+      const group = graph.find((node) => node["@type"] === "ProductGroup");
+      expect(group).toMatchObject({
+        productGroupID: product.id,
+        variesBy: ["https://schema.org/color"],
+        hasVariant: [
           {
-            id: "v1",
-            productId: "p1",
-            sku: "SKU-1",
-            title: "Negro",
-            priceCents: 12990,
-            compareAtPriceCents: 15990, // compareAt MUST NOT be emitted
-            weightGrams: 39,
-            displayOrder: 0,
-            status: "ACTIVE",
-            attributes: {},
+            sku: "MPM-BLK",
+            color: "Negro",
+            offers: {
+              price: "129.90",
+              priceCurrency: "PEN",
+              availability: "https://schema.org/InStock",
+              url: "https://gamerperu.com/productos/mouse-pro-mod-01?color=negro",
+            },
           },
           {
-            id: "v2",
-            productId: "p1",
-            sku: "SKU-2",
-            title: "Blanco",
-            priceCents: 12990,
-            compareAtPriceCents: null,
-            weightGrams: 39,
-            displayOrder: 1,
-            status: "ACTIVE",
-            attributes: {},
+            sku: "MPM-WHT",
+            color: "Blanco",
+            offers: {
+              price: "149.90",
+              priceCurrency: "PEN",
+              availability: "https://schema.org/OutOfStock",
+              url: "https://gamerperu.com/productos/mouse-pro-mod-01?color=blanco",
+            },
           },
         ],
       });
-
-      const structured = buildProductStructuredData(product);
-      expect(structured).not.toBeNull();
-      const graph = structured?.["@graph"] as Array<Record<string, unknown>>;
-      const productNode = graph.find((n) => n["@type"] === "Product");
-      expect(productNode).toBeDefined();
-
-      const offers = productNode?.offers as Record<string, unknown>;
-      expect(offers).toBeDefined();
-      expect(offers["@type"]).toBe("Offer");
-      expect(offers.price).toBe("129.90");
-      expect(offers.priceCurrency).toBe("PEN");
-      expect(offers.url).toBe("https://gamerperu.com/productos/mouse-pro-mod-01");
-
-      // Availability, inventory, and compareAt MUST BE ABSENT
-      expect(offers.availability).toBeUndefined();
-      expect(offers.inventoryLevel).toBeUndefined();
-      expect(offers.offerCount).toBeUndefined();
-      expect(offers.lowPrice).toBeUndefined();
-      expect(offers.highPrice).toBeUndefined();
-      expect(offers.compareAtPrice).toBeUndefined();
+      expect(JSON.stringify(group)).not.toMatch(/159.90|inventoryLevel|AggregateOffer/);
     });
 
-    it("VARIABLE PRICE: strictly OMITS Product.offers when active variants have differing prices", () => {
-      const product = createMockProduct({
-        variants: [
-          {
-            id: "v1",
-            productId: "p1",
-            sku: "SKU-1",
-            title: "Negro 4K",
-            priceCents: 12990,
-            compareAtPriceCents: null,
-            weightGrams: 39,
-            displayOrder: 0,
-            status: "ACTIVE",
-            attributes: {},
-          },
-          {
-            id: "v2",
-            productId: "p1",
-            sku: "SKU-2",
-            title: "Negro 8K",
-            priceCents: 14990,
-            compareAtPriceCents: null,
-            weightGrams: 39,
-            displayOrder: 1,
-            status: "ACTIVE",
-            attributes: {},
-          },
-        ],
+    it("keeps the selected offer when a family has no verified common variation dimensions", () => {
+      const product = createMockProduct();
+      product.variants[0] = { ...product.variants[0]!, attributes: {} };
+      product.variants[1] = { ...product.variants[1]!, priceCents: 14990, inStock: false };
+      const graph = buildProductStructuredData(product, undefined, product.variants[1])?.[
+        "@graph"
+      ] as Record<string, unknown>[];
+      expect(graph[0]).toMatchObject({
+        "@type": "Product",
+        sku: "MPM-WHT",
+        offers: { price: "149.90", availability: "https://schema.org/OutOfStock" },
       });
+      expect(graph[0]).not.toHaveProperty("hasVariant");
+    });
 
-      const structured = buildProductStructuredData(product);
-      expect(structured).not.toBeNull();
-      const graph = structured?.["@graph"] as Array<Record<string, unknown>>;
-      const productNode = graph.find((n) => n["@type"] === "Product");
-      expect(productNode).toBeDefined();
+    it("uses a canonical offer for a single SKU and does not invent unknown stock", () => {
+      const product = createMockProduct();
+      product.variants = product.variants.slice(0, 1);
+      const graph = buildProductStructuredData(product)?.["@graph"] as Record<string, unknown>[];
+      expect(graph[0]?.offers).toEqual({
+        "@type": "Offer",
+        price: "129.90",
+        priceCurrency: "PEN",
+        url: "https://gamerperu.com/productos/mouse-pro-mod-01",
+      });
+    });
 
-      // Product.offers MUST be undefined
-      expect(productNode?.offers).toBeUndefined();
-
-      // Verify no forbidden AggregateOffer or range structures
-      expect(productNode?.aggregateOffer).toBeUndefined();
-      expect(productNode?.lowPrice).toBeUndefined();
-      expect(productNode?.highPrice).toBeUndefined();
-      expect(productNode?.hasVariant).toBeUndefined();
+    it("suppresses offers when the PDP receives no owned active variants", () => {
+      const product = createMockProduct({
+        variants: createMockProduct().variants.map((variant) => ({
+          ...variant,
+          productId: "another-product",
+        })),
+      });
+      expect(buildProductStructuredData(product)).toBeNull();
     });
 
     it("FORBIDDEN COMMERCIAL FIELDS: verifies zero fabrication of ratings, reviews, shipping, warranty, cost", () => {
       const product = createMockProduct();
       const structured = buildProductStructuredData(product);
       const graph = structured?.["@graph"] as Array<Record<string, unknown>>;
-      const productNode = graph.find((n) => n["@type"] === "Product");
+      const productNode = graph.find((n) => n["@type"] === "ProductGroup");
+      expect(productNode).toBeDefined();
 
       expect(productNode?.aggregateRating).toBeUndefined();
       expect(productNode?.review).toBeUndefined();

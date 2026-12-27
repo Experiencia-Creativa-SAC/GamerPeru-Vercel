@@ -102,6 +102,31 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/productos/:slug/variante/:selection",
+        destination: "/productos/:slug?color=:selection",
+        permanent: true,
+      },
+    ];
+  },
+  async rewrites() {
+    // A variant has its own ISR key; the canonical PDP never reads request searchParams.
+    return {
+      beforeFiles: [],
+      afterFiles: [
+        {
+          source: "/productos/:slug",
+          has: [
+            { type: "query", key: "color", value: "(?<selection>[A-Za-z0-9][A-Za-z0-9-]{0,149})" },
+          ],
+          destination: "/productos/:slug/variante/:selection",
+        },
+      ],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {
