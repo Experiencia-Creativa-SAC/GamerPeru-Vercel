@@ -15,6 +15,7 @@ const sql = postgres(assertLocalDatabaseTarget(process.env.DATABASE_URL), { max:
 const api = assertLocalSupabaseApiTarget(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const product = ADMIN_E2E_PRODUCT_FIXTURES.publishableProduct;
 const configCode = "GP_DELIVERY_PRESENTATION";
+const inventoryId = "018f0018-0000-7000-8000-000000000001";
 const checkoutCodes = ["GP_SCHEDULED", "GP_PROVINCES", "GP_PICKUP"];
 let previous: { code: string; is_active: boolean; checkout_policy: postgres.JSONValue }[] = [];
 let priorProductStatus: string;
@@ -28,12 +29,17 @@ test.beforeAll(async () => {
   expect(fixture).toBeDefined();
   priorProductStatus = fixture!.status;
   await sql`UPDATE products SET status = 'PUBLISHED' WHERE id = ${product.id}`;
+  const inventory =
+    await sql`INSERT INTO inventory_items (id, variant_id, location_id, quantity_on_hand, quantity_reserved, quantity_allocated, reorder_point, updated_at)
+    SELECT ${inventoryId}, ${product.variantId}, id, 5, 0, 0, 0, NOW() FROM inventory_locations WHERE code = 'ADMIN_E2E_LOCATION' RETURNING id`;
+  expect(inventory).toHaveLength(1);
   await sql`UPDATE shipping_methods SET is_active = (code = 'GP_SCHEDULED') WHERE code IN ${sql(checkoutCodes)}`;
 });
 
 test.afterAll(async () => {
   if (priorProductStatus) {
     await sql`UPDATE products SET status = ${priorProductStatus} WHERE id = ${product.id}`;
+    await sql`DELETE FROM inventory_items WHERE id = ${inventoryId}`;
     for (const row of previous) {
       await sql`UPDATE shipping_methods SET is_active = ${row.is_active} WHERE code = ${row.code}`;
     }
@@ -46,7 +52,12 @@ test.afterAll(async () => {
 async function login(page: Page, baseURL: string, email: string) {
   const cookies: { name: string; value: string }[] = [];
   const client = createServerClient(api, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    cookies: { getAll: () => [], setAll: (items) => cookies.push(...items) },
+    cookies: {
+      getAll: () => [],
+      setAll: (items) => {
+        cookies.push(...items);
+      },
+    },
   });
   const { error } = await client.auth.signInWithPassword({ email, password: ADMIN_E2E_PASSWORD });
   expect(error).toBeNull();
@@ -99,6 +110,9 @@ test("publica modalidades editables en la ficha y conserva el flujo comercial", 
   await expect(savedPickup.getByLabel("Recomendada", { exact: true })).toBeChecked();
   await expect(savedPickup.getByLabel("Orden de visualización")).toHaveValue("1");
 
+  await page.route("**/media/products/test-e2e-public-asset*.webp", (route) =>
+    route.fulfill({ path: "public/media/mega-menu/angulo-1.webp" })
+  );
   const detail = "/productos/" + product.slug;
   const html = await (await page.request.get(detail)).text();
   expect(html).toContain("Envíos y entregas");
