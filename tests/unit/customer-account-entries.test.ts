@@ -59,7 +59,10 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
 
   describe("4. Orders History (/cuenta/pedidos)", () => {
     it("reads the signed-in customer's orders through the account reader, never fake data", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/pedidos/page.tsx");
+      const pagePath = resolve(
+        process.cwd(),
+        "src/app/(private-storefront)/cuenta/pedidos/page.tsx"
+      );
       const pageSource = readFileSync(pagePath, "utf-8");
 
       expect(pageSource).toContain("Mis pedidos");
@@ -89,12 +92,18 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
 
   describe("5. Unbuilt Domains Have No Routes", () => {
     it("serves no placeholder page for referrals", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/referidos/page.tsx");
+      const pagePath = resolve(
+        process.cwd(),
+        "src/app/(private-storefront)/cuenta/referidos/page.tsx"
+      );
       expect(existsSync(pagePath)).toBe(false);
     });
 
     it("backs the favorites page with the customer's real wishlist", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/favoritos/page.tsx");
+      const pagePath = resolve(
+        process.cwd(),
+        "src/app/(private-storefront)/cuenta/favoritos/page.tsx"
+      );
       const source = readFileSync(pagePath, "utf-8");
       expect(source).toContain("getCurrentWishlistProducts");
       expect(source).toContain('redirect("/auth/login")');

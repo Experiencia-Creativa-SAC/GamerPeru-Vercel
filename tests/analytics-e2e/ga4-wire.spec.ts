@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext } from "@playwright/test";
 
-const origin = "https://gamerperu.com";
-const local = "http://localhost:3419";
+import { loopbackPort, startLoopbackOrigin, storefrontOrigin as origin } from "./loopback-origin";
 const id = "G-QE4QC03W0Z";
 const fixture = "/productos/mouse-cart-e2e";
 const marker = "ga4-private-fixture";
@@ -12,7 +11,23 @@ const accept = "Aceptar cookies analíticas";
 const sdk = readFileSync(process.env.GA4_SDK_PATH!);
 
 test.setTimeout(75000);
-test.use({ serviceWorkers: "block" });
+test.use({
+  serviceWorkers: "block",
+  ignoreHTTPSErrors: true,
+  launchOptions: {
+    args: [
+      "--no-proxy-server",
+      `--host-resolver-rules=MAP gamerperu.com 127.0.0.1:${loopbackPort}, EXCLUDE localhost, MAP * ~NOTFOUND`,
+    ],
+  },
+});
+let stopLoopback: () => Promise<void>;
+test.beforeAll(async () => {
+  stopLoopback = await startLoopbackOrigin();
+});
+test.afterAll(async () => {
+  await stopLoopback?.();
+});
 
 // Fields observed in the pinned SDK. Unknown telemetry shapes require review.
 const diagnosticFields = {
@@ -44,14 +59,7 @@ async function capture(context: BrowserContext, scriptBarrier?: Promise<void>) {
     const url = new URL(request.url());
     const headers = await request.allHeaders();
     if (headers.referer?.includes(privateMarker)) privateReferrers.push(url.pathname);
-    if (url.origin === origin || url.origin === local) {
-      if (!["GET", "HEAD"].includes(request.method())) return route.abort();
-      const response = await route.fetch({
-        url: local + url.pathname + url.search,
-        maxRedirects: 0,
-      });
-      return route.fulfill({ response });
-    }
+    if (url.origin === origin) return route.continue();
 
     const payload = [request.url(), request.postData() ?? "", JSON.stringify(headers)].join("\n");
     const decoded = decodeURIComponentSafe(payload);
@@ -345,6 +353,9 @@ for (const destination of privateCases) {
       if (order) {
         await page.getByRole("link", { name: "Ir al catálogo" }).click();
       } else {
+        await page.waitForFunction(() =>
+          Boolean((window as unknown as { next?: { router?: unknown } }).next?.router)
+        );
         await page.evaluate((href) => {
           const app = window as typeof window & {
             next: { router: { push: (value: string) => void } };
