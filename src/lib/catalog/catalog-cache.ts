@@ -26,7 +26,8 @@ export function isCatalogCacheEnabled(): boolean {
  */
 export function cacheCatalogQuery<Args extends unknown[], Result>(
   key: string,
-  query: (...args: Args) => Promise<Result>
+  query: (...args: Args) => Promise<Result>,
+  revalidate = CATALOG_REVALIDATE_SECONDS
 ): (...args: Args) => Promise<Result> {
   if (!isCatalogCacheEnabled()) {
     return query;
@@ -34,7 +35,7 @@ export function cacheCatalogQuery<Args extends unknown[], Result>(
 
   return unstable_cache(query, ["storefront-catalog", key], {
     tags: [CATALOG_CACHE_TAG],
-    revalidate: CATALOG_REVALIDATE_SECONDS,
+    revalidate,
   });
 }
 

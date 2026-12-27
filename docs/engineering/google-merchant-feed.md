@@ -1,0 +1,24 @@
+# Feed de Google Merchant Center para Perú
+
+La URL pública será [gamerperu.com/feeds/google-merchant.xml](https://gamerperu.com/feeds/google-merchant.xml) tras la publicación. El feed RSS 2.0 declara español de Perú y publica precios en PEN. El país de venta se configura al registrar la fuente en Merchant Center.
+
+## Cobertura e identidad
+
+- Los productos, marcas y categorías deben estar publicados y las variantes deben estar activas. Las ofertas sin saldo vendible permanecen en el feed como `out_of_stock`. El precio vigente y el cálculo de inventario coinciden con los de la ficha.
+- Cada oferta utiliza el UUID inmutable de la variante como `g:id`. El SKU del catálogo se informa como detalle público del producto. Las variantes de un mismo modelo y revisión comparten `item_group_id` cuando hay al menos dos ofertas. Se usa el enlace público con el selector `?color=` y la imagen de la variante cuando existe.
+- Se omiten las opciones que carecen de un enlace inequívoco o de una imagen pública apta. Cuando dos variantes comparten slug, se conserva la que puede abrir la ficha. Se aplican los mínimos de imagen que comunica Google. Los archivos históricos sin dimensiones registradas requieren comprobación durante la aceptación del feed. [Requisitos de imagen](https://support.google.com/merchants/answer/6324350) · [Mínimo de 500 × 500 px anunciado para el 31 de enero de 2027](https://support.google.com/merchants/answer/16989427).
+- GTIN/EAN y MPN se publican solo si están cargados como identificadores verificados de esa variante en `product_variant_merchant_details`. Para GTIN se comprueba también el dígito de control. El SKU interno y los valores sugeridos por proveedores no se convierten automáticamente en MPN. Google puede limitar ofertas que carezcan de los identificadores exigibles. [GTIN](https://support.google.com/merchants/answer/6324461) · [MPN](https://support.google.com/merchants/answer/6324482).
+- La condición predeterminada es `new` para el inventario de venta regular. Antes de habilitar la fuente, el equipo comercial debe confirmar esa condición y registrar las excepciones como `used` o `refurbished`. La migración aditiva 0031 crea la tabla con RLS y sin accesos directos de las API de Supabase. En la publicación se debe comprobar que el rol ya utilizado por el Worker pueda leerla. La migración no rellena identificadores ni modifica productos.
+
+## Actualización y fallos
+
+La generación toma una sola instantánea de PostgreSQL con la conexión existente. El XML se guarda comprimido para que el catálogo completo quepa en la caché de datos de Next.js. La caché compartida del catálogo se invalida con las escrituras existentes y el feed tiene un vencimiento de respaldo de cinco minutos. La respuesta anuncia hasta 60 segundos de frescura para cachés compartidas y admite solicitudes condicionales por ETag. Con una copia almacenada, Next.js puede servirla mientras la revalida. Si falta una instantánea válida y falla la consulta o no hay ninguna oferta apta, devuelve HTTP 503 sin caché y con `Retry-After: 300`.
+
+## Registro y transición
+
+1. Tras aprobar y publicar, verificar que la URL devuelve HTTP 200, RSS completo y los mismos precios, variantes y disponibilidades que las fichas. Confirmar que Google puede abrir las imágenes enlazadas.
+2. En Merchant Center, ir a **Configuración → Fuentes de datos → Añadir fuente de productos**. Elegir **Añadir productos desde un archivo** e **Introducir un enlace al archivo**. Usar la URL pública, seleccionar **solo Perú** como país de venta y **Español** como idioma. Si se solicita una etiqueta de fuente, usar `PE`. Configurar la recuperación programada, normalmente cada 24 horas, y lanzar la primera actualización desde la interfaz. [Fuentes de datos y recuperación por archivo](https://support.google.com/merchants/answer/14991445).
+3. Mantener activa **Found by Google**. Después de procesar el feed, comparar los artículos importados con las variantes aptas, verificar estados de aprobación, revisar rechazos de identificadores o de imágenes y resolver duplicados por URL de variante y SKU. Comprobar que la nueva fuente solo cubre Perú, incluida la revisión de las dos referencias ATK que aparecían en España. Los IDs autogenerados de Found by Google pueden diferir del UUID publicado.
+4. Retirar la fuente automática únicamente después de confirmar cobertura, aprobación, ausencia de duplicados no resueltos y país de venta. Conservar la política de envíos existente para Perú. El RSS no incluye tarifas ni destinos adicionales.
+
+[Formato RSS 2.0](https://support.google.com/merchants/answer/14987622) · [Especificación de datos](https://support.google.com/merchants/answer/7052112) · [Agrupación de variantes](https://support.google.com/merchants/answer/6324507) · [Opciones de variante](https://support.google.com/merchants/answer/17085214) · [Detalles del producto](https://support.google.com/merchants/answer/9218260).

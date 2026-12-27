@@ -203,10 +203,10 @@ export function formatDimensions(size: PdpSize, inches = false): string | null {
 }
 
 /** Canonical aliases keep mixed old/new variants selectable after editing only one swatch. */
-export function projectPdpVariants(
-  variants: ProductVariantDetail[],
-  config: ProductPdpConfig
-): ProductVariantDetail[] {
+export function projectPdpVariants<Variant extends Pick<ProductVariantDetail, "id" | "attributes">>(
+  variants: Variant[],
+  config: Pick<ProductPdpConfig, "variants">
+) {
   return variants.map((variant) => {
     const presentation = config.variants[variant.id];
     const attributes = { ...variant.attributes };
