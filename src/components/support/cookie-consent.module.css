@@ -12,7 +12,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  width: min(408px, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4) - var(--floating-stack-offset, 0px));
+  overflow-y: auto;
   padding: var(--space-5);
   border: 1px solid var(--color-border-dark-subtle);
   border-radius: var(--radius-lg);
@@ -44,11 +46,44 @@
 }
 
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.preferences {
+  display: grid;
   gap: var(--space-3);
+}
+
+.preference {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border-dark-subtle);
+  font-size: 0.8125rem;
+  color: var(--color-text-dark-primary);
+}
+
+.preference input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-accent-red-soft);
+}
+
+.preference input:focus-visible {
+  outline: 2px solid var(--color-border-dark-focus);
+  outline-offset: 2px;
+}
+
+.description {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-dark-secondary);
 }
 
 .link {
@@ -64,8 +99,14 @@
 }
 
 /* On the dark widget the button keeps a light edge so it reads before hover. */
-.accept {
-  --dome-height: 40px;
+.choice {
+  --dome-height: 44px;
+  --dome-font-size: 0.8125rem;
+  --dome-padding: var(--space-1) var(--space-2);
   --dome-border: var(--color-border-dark-default);
-  flex-shrink: 0;
+}
+
+.actions .choice {
+  white-space: normal;
+  text-align: center;
 }

@@ -65,8 +65,10 @@ export function PdpTechnicalDetails({
           <tbody>
             {dimensionRows.map((row) => (
               <tr key={row.key}>
-                <th scope="row">{row.label}</th>
-                <td>{row.formattedValue}</td>
+                <th scope="row" data-clarity-unmask="true">
+                  {row.label}
+                </th>
+                <td data-clarity-unmask="true">{row.formattedValue}</td>
               </tr>
             ))}
           </tbody>
@@ -83,8 +85,10 @@ export function PdpTechnicalDetails({
           <tbody>
             {specRows.map((row) => (
               <tr key={row.key}>
-                <th scope="row">{row.label}</th>
-                <td>{row.formattedValue}</td>
+                <th scope="row" data-clarity-unmask="true">
+                  {row.label}
+                </th>
+                <td data-clarity-unmask="true">{row.formattedValue}</td>
               </tr>
             ))}
             {extraSpecs.map((row, index) => (

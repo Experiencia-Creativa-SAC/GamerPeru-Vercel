@@ -91,9 +91,11 @@ export function PdpSpecGrid({
               className={styles.specIcon}
               aria-hidden="true"
             />
-            {row.label}
+            <span data-clarity-unmask="true">{row.label}</span>
           </dt>
-          <dd className={styles.specValue}>{row.formattedValue}</dd>
+          <dd className={styles.specValue} data-clarity-unmask="true">
+            {row.formattedValue}
+          </dd>
         </div>
       ))}
     </dl>

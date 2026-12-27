@@ -6,6 +6,7 @@ import Link from "@/components/app-link";
 import { AnimatePresence, m, type Transition, type Variants } from "framer-motion";
 import type { ProductCardImage } from "@/lib/catalog/types";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
+import { isCatalogPhotoKey } from "@/lib/media/static-image-loader";
 import { ProductCardFallback } from "./product-card-fallback";
 import { ViewDot } from "./view-dot";
 import styles from "./product-card.module.css";
@@ -122,6 +123,7 @@ export function ScrubGallery({
           <Image
             src={currentUrl}
             alt={index === 0 ? (current?.altText ?? altFallback) : ""}
+            data-clarity-unmask={isCatalogPhotoKey(current?.objectKey ?? "") ? "true" : undefined}
             fill
             sizes={IMAGE_SIZES}
             className={styles.image}

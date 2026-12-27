@@ -95,7 +95,7 @@ export function ProductCard({
         className={styles.actionButton}
         aria-label={`Elegir opciones de ${product.name}`}
       >
-        Elegir opciones
+        <span data-clarity-unmask="true">Elegir opciones</span>
       </DomeLink>
     );
 
@@ -173,34 +173,43 @@ export function ProductCard({
         {showBrandLink ? (
           <span className={styles.brand}>
             <Link href={`/marcas/${product.brand.slug}`} className={styles.brandLink}>
-              {product.brand.name}
+              <span data-clarity-unmask="true">{product.brand.name}</span>
             </Link>
           </span>
         ) : (
-          <span className={styles.brand}>{product.brand.name}</span>
+          <span className={styles.brand} data-clarity-unmask="true">
+            {product.brand.name}
+          </span>
         )}
 
         <h2 className={styles.title}>
           {href ? (
             <Link href={href} className={styles.titleLink}>
-              <SweepUnderline>{product.name}</SweepUnderline>
+              <SweepUnderline>
+                <span data-clarity-unmask="true">{product.name}</span>
+              </SweepUnderline>
             </Link>
           ) : (
-            product.name
+            <span data-clarity-unmask="true">{product.name}</span>
           )}
         </h2>
 
         <div className={styles.priceBlock}>
-          {!hasSinglePrice && <span className={styles.pricePrefix}>Desde</span>}
+          {!hasSinglePrice && (
+            <span className={styles.pricePrefix} data-clarity-unmask="true">
+              Desde
+            </span>
+          )}
           <span
             className={isOnSale ? `${styles.priceValue} ${styles.priceSale}` : styles.priceValue}
+            data-clarity-unmask="true"
           >
             {formatCurrency(product.startingPriceCents)}
           </span>
           {isOnSale && (
             <s className={styles.compareAt}>
               <span className={styles.srOnly}>Precio anterior: </span>
-              {formatCurrency(compareAt)}
+              <span data-clarity-unmask="true">{formatCurrency(compareAt)}</span>
             </s>
           )}
         </div>

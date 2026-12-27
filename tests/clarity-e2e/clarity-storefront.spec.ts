@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, inflateSync } from "node:zlib";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { assertLocalDatabaseTarget } from "../../src/lib/admin/test-target-guard";
+import { preferenceLabels, savePreferences } from "../analytics-e2e/cookie-preferences";
 import {
   loopbackPort,
   startLoopbackOrigin,
@@ -20,6 +24,15 @@ const ga = readFileSync(join(assets, "gtag.js"));
 const before = "clarity-consented-marker";
 const after = "clarity-revoked-marker";
 const privateMarker = "privadoclarityficticio";
+const privateText = "cliente-privado-clarity-ficticio";
+const db = postgres(assertLocalDatabaseTarget(process.env.DATABASE_URL), { max: 1 });
+const productId = randomUUID();
+const productName = "Mouse de prueba Clarity";
+const slug = "replay-clarity-" + productId.slice(0, 6);
+const publicImage = "catalog/clarity/" + slug + ".webp";
+const variantId = randomUUID();
+const photoId = randomUUID();
+const stockId = randomUUID();
 type StoreWindow = Window & {
   clarity?: ((...args: unknown[]) => void) & { v?: string };
   next?: { router: { push(href: string): void } };
@@ -41,14 +54,53 @@ test.use({
 let stopServer: () => Promise<void>;
 test.beforeAll(async () => {
   stopServer = await startLoopbackOrigin();
+  await db.begin(async (sql) => {
+    await sql`
+      insert into media_assets (id, object_key, mime_type, file_size_bytes, alt_text)
+      values (${photoId}, ${publicImage}, 'image/webp', 40, 'Imagen pública de la ficha de prueba')
+    `;
+    const product = await sql`
+      insert into products (id, brand_id, category_id, name, slug, status, primary_media_id)
+      select ${productId}, brand_id, category_id, ${productName}, ${slug}, 'PUBLISHED', ${photoId}
+      from products where slug = 'mouse-cart-e2e'
+    `;
+    if (product.count !== 1) throw new Error("Falta la ficha de catálogo aislada mouse-cart-e2e.");
+    await sql`
+      insert into product_variants (id, product_id, sku, title, price_cents, weight_grams)
+      values (${variantId}, ${productId}, ${slug}, 'Negro', 12990, 49)
+    `;
+    const stock = await sql`
+      insert into inventory_items (id, variant_id, location_id, quantity_on_hand)
+      select ${stockId}, ${variantId}, inventory_items.location_id, 5
+      from inventory_items join product_variants v on v.id = inventory_items.variant_id
+      where v.sku = 'GP-CART-E2E-BLK' limit 1
+    `;
+    if (stock.count !== 1) throw new Error("Falta el inventario de la ficha aislada.");
+  });
 });
 test.afterAll(async () => {
-  await stopServer?.();
+  try {
+    await db.begin(async (sql) => {
+      await sql`delete from inventory_items where id = ${stockId}`;
+      await sql`delete from products where id = ${productId}`;
+      await sql`delete from media_assets where id = ${photoId}`;
+    });
+  } finally {
+    await db.end();
+    await stopServer?.();
+  }
 });
 
 async function capture(context: BrowserContext, held?: "loader" | "runtime") {
-  const calls: { path: string; wire: string; envelope: unknown[]; replay: boolean }[] = [];
+  const calls: {
+    path: string;
+    wire: string;
+    envelope: unknown[];
+    replay: boolean;
+    replayData: string;
+  }[] = [];
   const google: string[] = [];
+  const gaScripts: string[] = [];
   let resume = () => {};
   const wait = new Promise<void>((resolve) => {
     resume = resolve;
@@ -56,9 +108,17 @@ async function capture(context: BrowserContext, held?: "loader" | "runtime") {
   await context.route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    if (url.pathname.endsWith("/" + publicImage)) {
+      return route.fulfill({
+        contentType: "image/webp",
+        body: Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64"),
+      });
+    }
     if (url.origin === origin) return route.continue();
-    if (url.href === gaLoader)
+    if (url.href === gaLoader) {
+      gaScripts.push(url.pathname);
       return route.fulfill({ contentType: "application/javascript", body: ga });
+    }
     if (url.hostname.endsWith(".google-analytics.com") && url.pathname === "/g/collect") {
       for (const row of (req.postData() ?? "").split("\n")) {
         const fields = new URLSearchParams(row);
@@ -66,7 +126,8 @@ async function capture(context: BrowserContext, held?: "loader" | "runtime") {
       }
       return route.fulfill({ status: 204 });
     }
-    if (!/(^|\.)clarity\.ms$|(^|\.)bing\.com$/.test(url.hostname)) return route.abort();
+    if (!/(^|\.)(clarity\.ms|bing\.com|microsoft\.com|msn\.com|live\.com)$/.test(url.hostname))
+      return route.abort();
     const headers = await req.allHeaders();
     const bytes = req.postDataBuffer() ?? Buffer.alloc(0);
     const body = (
@@ -89,6 +150,7 @@ async function capture(context: BrowserContext, held?: "loader" | "runtime") {
       wire,
       envelope: payload.e ?? [],
       replay: !!payload.p?.length,
+      replayData: JSON.stringify(payload.p ?? []),
     });
     if (url.href === clarityLoader || url.href === sdkUrl) {
       if (held === (url.href === clarityLoader ? "loader" : "runtime")) await wait;
@@ -112,12 +174,15 @@ async function capture(context: BrowserContext, held?: "loader" | "runtime") {
   return {
     calls,
     google,
+    gaScripts,
     resume,
     uploads: () => calls.filter(({ path }) => path === "/collect"),
     assertSafe: async () => {
       expect(
         calls
-          .filter(({ wire }) => wire.toLowerCase().includes(privateMarker))
+          .filter(({ wire }) =>
+            [privateMarker, privateText].some((marker) => wire.toLowerCase().includes(marker))
+          )
           .map(({ path }) => path)
       ).toEqual([]);
       expect(calls.filter(({ path }) => path.endsWith("/c.gif"))).toEqual([]);
@@ -168,27 +233,29 @@ test("independent consent, advertising denied, revocation and GA4 coexistence", 
 }) => {
   const wire = await capture(context);
   await openHome(page, false);
-  const acceptAnalytics = page.getByRole("button", {
-    name: "Aceptar cookies analíticas",
-    exact: true,
-  });
-  await expect(acceptAnalytics).toBeVisible();
+  const personalize = page.getByRole("button", { name: "Personalizar preferencias", exact: true });
+  await expect(personalize).toBeVisible();
   expect(wire.calls).toEqual([]);
+  expect(wire.gaScripts).toEqual([]);
   expect(wire.google).toEqual([]);
-  await acceptAnalytics.click();
+  await personalize.click();
+  const necessary = page.getByRole("checkbox", { name: preferenceLabels.necessary });
+  await expect(necessary).toBeDisabled();
+  await expect(necessary).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: preferenceLabels.recording })).not.toBeChecked();
+  await savePreferences(page, { analytics: true });
   await expect.poll(() => wire.google).toContain("page_view");
   expect(wire.calls).toEqual([]);
-  await page.getByRole("button", { name: "Rechazar grabaciones" }).click();
   await expect(page.getByRole("region", { name: "Aviso de cookies" })).toBeHidden();
   expect(wire.calls).toEqual([]);
   await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-  await page.getByRole("button", { name: "Aceptar grabaciones", exact: true }).click();
+  await savePreferences(page, { recording: true });
   await waitForSdk(page);
   await expect.poll(() => wire.uploads().some(({ replay }) => replay)).toBe(true);
   expect((await context.cookies()).map(({ name }) => name)).toContain("_clck");
   await customEvent(page, before);
   await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-  await page.getByRole("button", { name: "Rechazar grabaciones" }).click();
+  await savePreferences(page, { recording: false });
   await customEvent(page, after);
   await push(page, "/carrito");
   await expect
@@ -201,6 +268,127 @@ test("independent consent, advertising denied, revocation and GA4 coexistence", 
   expect(wire.calls.every(({ wire }) => !wire.includes(after))).toBe(true);
   expect((await context.cookies()).map(({ name }) => name)).not.toContain("_clck");
   await wire.assertSafe();
+});
+
+for (const width of [1440, 360]) {
+  test(`equal consent choices, rejection and joint acceptance at ${width}px`, async ({
+    context,
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: width === 360 ? 640 : 900 });
+    const wire = await capture(context);
+    await openHome(page, false);
+    const notice = page.getByRole("region", { name: "Aviso de cookies" });
+    const accept = notice.getByRole("button", { name: "Aceptar todas" });
+    const reject = notice.getByRole("button", { name: "Rechazar opcionales" });
+    await expect(accept).toBeVisible();
+    await expect(reject).toBeVisible();
+    expect(await accept.getAttribute("class")).toBe(await reject.getAttribute("class"));
+    const acceptBounds = await accept.boundingBox();
+    const rejectBounds = await reject.boundingBox();
+    expect(acceptBounds?.width).toBe(rejectBounds?.width);
+    expect(acceptBounds?.height).toBeGreaterThanOrEqual(44);
+    expect(acceptBounds?.height).toBe(rejectBounds?.height);
+    expect(wire.calls).toHaveLength(0);
+    expect(wire.gaScripts).toHaveLength(0);
+    await notice.screenshot({ path: info.outputPath("aviso.png"), animations: "disabled" });
+    await notice.getByRole("button", { name: "Personalizar preferencias" }).press("Enter");
+    await expect(notice.getByRole("heading")).toBeFocused();
+    await notice.screenshot({ path: info.outputPath("preferencias.png"), animations: "disabled" });
+    await notice.getByRole("button", { name: "Cancelar" }).click();
+    await expect(notice.getByRole("button", { name: "Personalizar preferencias" })).toBeFocused();
+    await reject.click();
+    await expect(notice).toBeHidden();
+    await page.reload();
+    await expect(notice).toBeHidden();
+    expect(wire.calls).toHaveLength(0);
+    expect(wire.gaScripts).toHaveLength(0);
+    await page.evaluate(() => {
+      localStorage.removeItem("gp-analytics-consent-v1");
+      localStorage.removeItem("gp-clarity-consent-v1");
+    });
+    await page.reload();
+    await accept.click();
+    await expect(notice).toBeHidden();
+    await waitForSdk(page);
+    await expect.poll(() => wire.uploads().some(({ replay }) => replay)).toBe(true);
+    await expect.poll(() => wire.google).toEqual(["page_view"]);
+    expect(wire.gaScripts).toHaveLength(1);
+    const preferences = page.getByRole("button", { name: "Preferencias de cookies" });
+    await preferences.click();
+    await expect(notice.getByRole("checkbox", { name: preferenceLabels.analytics })).toBeChecked();
+    await expect(notice.getByRole("checkbox", { name: preferenceLabels.recording })).toBeChecked();
+    await savePreferences(page, { analytics: false, recording: false });
+    await expect(preferences).toBeFocused();
+    await expect(notice).toBeHidden();
+    await expect(page.locator("#gp-clarity")).toHaveCount(0);
+    expect((await context.cookies()).map(({ name }) => name)).not.toContain("_clck");
+    await wire.assertSafe();
+  });
+}
+
+test("old GA4 consent does not grant recordings and the official replay reveals only marked public leaves", async ({
+  context,
+  page,
+}, info) => {
+  const wire = await capture(context);
+  await page.addInitScript(() => {
+    localStorage.setItem("gp-cookie-notice", "2026-10-01");
+    localStorage.setItem("gp-analytics-consent-v1", "granted");
+  });
+  await page.goto(origin + "/productos/" + slug);
+  await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
+  await expect.poll(() => wire.google).toContain("page_view");
+  await expect(page.getByRole("button", { name: "Personalizar preferencias" })).toBeVisible();
+  expect(wire.calls).toEqual([]);
+  await page.evaluate((secret) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = secret;
+    paragraph.id = "control-privado";
+    const account = document.createElement("a");
+    account.href = "/cuenta?email=" + secret + "@example.test";
+    account.textContent = secret;
+    paragraph.append(account);
+    document.querySelector("main")!.prepend(paragraph);
+  }, privateText);
+  await page.getByRole("button", { name: "Personalizar preferencias" }).click();
+  await expect(page.getByRole("checkbox", { name: preferenceLabels.analytics })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: preferenceLabels.recording })).not.toBeChecked();
+  await savePreferences(page, { recording: true });
+  await waitForSdk(page);
+  const price = (await page.getByTestId("selling-price").innerText()).trim();
+  const allowed = [
+    productName,
+    "Gamer Perú Cart QA",
+    price,
+    "49 g",
+    publicImage,
+    "Añadir al carrito",
+  ];
+  expect(price).not.toBe("");
+  await expect
+    .poll(() => {
+      const replay = wire
+        .uploads()
+        .map(({ replayData }) => replayData)
+        .join("\n");
+      return allowed.filter((value) => replay.includes(value));
+    })
+    .toEqual(allowed);
+  await expect(page.locator("html")).toHaveAttribute("data-clarity-mask", "true");
+  await expect(page.locator("#control-privado")).toContainText(privateText);
+  expect(
+    await page
+      .locator('[data-clarity-unmask="true"]')
+      .evaluateAll((nodes) =>
+        nodes.filter((node) => node.childElementCount > 0).map((node) => node.tagName)
+      )
+  ).toEqual([]);
+  await wire.assertSafe();
+  await info.attach("replay-verification", {
+    body: JSON.stringify({ publicValuesInReplay: allowed, privateMarkers: 0 }),
+    contentType: "application/json",
+  });
 });
 
 test("catalog filters, category, brand, product variant and cart stay in the public SPA", async ({
@@ -325,7 +513,7 @@ test("revoking while runtime is in flight discards the start queue", async ({ co
       .poll(() => wire.calls.some(({ path }) => path === new URL(sdkUrl).pathname))
       .toBe(true);
     await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-    await page.getByRole("button", { name: "Rechazar grabaciones" }).click();
+    await savePreferences(page, { recording: false });
     wire.resume();
     await expect(page.locator("#gp-clarity")).toHaveCount(0);
     await page.waitForTimeout(2200);

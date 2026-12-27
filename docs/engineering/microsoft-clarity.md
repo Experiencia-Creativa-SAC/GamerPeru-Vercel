@@ -12,6 +12,12 @@ PR #23. Base `8b60794`. Proyecto `zzjvfkqnx4`.
 
 [ConsentV2](https://learn.microsoft.com/en-us/clarity/clarity-consent-api-v2) · [Enmascaramiento](https://learn.microsoft.com/en-us/clarity/clarity-masking) · [Cookies de Clarity](https://learn.microsoft.com/en-gb/clarity/setup-and-installation/cookie-list)
 
+## Aviso unificado y contenido público
+
+El aviso permite aceptar ambas mediciones, rechazarlas o personalizarlas. Se conservan las preferencias independientes guardadas en el navegador. Aceptar GA4 anteriormente no concede permiso para Clarity. «Preferencias de cookies» permite cambiar ambas opciones desde el pie de página. Las cookies necesarias permanecen activas.
+
+Se conserva la máscara del documento. Los atributos `data-clarity-unmask="true"` se reservan para nodos hoja en tarjetas y fichas de producto. Se pueden ver nombres, marcas, precios, atributos técnicos, fotos de catálogo con claves públicas reconocidas y etiquetas de botones comerciales. Los enlaces de WhatsApp conservan enmascarado su destino. Reseñas, formularios, contenido de cuenta y mensajes se mantienen protegidos.
+
 ## Cambio en la etiqueta oficial
 
 Con la configuración anterior, el loader observado `0.8.81-beta` solicitaba el píxel `/c.gif` pese a denegar publicidad. Una consulta aislada devolvió una redirección hacia Bing y cookies `MUID` y `SM`. La nueva descarga del proyecto, con cookies por defecto desactivadas, sirve el runtime `0.8.78` y respeta la denegación publicitaria en los ensayos. La grabación sigue funcionando con consentimiento.
