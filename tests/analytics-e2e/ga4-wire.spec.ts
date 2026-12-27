@@ -158,7 +158,7 @@ test("revocation stops transport even with an SDK batch pending", async ({
   page,
 }, info) => {
   const wire = await capture(context);
-  await page.goto(origin + "/legal/devoluciones?sentinel=" + marker);
+  await page.goto(origin + "/buscar?q=" + marker);
   await page.getByRole("button", { name: accept }).click();
   await expect.poll(() => wire.hits.map((h) => h.en)).toEqual(["page_view"]);
   await page.getByTestId("whatsapp-button").click();
