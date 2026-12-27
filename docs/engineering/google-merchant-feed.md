@@ -12,7 +12,7 @@ La URL pública será [gamerperu.com/feeds/google-merchant.xml](https://gamerper
 
 ## Actualización y fallos
 
-La generación toma una sola instantánea de PostgreSQL con la conexión existente. La caché compartida del catálogo se invalida con las escrituras existentes y el feed tiene un vencimiento de respaldo de cinco minutos. La respuesta anuncia hasta 60 segundos de frescura para cachés compartidas y admite solicitudes condicionales por ETag. Con una copia almacenada, Next.js puede servirla mientras la revalida. Si falta una instantánea válida y falla la consulta o no hay ninguna oferta apta, devuelve HTTP 503 sin caché y con `Retry-After: 300`.
+La generación toma una sola instantánea de PostgreSQL con la conexión existente. El XML se guarda comprimido para que el catálogo completo quepa en la caché de datos de Next.js. La caché compartida del catálogo se invalida con las escrituras existentes y el feed tiene un vencimiento de respaldo de cinco minutos. La respuesta anuncia hasta 60 segundos de frescura para cachés compartidas y admite solicitudes condicionales por ETag. Con una copia almacenada, Next.js puede servirla mientras la revalida. Si falta una instantánea válida y falla la consulta o no hay ninguna oferta apta, devuelve HTTP 503 sin caché y con `Retry-After: 300`.
 
 ## Registro y transición
 

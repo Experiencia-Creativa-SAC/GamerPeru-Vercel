@@ -63,8 +63,8 @@ const imageExtensions: Readonly<Record<string, RegExp>> = {
   "image/tiff": /\.tiff?$/i,
 };
 
-function text(value: string | null | undefined, max: number) {
-  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max).trimEnd();
+function text(value: unknown, max: number) {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max).trimEnd() : "";
 }
 
 function node(name: string, value: string) {
@@ -156,9 +156,9 @@ function renderOffer({
 
   return [
     "<item>",
-    node("title", title),
-    node("description", description),
-    node("link", href),
+    node("g:title", title),
+    node("g:description", description),
+    node("g:link", href),
     node("g:id", variant.id),
     node("g:brand", brand),
     `<g:product_detail>${node("g:attribute_name", "SKU")}${node("g:attribute_value", sku)}</g:product_detail>`,

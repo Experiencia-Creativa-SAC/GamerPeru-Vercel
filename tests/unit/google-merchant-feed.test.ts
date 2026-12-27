@@ -81,9 +81,9 @@ describe("RSS de Google Merchant", () => {
     expect(read(document.children, "language")).toEqual(["es-pe"]);
     expect(read(black, "g:id")).toEqual([blackId]);
     expect(read(white, "g:id")).toEqual([whiteId]);
-    expect(read(black, "description")).toEqual(["Precisión < 1 mm & colores. Dos modos."]);
-    expect(read(black, "title")[0]).toContain("Ratón & edición 🖱️");
-    expect(read(white, "link")).toEqual([origin + "/productos/mouse-prueba?color=blanco"]);
+    expect(read(black, "g:description")).toEqual(["Precisión < 1 mm & colores. Dos modos."]);
+    expect(read(black, "g:title")[0]).toContain("Ratón & edición 🖱️");
+    expect(read(white, "g:link")).toEqual([origin + "/productos/mouse-prueba?color=blanco"]);
     expect(read(black, "g:image_link")[0]).toMatch(/\/negro\.webp$/);
     expect(read(white, "g:image_link")[0]).toMatch(/\/blanco\.webp$/);
     expect(read(white, "g:additional_image_link").join()).not.toContain("negro.webp");
@@ -136,6 +136,7 @@ describe("RSS de Google Merchant", () => {
     const response = await GET(request);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toMatch(/^application\/rss\+xml/);
+    expect(await response.text()).toContain("<g:price>109.90 PEN</g:price>");
     const etag = response.headers.get("etag");
     expect(etag).toBeTruthy();
     const cached = await GET(new Request(request, { headers: { "If-None-Match": "W/" + etag } }));
