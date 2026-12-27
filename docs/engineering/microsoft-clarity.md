@@ -11,6 +11,24 @@ Base `8b60794`. Proyecto `zzjvfkqnx4`. Este borrador aporta pruebas de diagnóst
 
 [Enmascaramiento en Microsoft Learn](https://learn.microsoft.com/en-us/clarity/clarity-masking) · [ConsentV2](https://learn.microsoft.com/en-us/clarity/clarity-consent-api-v2) · [Comportamiento de consentimiento](https://learn.microsoft.com/clarity/consent-management)
 
+## Prueba de concepto limitada al inicio
+
+La prueba de concepto añade controles de consentimiento exclusivamente al navegador de Playwright; no incorpora una opción nueva al sitio publicado. El botón para grabaciones usa una preferencia independiente de GA4. La etiqueta y su runtime reales se sirven desde disco, e igualmente se usa gtag.js real para comprobar que el consentimiento anterior conserva `page_view`. Todas las solicitudes a proveedores se interceptan antes de que abandonen el navegador.
+
+| Situación                                               | Resultado observado                                                                                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Aceptar solo GA4 en el inicio                           | Se observa `page_view` de GA4 y cero solicitudes a Clarity.                                                                                                                                                                          |
+| Aceptar grabaciones y revocar con el SDK ya cargado     | `stop` permitió el último lote con un evento anterior. No apareció el evento nuevo de prueba. El consentimiento de GA4 siguió concedido.                                                                                             |
+| Salir mediante el App Router con el SDK ya cargado      | Un observador síncrono de Navigation API llamó a `stop` antes del cambio de URL. Continuó la navegación SPA y no se observó el marcador de la query de destino.                                                                      |
+| Salir mediante el App Router con el SDK aún en descarga | La descarga terminó en el mismo documento. La llamada a `stop` en cola no evitó un POST a `/collect` con la query sintética de la página de destino.                                                                                 |
+| Petición auxiliar                                       | El loader intentó `/c.gif` aun cuando ConsentV2 denegaba publicidad. Una consulta independiente sin cookies ni referente respondió HTTP 302 con cookies `SM` y `MUID` y redirigía a `c.bing.com/c.gif`. No se siguió la redirección. |
+
+Esto identifica `/c.gif` como un paso de sincronización de identificadores entre dominios de Microsoft. Microsoft documenta que `SM` sincroniza `MUID` y que `MUID` se usa, entre otros fines, en publicidad. La captura no demuestra que la visita sintética se usara en una campaña. [Cookies de Clarity](https://learn.microsoft.com/en-gb/clarity/setup-and-installation/cookie-list)
+
+**Resultado.** El piloto no cumple las condiciones de publicación con el loader oficial. Crear una raíz de documento dedicada al inicio impediría que la etiqueta arranque sobre el destino de una navegación SPA, pero convertiría los saltos del inicio al catálogo en navegaciones de documento completo y no resolvería por sí solo la sincronización. Se conserva la navegación actual. Para reconsiderar la activación hace falta una forma soportada de deshabilitar esa sincronización y cancelar con seguridad el arranque pendiente.
+
+Para reproducir los casos de inicio, añade `gtag.js` (la etiqueta pública del flujo `G-QE4QC03W0Z`) al directorio `CLARITY_TEST_ASSETS`. La configuración local de Playwright es la misma. Los ensayos no miden la latencia real de Microsoft ni Waterfall de producción.
+
 ## Alternativas para decisión
 
 1. **Piloto con cobertura reducida.** Limitar la grabación a un conjunto fijo de documentos públicos sin datos de usuario, por ejemplo el inicio. Carga condicionada a una URL y referencia aprobadas y a una preferencia nueva exclusiva de Clarity. Separar esos documentos de cualquier navegación que pueda introducir datos variables. Probar terminación del SDK, descargas pendientes, ventanas y navegación de regreso. La cobertura se reduce y el límite entre documentos requiere aprobación de alcance.
