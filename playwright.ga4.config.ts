@@ -6,6 +6,7 @@ const origin = "http://localhost:3419";
 
 export default defineConfig({
   testDir: "./tests/analytics-e2e",
+  testMatch: process.env.GA4_SDK_PATH ? "ga4-wire.spec.ts" : "ga4-storefront.spec.ts",
   workers: 1,
   use: { browserName: "chromium", baseURL: origin },
   webServer: {

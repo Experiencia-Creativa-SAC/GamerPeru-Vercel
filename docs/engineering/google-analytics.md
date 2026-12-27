@@ -17,4 +17,10 @@
 
 Usa Supabase local con el producto de prueba `mouse-cart-e2e`. Compila con `NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-TESTGA4` y ejecuta `pnpm exec playwright test --config=playwright.ga4.config.ts`. El navegador dirige el dominio oficial al servidor local, intercepta la descarga de la etiqueta y bloquea los demás destinos externos. La prueba móvil simula el modo standalone. No envía eventos a Google ni genera pedidos.
 
+### Comprobar las solicitudes de la etiqueta real
+
+En una máquina de pruebas, descarga el JS público del flujo con una petición GET independiente del navegador. Compila el sitio para el entorno local con el ID del flujo. Indica la ruta absoluta del archivo mediante `GA4_SDK_PATH` y ejecuta `pnpm exec playwright test --config=playwright.ga4.config.ts` con la base de pruebas local. La suite sirve ese JS desde disco y responde localmente a los colectores, incluidos sus envíos por lotes. Registra el hash del SDK en la evidencia. Repite con el artefacto OpenNext y el mismo archivo en Workers local.
+
+La publicación requiere una sola vista manual por navegación, dimensiones saneadas y cero envíos después de revocar, incluso si el SDK había puesto un clic en cola. La captura de red prevalece sobre el contenido de `dataLayer`.
+
 [Consentimiento básico](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic) · [Medición manual de vistas de página](https://developers.google.com/analytics/devguides/collection/ga4/views) · [DebugView](https://support.google.com/analytics/answer/7201382)

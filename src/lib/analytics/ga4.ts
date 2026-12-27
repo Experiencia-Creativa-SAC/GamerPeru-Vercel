@@ -106,6 +106,7 @@ function activateAnalyticsPage(): boolean {
 
   client[disableKey] = false;
   cookiesCleared = false;
+  const globalFields = { ...pageDimensions, send_page_view: false };
   if (!configured) {
     // The storefront owns this tag. Avoid mixing commands if another integration is installed.
     if (client.gtag || document.getElementById(tagId)) {
@@ -117,8 +118,15 @@ function activateAnalyticsPage(): boolean {
       layer.push(arguments);
     };
     client.gtag("consent", "default", consentDenied);
+    // The SDK can emit an implicit page_view during bootstrap, before destination config.
+    client.gtag("set", globalFields);
     client.gtag("consent", "update", consentGranted);
     client.gtag("js", new Date());
+    client.gtag("config", measurementId, {
+      send_page_view: false,
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+    });
     configured = true;
 
     const script = document.createElement("script");
@@ -142,17 +150,10 @@ function activateAnalyticsPage(): boolean {
       { once: true }
     );
     document.head.append(script);
-  } else if (!recording) {
-    client.gtag?.("consent", "update", consentGranted);
+  } else {
+    client.gtag?.("set", globalFields);
+    if (!recording) client.gtag?.("consent", "update", consentGranted);
   }
-
-  client.gtag?.("config", measurementId, {
-    ...pageDimensions,
-    send_page_view: false,
-    ignore_referrer: !pageDimensions.page_referrer,
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-  });
   recording = true;
   lastPath = path;
   previousLocation = pageDimensions.page_location;
