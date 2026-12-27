@@ -1,4 +1,5 @@
 import React from "react";
+import { StorefrontAnalytics } from "@/components/analytics/storefront-analytics";
 import { CartDrawer, CartProvider } from "@/components/cart";
 import { HomeSocialRail, WhatsAppButton } from "@/components/floating";
 import { SiteFooter, SiteHeader, SkipLink } from "@/components/navigation";
@@ -24,6 +25,7 @@ export default async function StorefrontLayout({
         <HomeSocialRail />
         <WhatsAppButton />
         <CookieConsent />
+        <StorefrontAnalytics />
       </WishlistProvider>
     </CartProvider>
   );

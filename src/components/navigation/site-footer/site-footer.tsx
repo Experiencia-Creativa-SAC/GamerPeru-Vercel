@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "@/components/app-link";
+import { CookiePreferencesButton } from "@/components/support/cookie-preferences-button";
 import { BrandGlyph, Container } from "@/components/ui";
 import { LEGAL_ENTITY_NAME, LEGAL_LINKS } from "@/config/legal-links";
 import { ACTIVE_SOCIAL_LINKS } from "@/config/social-links";
@@ -81,6 +82,7 @@ export function SiteFooter({ columns = [], className }: SiteFooterProps) {
                   )}
                 </li>
               ))}
+              <CookiePreferencesButton className={styles.cookiePreferences} />
             </ul>
           </div>
 

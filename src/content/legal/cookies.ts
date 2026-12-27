@@ -6,7 +6,7 @@ export const COOKIE_POLICY: LegalDocument = {
   eyebrow: "Legal",
   title: "Política de cookies",
   summary: `Qué cookies y almacenamiento local usa ${COMPANY.tradeName} y para qué.`,
-  updatedAt: "2026-10-01",
+  updatedAt: "2026-12-27",
   sections: [
     {
       id: "que-son",
@@ -19,19 +19,20 @@ export const COOKIE_POLICY: LegalDocument = {
       id: "cuales-usamos",
       heading: "2. Cuáles usamos",
       paragraphs: [
-        "Solo usamos cookies necesarias para que la tienda funcione. No usamos cookies de publicidad ni de seguimiento de terceros.",
+        "Las cookies necesarias permiten que la tienda funcione. Si aceptas las cookies analíticas, usamos Google Analytics 4 para medir visitas e interacciones con productos, el carrito y WhatsApp. Las cookies publicitarias están desactivadas.",
       ],
       items: [
         "Sesión (sb-…-auth-token): mantiene tu sesión iniciada. Se elimina al cerrar sesión.",
         "Carrito (__Secure-gp_cart_session): recuerda tu carrito aunque no hayas iniciado sesión. Dura hasta 30 días.",
         "Sesión de pago (__Secure-gp_payment_session): te permite volver a la página de tu pedido para subir o revisar tu comprobante. Dura hasta 30 días.",
+        "Medición analítica (_ga y _ga_…): ayudan a Google Analytics a distinguir visitas y sesiones cuando aceptas la medición.",
       ],
     },
     {
       id: "almacenamiento-local",
       heading: "3. Almacenamiento local",
       paragraphs: [
-        "Guardamos en tu navegador que ya viste el aviso de cookies, para no mostrártelo en cada visita.",
+        "Guardamos en tu navegador la preferencia de cookies para respetar tu elección en las siguientes visitas.",
       ],
     },
     {
@@ -46,6 +47,7 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: "5. Cómo controlarlas",
       paragraphs: [
         "Puedes borrar o bloquear las cookies desde la configuración de tu navegador. Si bloqueas las cookies necesarias, no podrás iniciar sesión ni mantener tu carrito.",
+        "Puedes cambiar tu elección o retirar el consentimiento analítico en «Preferencias de cookies» en el pie de página.",
       ],
     },
   ],

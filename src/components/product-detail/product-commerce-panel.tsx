@@ -318,6 +318,7 @@ export function ProductCommercePanel({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="pdp-stock-inquiry-button"
+            data-analytics-whatsapp="product"
           >
             <WhatsAppIcon size={18} />
             Consultar
@@ -331,6 +332,7 @@ export function ProductCommercePanel({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="pdp-whatsapp-button"
+              data-analytics-whatsapp="product"
             >
               <WhatsAppIcon size={18} />
               Comprar por WhatsApp
