@@ -1,0 +1,73 @@
+.section {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.section summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.section > details > summary span {
+  color: var(--color-text-secondary);
+  margin-inline-start: 0.5rem;
+}
+
+.choices {
+  border: 0;
+  margin: 0.7rem 0 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.choices legend {
+  color: var(--color-text-secondary);
+  padding: 0;
+}
+
+.option {
+  border-block-start: 1px solid var(--color-border-subtle);
+  margin-block-start: 0.6rem;
+  padding-block-start: 0.6rem;
+}
+
+.label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  overflow-wrap: anywhere;
+}
+
+.label > span {
+  min-width: 0;
+}
+
+.label > span > small {
+  color: var(--color-text-secondary);
+  display: block;
+}
+
+.recommended {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.05rem 0.35rem;
+}
+
+.info {
+  color: var(--color-text-secondary);
+  margin: 0.35rem 0 0 1.65rem;
+  overflow-wrap: anywhere;
+}
+
+.info p {
+  margin: 0.35rem 0 0;
+}
+
+.instructions {
+  white-space: pre-line;
+}

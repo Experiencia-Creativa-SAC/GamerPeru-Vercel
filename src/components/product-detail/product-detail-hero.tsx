@@ -129,6 +129,7 @@ export function ProductDetailHero({
             specHighlights={mouseSpecs?.highlights ?? specHighlights}
             mouseWeight={mouseSpecs?.weight}
             accessories={accessories}
+            deliveryOptions={projection.deliveryOptions}
             details={
               mouseSpecs && mouseSpecifications ? (
                 <PdpTechnicalDetails
