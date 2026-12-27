@@ -348,10 +348,13 @@ for (const destination of privateCases) {
       expect(await page.evaluate(() => typeof window.gtag)).toBe("undefined");
       expect(wire.scripts()).toBe(1);
       const order = destination.name === "order confirmation";
-      const publicPath = order ? "/categorias/mouses" : "/buscar";
+      const login = destination.final === "/auth/login";
+      const publicPath = order ? "/categorias/mouses" : login ? "/" : "/buscar";
       const count = wire.hits.length;
       if (order) {
         await page.getByRole("link", { name: "Ir al catálogo" }).click();
+      } else if (login) {
+        await page.getByRole("link", { name: "Gamer Perú." }).click();
       } else {
         await page.waitForFunction(() =>
           Boolean((window as unknown as { next?: { router?: unknown } }).next?.router)
@@ -371,7 +374,7 @@ for (const destination of privateCases) {
       await expect.poll(() => wire.hits.length, { timeout: 15000 }).toBe(count + 1);
       expect(wire.hits.at(-1)).toMatchObject({
         en: "page_view",
-        dl: origin + (order ? "/productos" : "/buscar"),
+        dl: origin + (order ? "/productos" : publicPath),
         tid: id,
       });
       expect(wire.hits.at(-1)?.dr ?? "").toBe("");
