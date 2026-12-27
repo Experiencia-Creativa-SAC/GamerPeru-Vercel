@@ -3,6 +3,7 @@ export interface LegalSection {
   heading: string;
   paragraphs?: string[];
   items?: string[];
+  links?: { label: string; href: string }[];
 }
 
 export interface LegalDocument {

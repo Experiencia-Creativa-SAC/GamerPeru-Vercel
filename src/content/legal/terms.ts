@@ -1,4 +1,5 @@
 import { COMPANY } from "@/config/company";
+import { RETURNS_PATH } from "./returns";
 import type { LegalDocument } from "./types";
 
 export const TERMS_OF_SERVICE: LegalDocument = {
@@ -6,7 +7,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
   eyebrow: "Legal",
   title: "Términos de servicio",
   summary: `Las condiciones para comprar en ${COMPANY.tradeName}, la tienda online operada por ${COMPANY.legalName}.`,
-  updatedAt: "2026-10-01",
+  updatedAt: "2026-12-27",
   sections: [
     {
       id: "aceptacion",
@@ -49,8 +50,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "cambios-y-devoluciones",
       heading: "6. Cambios, devoluciones y reclamos",
       paragraphs: [
-        "Para solicitar un cambio, una devolución o presentar un reclamo, escríbenos desde la página de Contacto con el número de tu pedido. Atenderemos tu solicitud conforme al Código de Protección y Defensa del Consumidor (Ley N.° 29571).",
+        "Para solicitar un cambio o una devolución, consulta nuestra política. Para presentar un reclamo, usa los canales de atención. Atendemos estas solicitudes conforme al Código de Protección y Defensa del Consumidor (Ley N.º 29571).",
       ],
+      links: [{ label: "Política de Cambios y Devoluciones", href: RETURNS_PATH }],
     },
     {
       id: "propiedad",

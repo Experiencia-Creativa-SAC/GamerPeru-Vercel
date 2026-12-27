@@ -18,7 +18,13 @@ const DATE_FORMAT = new Intl.DateTimeFormat("es-PE", {
  * 70 characters, and the table of contents in the sticky side column. The body fades in once
  * the header has settled.
  */
-export function LegalDocumentView({ document }: { document: LegalDocument }) {
+export function LegalDocumentView({
+  document,
+  animate = true,
+}: {
+  document: LegalDocument;
+  animate?: boolean;
+}) {
   const reduceMotion = useReducedMotion();
   const updated = DATE_FORMAT.format(new Date(`${document.updatedAt}T00:00:00Z`));
 
@@ -29,6 +35,7 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
         title: document.title,
         description: document.summary,
         meta: `Última actualización: ${updated}`,
+        animate,
       }}
       aside={
         <nav aria-label="Contenido del documento" className={styles.tocNav}>
@@ -48,7 +55,7 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
     >
       <m.article
         className={styles.prose}
-        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+        initial={!animate || reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
       >
@@ -65,6 +72,11 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
                 ))}
               </ul>
             )}
+            {section.links?.map(({ label, href }) => (
+              <p key={href}>
+                <a href={href}>{label}</a>
+              </p>
+            ))}
           </section>
         ))}
       </m.article>
