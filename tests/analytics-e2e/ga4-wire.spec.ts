@@ -7,6 +7,7 @@ const local = "http://localhost:3419";
 const id = "G-QE4QC03W0Z";
 const fixture = "/productos/mouse-cart-e2e";
 const marker = "ga4-private-fixture";
+const privateMarker = "identificador-privado-ga4";
 const accept = "Aceptar cookies analíticas";
 const sdk = readFileSync(process.env.GA4_SDK_PATH!);
 
@@ -36,10 +37,13 @@ async function capture(context: BrowserContext, scriptBarrier?: Promise<void>) {
   const external: string[] = [];
   const leaks: string[] = [];
   const diagnostics: { path: string; fields: string[]; location: string | null }[] = [];
+  const privateReferrers: string[] = [];
   let scripts = 0;
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    const headers = await request.allHeaders();
+    if (headers.referer?.includes(privateMarker)) privateReferrers.push(url.pathname);
     if (url.origin === origin || url.origin === local) {
       if (!["GET", "HEAD"].includes(request.method())) return route.abort();
       const response = await route.fetch({
@@ -49,12 +53,9 @@ async function capture(context: BrowserContext, scriptBarrier?: Promise<void>) {
       return route.fulfill({ response });
     }
 
-    const payload = [
-      request.url(),
-      request.postData() ?? "",
-      JSON.stringify(await request.allHeaders()),
-    ].join("\n");
-    if (payload.includes(marker) || decodeURIComponentSafe(payload).includes(marker))
+    const payload = [request.url(), request.postData() ?? "", JSON.stringify(headers)].join("\n");
+    const decoded = decodeURIComponentSafe(payload);
+    if ([marker, privateMarker].some((token) => payload.includes(token) || decoded.includes(token)))
       leaks.push(url.hostname);
     if (
       url.href === "https://www.googletagmanager.com/gtag/js?id=" + id &&
@@ -71,9 +72,14 @@ async function capture(context: BrowserContext, scriptBarrier?: Promise<void>) {
       const path = url.pathname;
       const fields = [...url.searchParams.keys()];
       const location = url.searchParams.get("dl");
-      const safePaths = ["/buscar", "/carrito", "/checkout", fixture].map(
-        (path) => "gamerperu.com" + path
-      );
+      const safePaths = [
+        "/",
+        "/buscar",
+        "/carrito",
+        "/checkout",
+        "/categorias/mouses",
+        fixture,
+      ].map((path) => "gamerperu.com" + path);
       diagnostics.push({ path, fields, location });
       if (
         !["GET", "POST"].includes(request.method()) ||
@@ -112,7 +118,7 @@ async function capture(context: BrowserContext, scriptBarrier?: Promise<void>) {
       true
     );
   });
-  return { hits, leaks, external, diagnostics, scripts: () => scripts };
+  return { hits, leaks, external, diagnostics, privateReferrers, scripts: () => scripts };
 }
 
 function decodeURIComponentSafe(value: string) {
@@ -268,46 +274,113 @@ test("only the click generated before revocation may finish sending", async ({
   expect(wire.external).toEqual([]);
 });
 
-test("a delayed SDK must not expose the confirmation path after revocation", async ({
-  context,
-  page,
-}, info) => {
-  await sampleDiagnostics(context, "/td");
-  let resume!: () => void;
-  const barrier = new Promise<void>((resolve) => {
-    resume = resolve;
-  });
-  const wire = await capture(context, barrier);
-  await page.goto(origin + "/buscar?q=" + marker);
-  try {
-    await page.getByRole("button", { name: accept }).click();
-    await expect.poll(wire.scripts).toBe(1);
-    await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-    await page.getByRole("button", { name: "Rechazar cookies analíticas" }).click();
-    expect(await page.evaluate((key) => window[`ga-disable-${key}`], id)).toBe(true);
-    // Model the App Router URL change. No order creation or confirmation request.
-    await page.evaluate(
-      (token) =>
-        history.pushState(null, "", "/checkout/confirmacion/GP-" + token + "?token=" + token),
-      marker
-    );
-  } finally {
-    resume();
+const privateCases = [
+  {
+    name: "order confirmation",
+    path: "/checkout/confirmacion/GP-" + privateMarker,
+    final: "/checkout/confirmacion/GP-" + privateMarker,
+  },
+  { name: "account", path: "/cuenta/pedidos", final: "/auth/login" },
+  { name: "administration", path: "/admin/orders", final: "/auth/login" },
+];
+
+for (const destination of privateCases) {
+  for (const pending of [false, true]) {
+    test(`opens a clean document for ${destination.name} with the tag ${pending ? "downloading" : "loaded"}`, async ({
+      context,
+      page,
+    }, info) => {
+      await sampleDiagnostics(context, "/td");
+      let resume!: () => void;
+      const barrier = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      const wire = await capture(context, pending ? barrier : undefined);
+      const privateDocuments: { path: string; status: number; policy?: string }[] = [];
+      page.on("response", (response) => {
+        if (
+          response.request().resourceType() === "document" &&
+          [destination.path, destination.final].includes(new URL(response.url()).pathname)
+        ) {
+          privateDocuments.push({
+            path: new URL(response.url()).pathname,
+            status: response.status(),
+            policy: response.headers()["referrer-policy"],
+          });
+        }
+      });
+      await page.goto(origin + "/buscar?q=" + marker);
+      try {
+        await page.getByRole("button", { name: accept }).click();
+        await expect.poll(wire.scripts).toBe(1);
+        if (!pending) await expect.poll(() => wire.hits.map((h) => h.en)).toEqual(["page_view"]);
+        // Use the real App Router, including its production RSC navigation and document boundary.
+        // A synthetic confirmation identifier avoids a checkout write.
+        await page.evaluate(
+          (href) => {
+            const app = window as typeof window & {
+              next: { router: { push: (value: string) => void } };
+            };
+            document.documentElement.dataset.ga4Document = "public";
+            app.next.router.push(href);
+          },
+          destination.path + "?token=" + privateMarker
+        );
+        await expect.poll(() => new URL(page.url()).pathname).toBe(destination.final);
+        await expect(page.locator("html")).not.toHaveAttribute("data-ga4-document", "public");
+      } finally {
+        resume();
+      }
+      await expect.poll(() => privateDocuments.length).toBeGreaterThan(0);
+      expect(privateDocuments).toContainEqual({
+        path: destination.final,
+        status: 200,
+        policy: "no-referrer",
+      });
+      expect(await page.evaluate(() => typeof window.gtag)).toBe("undefined");
+      expect(wire.scripts()).toBe(1);
+      const order = destination.name === "order confirmation";
+      const publicPath = order ? "/categorias/mouses" : "/buscar";
+      const count = wire.hits.length;
+      if (order) {
+        await page.getByRole("link", { name: "Ir al catálogo" }).click();
+      } else {
+        await page.evaluate((href) => {
+          const app = window as typeof window & {
+            next: { router: { push: (value: string) => void } };
+          };
+          document.documentElement.dataset.ga4Document = "private";
+          app.next.router.push(href);
+        }, publicPath);
+      }
+      await expect(page).toHaveURL(origin + publicPath);
+      await expect(page.locator("html")).not.toHaveAttribute("data-ga4-document", "private");
+      expect(await page.evaluate(() => document.referrer)).toBe("");
+      await expect.poll(wire.scripts, { timeout: 15000 }).toBe(2);
+      await expect.poll(() => wire.hits.length, { timeout: 15000 }).toBe(count + 1);
+      expect(wire.hits.at(-1)).toMatchObject({
+        en: "page_view",
+        dl: origin + (order ? "/productos" : "/buscar"),
+        tid: id,
+      });
+      expect(wire.hits.at(-1)?.dr ?? "").toBe("");
+      expect(wire.diagnostics.some((d) => d.path === "/td")).toBe(true);
+      expect(wire.hits.every((hit) => hit.en === "page_view")).toBe(true);
+      await info.attach("private-document-evidence", {
+        body: JSON.stringify({
+          pending,
+          destination: destination.name,
+          privateDocuments,
+          privateReferrers: wire.privateReferrers,
+          diagnosticPaths: wire.diagnostics.map((d) => [d.path, d.location]),
+          attemptedViews: wire.hits.map((h) => h.dl),
+          leaks: wire.leaks,
+        }),
+        contentType: "application/json",
+      });
+      expect(wire.privateReferrers).toEqual([]);
+      expect(wire.leaks).toEqual([]);
+      expect(wire.external).toEqual([]);
+    });
   }
-  await page.waitForTimeout(3000);
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-  await page.waitForTimeout(500);
-  await info.attach("late-tag-requests", {
-    body: JSON.stringify({
-      diagnostics: wire.diagnostics,
-      hits: wire.hits.map((h) => h.en),
-      leaks: wire.leaks,
-    }),
-    contentType: "application/json",
-  });
-  expect(wire.hits.length).toBeLessThanOrEqual(1);
-  for (const hit of wire.hits)
-    expect(hit).toMatchObject({ en: "page_view", dl: origin + "/buscar", tid: id, gcs: "G101" });
-  expect(wire.leaks).toEqual([]);
-  expect(wire.external).toEqual([]);
-});
+}

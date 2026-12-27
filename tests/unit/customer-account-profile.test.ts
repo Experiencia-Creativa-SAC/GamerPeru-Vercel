@@ -9,11 +9,11 @@ import type { ProfileFormDTO, ServerProfileView, UpdateProfileInput } from "@/li
 import {
   metadata as cuentaMetadata,
   dynamic as cuentaDynamic,
-} from "@/app/(storefront)/cuenta/layout";
+} from "@/app/(private-storefront)/cuenta/layout";
 import {
   metadata as perfilMetadata,
   dynamic as perfilDynamic,
-} from "@/app/(storefront)/cuenta/perfil/page";
+} from "@/app/(private-storefront)/cuenta/perfil/page";
 import * as claimsModule from "@/lib/auth/claims";
 import * as dbModule from "@/db";
 import { logger } from "@/lib/logger";
@@ -439,7 +439,7 @@ describe("GP-016 ACCT4-BR1 — Customer Account Profile Privacy, Client-Boundary
   describe("Nested Interactive Control Elimination", () => {
     it("M: /cuenta page edit action uses no nested Link+Button structure", () => {
       const pageSource = readFileSync(
-        resolve(process.cwd(), "src/app/(storefront)/cuenta/page.tsx"),
+        resolve(process.cwd(), "src/app/(private-storefront)/cuenta/page.tsx"),
         "utf8"
       );
       // Must not contain Link wrapping a Button

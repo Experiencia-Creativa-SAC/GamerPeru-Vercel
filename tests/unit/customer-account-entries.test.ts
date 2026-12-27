@@ -5,11 +5,11 @@ import { NAVIGATION_CONFIG } from "@/components/navigation/navigation-data";
 import {
   metadata as pedidosMetadata,
   dynamic as pedidosDynamic,
-} from "@/app/(storefront)/cuenta/pedidos/page";
+} from "@/app/(private-storefront)/cuenta/pedidos/page";
 import {
   metadata as cuentaMetadata,
   dynamic as cuentaDynamic,
-} from "@/app/(storefront)/cuenta/layout";
+} from "@/app/(private-storefront)/cuenta/layout";
 
 describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () => {
   describe("1. No Wishlist Utility Without A Backend", () => {
@@ -45,7 +45,7 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
 
   describe("3. Overview Page Integration", () => {
     it("links every existing account destination and nothing that is not built", () => {
-      const overviewPath = resolve(process.cwd(), "src/app/(storefront)/cuenta/page.tsx");
+      const overviewPath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/page.tsx");
       const overviewSource = readFileSync(overviewPath, "utf-8");
 
       for (const href of ["/cuenta/perfil", "/cuenta/direcciones", "/cuenta/pedidos"]) {
@@ -59,7 +59,7 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
 
   describe("4. Orders History (/cuenta/pedidos)", () => {
     it("reads the signed-in customer's orders through the account reader, never fake data", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(storefront)/cuenta/pedidos/page.tsx");
+      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/pedidos/page.tsx");
       const pageSource = readFileSync(pagePath, "utf-8");
 
       expect(pageSource).toContain("Mis pedidos");
@@ -89,12 +89,12 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
 
   describe("5. Unbuilt Domains Have No Routes", () => {
     it("serves no placeholder page for referrals", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(storefront)/cuenta/referidos/page.tsx");
+      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/referidos/page.tsx");
       expect(existsSync(pagePath)).toBe(false);
     });
 
     it("backs the favorites page with the customer's real wishlist", () => {
-      const pagePath = resolve(process.cwd(), "src/app/(storefront)/cuenta/favoritos/page.tsx");
+      const pagePath = resolve(process.cwd(), "src/app/(private-storefront)/cuenta/favoritos/page.tsx");
       const source = readFileSync(pagePath, "utf-8");
       expect(source).toContain("getCurrentWishlistProducts");
       expect(source).toContain('redirect("/auth/login")');
@@ -104,7 +104,7 @@ describe("Customer Account Future-Domain Entry Surfaces (GP-016 ACCT6-B)", () =>
   describe("7. Zero Database / Server Action Delta", () => {
     it("verifies entry pages do not import db or create new domain actions", () => {
       const pedidosSource = readFileSync(
-        resolve(process.cwd(), "src/app/(storefront)/cuenta/pedidos/page.tsx"),
+        resolve(process.cwd(), "src/app/(private-storefront)/cuenta/pedidos/page.tsx"),
         "utf-8"
       );
       for (const src of [pedidosSource]) {
