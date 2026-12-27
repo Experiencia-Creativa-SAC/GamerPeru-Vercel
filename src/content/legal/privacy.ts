@@ -25,6 +25,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Mensajes: lo que nos envías mediante los formularios de Contacto o Distribuidores.",
         "Datos técnicos: los necesarios para que la tienda funcione y sea segura, como las cookies de sesión y carrito, y registros de errores sin datos que te identifiquen directamente.",
         "Con tu consentimiento analítico, Google Analytics recibe identificadores de sus cookies, datos técnicos de navegación e interacciones con el catálogo y la compra. Los eventos de la tienda excluyen los datos de contacto, entrega, pagos y pedidos.",
+        "Si aceptas las grabaciones por separado, Microsoft Clarity recibe identificadores de sesión, datos técnicos, URLs públicas con variantes y filtros reconocidos e interacciones como clics y desplazamientos. Aplicamos enmascaramiento y excluimos las búsquedas, el checkout, las confirmaciones, la recuperación de pedidos, las cuentas, la autenticación y la administración.",
       ],
     },
     {
@@ -37,6 +38,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Mantener la seguridad de la tienda y prevenir fraudes.",
         "Cumplir obligaciones legales, tributarias y contables.",
         "Si lo aceptas, medir visitas y entender el interés por nuestros productos y canales de compra.",
+        "Si aceptas las grabaciones, entender cómo se navega por las páginas públicas para detectar dificultades y mejorar la tienda.",
       ],
       paragraphs: ["No vendemos tus datos ni los usamos para publicidad de terceros."],
     },
@@ -47,6 +49,14 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Para operar la tienda usamos proveedores que tratan datos por encargo nuestro y solo para prestarnos su servicio: alojamiento y almacenamiento (Cloudflare), base de datos y autenticación (Supabase), envío de correos (Resend), monitoreo de errores (Sentry) e inicio de sesión con Google, si lo usas. Algunos de estos proveedores pueden almacenar datos fuera del Perú.",
         "También podemos compartir los datos necesarios con quien realice la entrega de tu pedido, y con autoridades cuando la ley lo exija.",
         "Si aceptas la medición analítica, usamos Google Analytics 4. Puedes retirar el consentimiento desde «Preferencias de cookies» en el pie de página.",
+        "Microsoft Clarity proporciona mapas de interacción y reproducciones de sesión cuando das tu consentimiento específico. Puedes retirarlo en «Preferencias de cookies». Desde ese momento se detienen las nuevas grabaciones. Los datos capturados con tu consentimiento pueden terminar de enviarse. Mantenemos denegado el consentimiento publicitario.",
+      ],
+      links: [
+        {
+          label: "Declaración de privacidad de Microsoft",
+          href: "https://www.microsoft.com/es-es/privacy/privacystatement",
+        },
+        { label: "Política de cookies de GamerPerú", href: "/legal/cookies" },
       ],
     },
     {

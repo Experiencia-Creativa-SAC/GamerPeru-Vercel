@@ -20,12 +20,14 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: "2. Cuáles usamos",
       paragraphs: [
         "Las cookies necesarias permiten que la tienda funcione. Si aceptas las cookies analíticas, usamos Google Analytics 4 para medir visitas e interacciones con productos, el carrito y WhatsApp. Las cookies publicitarias están desactivadas.",
+        "Si eliges activar las grabaciones, Microsoft Clarity registra interacciones en las páginas públicas de la tienda. Las grabaciones tienen su propio consentimiento y usan enmascaramiento. Excluyen las búsquedas, el proceso de compra y las áreas privadas.",
       ],
       items: [
         "Sesión (sb-…-auth-token): mantiene tu sesión iniciada. Se elimina al cerrar sesión.",
         "Carrito (__Secure-gp_cart_session): recuerda tu carrito aunque no hayas iniciado sesión. Dura hasta 30 días.",
         "Sesión de pago (__Secure-gp_payment_session): te permite volver a la página de tu pedido para subir o revisar tu comprobante. Dura hasta 30 días.",
         "Medición analítica (_ga y _ga_…): ayudan a Google Analytics a distinguir visitas y sesiones cuando aceptas la medición.",
+        "Grabaciones (_clck y _clsk): ayudan a Microsoft Clarity a distinguir visitas y agrupar las interacciones de una sesión cuando aceptas las grabaciones.",
       ],
     },
     {
@@ -47,7 +49,7 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: "5. Cómo controlarlas",
       paragraphs: [
         "Puedes borrar o bloquear las cookies desde la configuración de tu navegador. Si bloqueas las cookies necesarias, no podrás iniciar sesión ni mantener tu carrito.",
-        "Puedes cambiar tu elección o retirar el consentimiento analítico en «Preferencias de cookies» en el pie de página.",
+        "Puedes cambiar tus elecciones o retirar los consentimientos de medición y de grabaciones en «Preferencias de cookies» en el pie de página.",
       ],
     },
   ],

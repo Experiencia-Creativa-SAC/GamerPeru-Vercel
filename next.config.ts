@@ -135,6 +135,8 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       ...[
+        "/buscar",
+        "/checkout",
         "/checkout/confirmacion/:path*",
         "/checkout/recuperar/:path*",
         "/cuenta/:path*",

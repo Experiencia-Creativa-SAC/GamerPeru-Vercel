@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateMetadata as generateCategoryMetadata } from "@/app/(storefront)/categorias/[slug]/filtros/page";
 import { generateMetadata as generateBrandMetadata } from "@/app/(storefront)/marcas/[slug]/filtros/page";
-import { generateMetadata as generateSearchMetadata } from "@/app/(storefront)/buscar/page";
+import { generateMetadata as generateSearchMetadata } from "@/app/(recording-excluded)/buscar/page";
 
 function setNodeEnv(value: string): void {
   (process.env as Record<string, string | undefined>).NODE_ENV = value;

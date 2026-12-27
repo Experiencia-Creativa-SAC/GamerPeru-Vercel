@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { generateMetadata } from "@/app/(storefront)/buscar/page";
+import { generateMetadata } from "@/app/(recording-excluded)/buscar/page";
 import { sanitizeObject, sanitizeString } from "@/lib/observability/sentry-sanitize";
 
 function setNodeEnv(value: string): void {
