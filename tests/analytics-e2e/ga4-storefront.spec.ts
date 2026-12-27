@@ -2,13 +2,14 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { ANONYMOUS_CART_COOKIE_NAME_PROD } from "../../src/lib/cart/constants";
 import { assertLocalDatabaseTarget } from "../../src/lib/admin/test-target-guard";
+import { cookieDialog, savePreferences } from "./cookie-preferences";
 
 const db = postgres(assertLocalDatabaseTarget(process.env.DATABASE_URL), { max: 1 });
 const productionOrigin = "https://gamerperu.com";
 const localOrigin = "http://localhost:3419";
 const fixturePath = "/productos/mouse-cart-e2e";
 const sensitive = "privado-ga4";
-const testMeasurementId = "G-TESTGA4";
+const testMeasurementId = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "G-TESTGA4";
 
 async function isolateNetwork(context: BrowserContext) {
   const analytics: string[] = [];
@@ -23,7 +24,11 @@ async function isolateNetwork(context: BrowserContext) {
       });
       return;
     }
-    if (url.origin !== localOrigin && url.origin !== productionOrigin) {
+    if (url.origin === localOrigin) {
+      await route.continue();
+      return;
+    }
+    if (url.origin !== productionOrigin) {
       await route.abort();
       return;
     }
@@ -47,7 +52,9 @@ async function isolateNetwork(context: BrowserContext) {
       // Keep network interception in place until the test browser is closed.
       if (
         !(error instanceof Error) ||
-        !/Test ended|Target page, context or browser has been closed/.test(error.message)
+        !/Test ended|Target page, context or browser has been closed|Fetch response has been disposed/.test(
+          error.message
+        )
       )
         throw error;
     }
@@ -107,18 +114,18 @@ for (const mode of ["desktop", "mobile standalone"] as const) {
       await page.goto(
         productionOrigin + fixturePath + "?correo=" + sensitive + "@example.test#" + sensitive
       );
-      await expect(page.getByRole("button", { name: "Aceptar cookies analíticas" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Aceptar todas" })).toBeVisible();
       expect(requests).toEqual([]);
       expect(await commands(page)).toEqual([]);
 
-      await page.getByRole("button", { name: "Rechazar cookies analíticas" }).click();
+      await page.getByRole("button", { name: "Rechazar opcionales" }).click();
       await page.reload();
-      await expect(page.getByRole("button", { name: "Aceptar cookies analíticas" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Aceptar todas" })).toHaveCount(0);
       expect(requests).toEqual([]);
       expect(await events(page)).toEqual([]);
 
       await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-      await page.getByRole("button", { name: "Aceptar cookies analíticas" }).click();
+      await savePreferences(page, { analytics: true });
       await expect.poll(() => requests).toEqual(["/gtag/js?id=" + testMeasurementId]);
       await expect
         .poll(async () => (await events(page)).map((event) => event[1]))
@@ -201,19 +208,25 @@ for (const mode of ["desktop", "mobile standalone"] as const) {
         items: [{ item_id: "GP-CART-E2E-BLK", quantity: 1 }],
       });
 
-      const count = (await events(page)).length;
       await page.getByRole("link", { name: "Volver al carrito" }).click();
       await expect(page).toHaveURL(productionOrigin + "/carrito");
+      // Checkout and the storefront are separate documents. This dataLayer starts at the cart.
+      await expect
+        .poll(async () => (await events(page)).map((event) => event[1]))
+        .toEqual(["page_view"]);
       await page.getByTestId("whatsapp-button").click();
       expect((await events(page)).at(-1)).toMatchObject([
         "event",
         "whatsapp_click",
         { whatsapp_source: "cart" },
       ]);
-      expect((await events(page)).length).toBeGreaterThan(count);
+      expect((await events(page)).map((event) => event[1])).toEqual([
+        "page_view",
+        "whatsapp_click",
+      ]);
       const beforeRevoking = (await events(page)).length;
       await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-      await page.getByRole("button", { name: "Rechazar cookies analíticas" }).click();
+      await savePreferences(page, { analytics: false });
       const disabled = await page.evaluate(
         (id) => (window as unknown as Record<string, unknown>)["ga-disable-" + id],
         testMeasurementId
@@ -221,7 +234,7 @@ for (const mode of ["desktop", "mobile standalone"] as const) {
       expect(disabled).toBe(true);
       await page.getByTestId("whatsapp-button").click();
       expect(await events(page)).toHaveLength(beforeRevoking);
-      expect(requests).toHaveLength(1);
+      expect(requests).toHaveLength(3);
       expect(JSON.stringify(await commands(page))).not.toMatch(
         /wa\.me|customerEmail|orderNumber|privado-ga4|purchase/
       );
@@ -250,6 +263,12 @@ test("excludes private routes and does not count search parameters as pageviews"
   expect(await events(page)).toEqual([]);
   await page.goto(productionOrigin + "/buscar?q=" + sensitive);
   await expect.poll(async () => (await events(page)).length).toBe(1);
+  if (process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID) {
+    const notice = cookieDialog(page);
+    await notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click();
+    await expect(notice).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem("gp-clarity-consent-v1"))).toBeNull();
+  }
   await page.evaluate(() => history.pushState(history.state, "", "/buscar?q=segundo-privado"));
   await page.getByTestId("whatsapp-button").click();
   const rows = await events(page);

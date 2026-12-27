@@ -169,9 +169,11 @@ export function ProductCommercePanel({
     >
       <div className={styles.titleBlock}>
         <Link href={`/marcas/${brand.slug}`} className={styles.brandLink}>
-          {brand.name}
+          <span data-clarity-unmask="true">{brand.name}</span>
         </Link>
-        <h1 className={styles.title}>{product.name}</h1>
+        <h1 className={styles.title} data-clarity-unmask="true">
+          {product.name}
+        </h1>
         {product.subtitle && <p className={styles.subtitle}>{product.subtitle}</p>}
 
         {pdpConfig?.rating.enabled &&
@@ -194,12 +196,20 @@ export function ProductCommercePanel({
           )}
 
         <div className={styles.priceCluster} data-testid="price-cluster">
-          <span className={styles.sellingPrice} data-testid="selling-price">
+          <span
+            className={styles.sellingPrice}
+            data-testid="selling-price"
+            data-clarity-unmask="true"
+          >
             {formatCurrency(selectedVariant.priceCents)}
           </span>
 
           {showCompareAt && (
-            <span className={styles.compareAtPrice} data-testid="compare-at-price">
+            <span
+              className={styles.compareAtPrice}
+              data-testid="compare-at-price"
+              data-clarity-unmask="true"
+            >
               {formatCurrency(selectedVariant.compareAtPriceCents!)}
             </span>
           )}
@@ -216,7 +226,11 @@ export function ProductCommercePanel({
             SKU: {selectedVariant.sku}
           </span>
           {displayedWeight && (
-            <span className={styles.weightTag} data-testid="variant-weight">
+            <span
+              className={styles.weightTag}
+              data-testid="variant-weight"
+              data-clarity-unmask="true"
+            >
               Peso: {displayedWeight}
             </span>
           )}
@@ -303,7 +317,7 @@ export function ProductCommercePanel({
                 disabled={!isAvailable || isPending}
                 data-testid="pdp-add-to-cart-button"
               >
-                {addLabel}
+                <span data-clarity-unmask="true">{addLabel}</span>
               </DomeButton>
               <WishlistButton productId={product.id} productName={product.name} variant="inline" />
             </div>
@@ -321,7 +335,7 @@ export function ProductCommercePanel({
             data-analytics-whatsapp="product"
           >
             <WhatsAppIcon size={18} />
-            Consultar
+            <span data-clarity-unmask="true">Consultar</span>
           </DomeLink>
         ) : (
           whatsappHref && (
@@ -335,7 +349,7 @@ export function ProductCommercePanel({
               data-analytics-whatsapp="product"
             >
               <WhatsAppIcon size={18} />
-              Comprar por WhatsApp
+              <span data-clarity-unmask="true">Comprar por WhatsApp</span>
             </DomeLink>
           )
         )}

@@ -60,8 +60,12 @@ function SpecCell({ spec }: { spec: ProductCardSpec }) {
         aria-hidden="true"
       />
       <div className={styles.specText}>
-        <span className={styles.specTitle}>{spec.label}</span>
-        <span className={styles.specValue}>{spec.value}</span>
+        <span className={styles.specTitle} data-clarity-unmask="true">
+          {spec.label}
+        </span>
+        <span className={styles.specValue} data-clarity-unmask="true">
+          {spec.value}
+        </span>
       </div>
     </div>
   );

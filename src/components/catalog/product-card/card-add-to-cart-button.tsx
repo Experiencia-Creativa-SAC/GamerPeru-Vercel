@@ -40,7 +40,7 @@ export function CardAddToCartButton({
         openDrawer({ returnFocusTo: opener.isConnected ? opener : null });
       }}
     >
-      {isPending ? "Agregando…" : "Agregar al carrito"}
+      <span data-clarity-unmask="true">{isPending ? "Agregando…" : "Agregar al carrito"}</span>
     </DomeButton>
   );
 }

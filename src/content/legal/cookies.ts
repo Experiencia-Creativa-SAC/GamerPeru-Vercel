@@ -20,7 +20,7 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: "2. Cuáles usamos",
       paragraphs: [
         "Las cookies necesarias permiten que la tienda funcione. Si aceptas las cookies analíticas, usamos Google Analytics 4 para medir visitas e interacciones con productos, el carrito y WhatsApp. Las cookies publicitarias están desactivadas.",
-        "Si eliges activar las grabaciones, Microsoft Clarity registra interacciones en las páginas públicas de la tienda. Las grabaciones tienen su propio consentimiento y usan enmascaramiento. Excluyen las búsquedas, el proceso de compra y las áreas privadas.",
+        "Si autorizas las grabaciones, Microsoft Clarity registra interacciones en las páginas públicas para generar grabaciones y mapas de calor. Aplicamos enmascaramiento estricto y habilitamos solo elementos públicos revisados del catálogo, como nombres, imágenes, precios, marcas, especificaciones y textos de botones. Excluimos las búsquedas, el proceso de compra y las áreas privadas.",
       ],
       items: [
         "Sesión (sb-…-auth-token): mantiene tu sesión iniciada. Se elimina al cerrar sesión.",
@@ -34,7 +34,7 @@ export const COOKIE_POLICY: LegalDocument = {
       id: "almacenamiento-local",
       heading: "3. Almacenamiento local",
       paragraphs: [
-        "Guardamos en tu navegador la preferencia de cookies para respetar tu elección en las siguientes visitas.",
+        "Puedes aceptar o rechazar las mediciones opcionales en un único aviso, o elegir la analítica de Google Analytics y las grabaciones de Microsoft Clarity por separado. Guardamos ambas preferencias en tu navegador.",
       ],
     },
     {

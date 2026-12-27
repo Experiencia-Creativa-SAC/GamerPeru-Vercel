@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Package, Video } from "lucide-react";
 import { DomeButton, Icon } from "@/components/ui";
 import type { ProductMediaItem, ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
+import { isCatalogPhotoKey } from "@/lib/media/static-image-loader";
 import {
   buildEligibleGallery,
   getGalleryMediaType,
@@ -286,6 +287,9 @@ export function ProductMediaGallery({
               <Image
                 src={activeMediaUrl}
                 alt={activeAltText}
+                data-clarity-unmask={
+                  isCatalogPhotoKey(activeMedia?.asset.objectKey ?? "") ? "true" : undefined
+                }
                 fill
                 priority={isLcpImage}
                 sizes="(max-width: 768px) 100vw, (max-width: 1280px) 52vw, 760px"
@@ -380,6 +384,9 @@ export function ProductMediaGallery({
                       <Image
                         src={url}
                         alt={thumbAlt}
+                        data-clarity-unmask={
+                          isCatalogPhotoKey(item.asset.objectKey) ? "true" : undefined
+                        }
                         fill
                         sizes="96px"
                         className={styles.thumbnailImage}

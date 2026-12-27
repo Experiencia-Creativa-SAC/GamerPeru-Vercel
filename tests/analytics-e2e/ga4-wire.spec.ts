@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext } from "@playwright/test";
 
 import { loopbackPort, startLoopbackOrigin, storefrontOrigin as origin } from "./loopback-origin";
+import { savePreferences } from "./cookie-preferences";
 const id = "G-QE4QC03W0Z";
 const fixture = "/productos/mouse-cart-e2e";
 const marker = "ga4-private-fixture";
 const privateMarker = "identificador-privado-ga4";
-const accept = "Aceptar cookies analíticas";
+const personalize = "Personalizar preferencias";
 const sdk = readFileSync(process.env.GA4_SDK_PATH!);
 
 test.setTimeout(75000);
@@ -149,7 +150,7 @@ test("real tag keeps the initial URL, referrer, SPA navigation and reload privat
   await page.goto(origin + fixture + "?sensitive_test=" + marker + "&utm_source=" + marker, {
     referer: origin + "/checkout?customer=" + marker,
   });
-  await expect(page.getByRole("button", { name: accept })).toBeVisible();
+  await expect(page.getByRole("button", { name: personalize })).toBeVisible();
   expect(wire.scripts()).toBe(0);
   expect(wire.diagnostics).toEqual([]);
   expect(wire.external).toEqual([]);
@@ -157,7 +158,8 @@ test("real tag keeps the initial URL, referrer, SPA navigation and reload privat
   await page.evaluate((text) => {
     document.title = text;
   }, marker);
-  await page.getByRole("button", { name: accept }).click();
+  await page.getByRole("button", { name: personalize }).click();
+  await savePreferences(page, { analytics: true });
   await expect.poll(() => wire.hits.map((h) => h.en), { timeout: 15000 }).toContain("view_item");
   await page.getByRole("radio", { name: /Blanco/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("color")).toBeTruthy();
@@ -201,7 +203,7 @@ test("real tag keeps the initial URL, referrer, SPA navigation and reload privat
   expect(wire.leaks).toEqual([]);
   expect(wire.external).toEqual([]);
   await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-  await page.getByRole("button", { name: "Rechazar cookies analíticas" }).click();
+  await savePreferences(page, { analytics: false });
   const count = wire.hits.length;
   await page.getByTestId("whatsapp-button").click();
   await page.reload();
@@ -220,7 +222,8 @@ test("only the click generated before revocation may finish sending", async ({
   await sampleDiagnostics(context, "/a");
   const wire = await capture(context);
   await page.goto(origin + "/buscar?q=" + marker);
-  await page.getByRole("button", { name: accept }).click();
+  await page.getByRole("button", { name: personalize }).click();
+  await savePreferences(page, { analytics: true });
   await expect.poll(() => wire.hits.map((h) => h.en)).toEqual(["page_view"]);
   const commands = () =>
     page.evaluate(() =>
@@ -236,7 +239,7 @@ test("only the click generated before revocation may finish sending", async ({
     ["whatsapp_click", "general"],
   ]);
   await page.getByRole("button", { name: "Preferencias de cookies" }).click();
-  await page.getByRole("button", { name: "Rechazar cookies analíticas" }).click();
+  await savePreferences(page, { analytics: false });
   expect(await page.evaluate((key) => window[`ga-disable-${key}`], id)).toBe(true);
   const queuedBefore = await generated();
   const beforeDelivery = wire.hits.filter((h) => h.en === "whatsapp_click").length;
@@ -319,7 +322,8 @@ for (const destination of privateCases) {
       });
       await page.goto(origin + "/buscar?q=" + marker);
       try {
-        await page.getByRole("button", { name: accept }).click();
+        await page.getByRole("button", { name: personalize }).click();
+        await savePreferences(page, { analytics: true });
         await expect.poll(wire.scripts).toBe(1);
         if (!pending) await expect.poll(() => wire.hits.map((h) => h.en)).toEqual(["page_view"]);
         // Use the real App Router, including its production RSC navigation and document boundary.
