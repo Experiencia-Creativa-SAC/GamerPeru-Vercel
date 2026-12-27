@@ -22,6 +22,7 @@ import { buildMousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specificati
 import { MOUSE_SPEC_CATEGORY } from "@/lib/catalog/mouse-specifications";
 import { getPreviewExtras } from "@/components/product-detail/pdp-preview-extras";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
+import { getPublicDeliveryOptions } from "@/lib/checkout/delivery-presentation-reader";
 import { getApprovedProductReviews } from "@/lib/reviews/reader";
 import { ProductStoryRenderer } from "@/components/product-story";
 import { loadStoryComparisonProducts } from "@/lib/catalog/product-comparison-reader";
@@ -66,7 +67,16 @@ export default async function ProductDetailPage({
   const pdpConfig = product.pdpConfig ?? EMPTY_PRODUCT_PDP_CONFIG;
   const recommendation = pdpConfig.recommendation;
   const showRecommendation = recommendation.enabled && hasPdpRecommendationContent(recommendation);
-  const { reviews, summary: reviewSummary } = await getApprovedProductReviews(product.id);
+  const catalogMode = resolveCatalogReaderMode();
+  const [deliveryOptions, { reviews, summary: reviewSummary }] = await Promise.all([
+    catalogMode !== "postgres"
+      ? []
+      : getPublicDeliveryOptions().catch(() => {
+          console.error("No se pudieron cargar las modalidades públicas de entrega.");
+          return [];
+        }),
+    getApprovedProductReviews(product.id),
+  ]);
   const comparisonProducts =
     product.story && pdpConfig.contentSections.includes("story")
       ? await loadStoryComparisonProducts(product.id, product.story.blocks)
@@ -95,6 +105,7 @@ export default async function ProductDetailPage({
       name: product.brand.name,
       slug: product.brand.slug,
     },
+    deliveryOptions,
     variants: projectPdpVariants(product.variants, pdpConfig),
     primaryMedia: product.primaryMedia,
     media: product.media,
@@ -108,7 +119,7 @@ export default async function ProductDetailPage({
   // One template for every category (mouses, teclados, mousepads, audio…);
   // only the showcase extras vary with the product type.
   const previewExtras =
-    resolveCatalogReaderMode() === "dev-preview" ? getPreviewExtras(product.category.slug) : null;
+    catalogMode === "dev-preview" ? getPreviewExtras(product.category.slug) : null;
 
   // Single-query page-level RelatedProducts hydration for Story cross-sell
   let relatedProductsMap: Map<string, ProductDiscoveryItem> | undefined;

@@ -4,28 +4,23 @@ import type { ProductCommerceConfig } from "@/lib/catalog/product-pdp-config";
 
 import React, { useRef, useState } from "react";
 import Link from "@/components/app-link";
-import {
-  AlertCircle,
-  Award,
-  BookOpen,
-  Gift,
-  MessageCircle,
-  ShieldCheck,
-  Tag,
-  Truck,
-  Zap,
-} from "lucide-react";
+import { AlertCircle, Award, BookOpen, Gift, ShieldCheck, Tag, Truck, Zap } from "lucide-react";
 import { useCart } from "@/components/cart";
 import { DomeButton, DomeLink, Icon } from "@/components/ui";
 import { WishlistButton } from "@/components/wishlist";
 import { STOCK_INQUIRY_WHATSAPP } from "@/config/features";
 import { publicEnv } from "@/config/public-env";
-import { buildWhatsAppHref } from "@/lib/support/whatsapp";
+import type {
+  DeliveryPresentationOption,
+  PublicDeliveryMode,
+} from "@/lib/checkout/delivery-presentation";
+import { productWhatsAppHref } from "@/lib/support/whatsapp";
 import { MAX_CART_LINE_QUANTITY } from "@/lib/cart/constants";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import { formatCurrency } from "@/lib/utils/currency";
 import type { FormattedSpecRow } from "./hardware-specifications";
 import { PdpAccessories, type PdpAccessory } from "./pdp-accessories";
+import { PdpDeliveryOptions } from "./pdp-delivery-options";
 import { PdpQuantityStepper } from "./pdp-quantity-stepper";
 import { PdpSpecGrid } from "./pdp-spec-grid";
 import { VariantSelector } from "./variant-selector";
@@ -59,6 +54,7 @@ export interface ProductCommercePanelProps {
   accessories?: PdpAccessory[];
   /** Server-rendered detail sections (accordions) placed under the actions. */
   details?: React.ReactNode;
+  deliveryOptions?: DeliveryPresentationOption[];
 }
 
 /** Prefilled question for a sold-out variant, sent to whoever handles restocks. */
@@ -79,6 +75,7 @@ export function ProductCommercePanel({
   mouseWeight,
   accessories,
   details,
+  deliveryOptions = [],
 }: ProductCommercePanelProps): React.JSX.Element {
   const { status, isMutating, pendingVariantIds, addItem, openDrawer, lastError } = useCart();
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -87,6 +84,11 @@ export function ProductCommercePanel({
   const [selectedAccessoryIds, setSelectedAccessoryIds] = useState<ReadonlySet<string>>(
     () => new Set()
   );
+  const [selectedDelivery, setSelectedDelivery] = useState<PublicDeliveryMode | null>(null);
+  const delivery =
+    deliveryOptions.find(({ mode }) => mode === selectedDelivery) ??
+    deliveryOptions.find(({ recommended }) => recommended) ??
+    deliveryOptions[0];
   const pdpConfig = product.pdpConfig;
   const displayedWeight =
     mouseWeight === undefined && selectedVariant.weightGrams !== null
@@ -149,17 +151,15 @@ export function ProductCommercePanel({
   const productUrl = product.slug
     ? new URL(`/productos/${encodeURIComponent(product.slug)}`, publicEnv.NEXT_PUBLIC_SITE_URL).href
     : null;
-  const whatsappHref = buildWhatsAppHref(
-    [
-      `Hola, quiero comprar ${product.name}.`,
-      `Variante: ${selectedVariant.title}${color ? ` · Color: ${color}` : ""}`,
-      `Cantidad: ${effectiveQuantity}`,
-      `Precio unitario: ${formatCurrency(selectedVariant.priceCents)}`,
-      productUrl,
-    ]
-      .filter(Boolean)
-      .join("\n")
-  );
+  const whatsappHref = productWhatsAppHref({
+    name: product.name,
+    variant: selectedVariant.title,
+    color,
+    quantity: effectiveQuantity,
+    unitPriceCents: selectedVariant.priceCents,
+    deliveryName: delivery?.name,
+    productUrl,
+  });
 
   return (
     <div
@@ -346,6 +346,14 @@ export function ProductCommercePanel({
         )}
       </div>
 
+      {delivery && (
+        <PdpDeliveryOptions
+          options={deliveryOptions}
+          selected={delivery.mode}
+          onSelect={setSelectedDelivery}
+        />
+      )}
+
       {details}
 
       {/* Only claims the store can stand behind: no stock or warranty promises. */}
@@ -389,12 +397,6 @@ export function ProductCommercePanel({
           <Icon icon={Tag} size="md" aria-hidden="true" />
           <span>Precios finales en soles (PEN).</span>
         </li>
-        {whatsappHref && (
-          <li className={styles.assuranceItem}>
-            <Icon icon={MessageCircle} size="md" aria-hidden="true" />
-            <span>Delivery programado, contraentrega según cobertura y recojo gratuito.</span>
-          </li>
-        )}
       </ul>
 
       {!isProfileRequired && (

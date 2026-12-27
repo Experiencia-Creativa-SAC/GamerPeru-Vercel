@@ -96,13 +96,17 @@ export function DeliveryEditor({
     }
     startTransition(async () => {
       try {
-        const result = await saveDeliveryPolicy(mode, form.has("active"), {
-          surchargeCents,
-          agencyTransferCents,
-          cutoffs,
-          rates: rows,
-          cashOnDeliveryEnabled: local && form.has("cashOnDelivery"),
-        });
+        const result = await saveDeliveryPolicy(
+          mode,
+          mode === "URGENT" ? form.has("active") : null,
+          {
+            surchargeCents,
+            agencyTransferCents,
+            cutoffs,
+            rates: rows,
+            cashOnDeliveryEnabled: local && form.has("cashOnDelivery"),
+          }
+        );
         setMessage(result.message);
       } catch {
         setMessage("No se pudo guardar la modalidad.");
@@ -116,11 +120,14 @@ export function DeliveryEditor({
       <form action={save}>
         <fieldset disabled={pending}>
           <legend>Configuración comercial</legend>
-          <p>
-            <label>
-              <input type="checkbox" name="active" defaultChecked={active} /> Disponible en checkout
-            </label>
-          </p>
+          {mode === "URGENT" && (
+            <p>
+              <label>
+                <input type="checkbox" name="active" defaultChecked={active} /> Disponible en
+                checkout
+              </label>
+            </p>
+          )}
           {local && (
             <>
               <p>

@@ -1,3 +1,4 @@
+import type { DeliveryPresentationOption } from "@/lib/checkout/delivery-presentation";
 import type { ProductCommerceConfig } from "@/lib/catalog/product-pdp-config";
 import type { ProductMediaItem, ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 
@@ -21,6 +22,7 @@ export interface CommerceHeroProjection {
     name: string;
     slug: string;
   };
+  deliveryOptions?: DeliveryPresentationOption[];
   variants: ProductVariantDetail[];
   primaryMedia: ProductMediaItem | null;
   media: ProductMediaItem[];

@@ -16,6 +16,8 @@ import {
   modalitySchema,
 } from "./delivery";
 
+import { revalidateDeliveryPresentation } from "./delivery-presentation-reader";
+
 type SaveResult = { ok: boolean; message: string };
 const orderNumberPattern = /^GP-[0-9A-Z]{8}$/;
 
@@ -29,7 +31,7 @@ function parseSoles(value: FormDataEntryValue | null): number | undefined {
 
 export async function saveDeliveryPolicy(
   input: unknown,
-  active: boolean,
+  active: boolean | null,
   rawPolicy: unknown
 ): Promise<SaveResult> {
   const auth = await getVerifiedAuthContext();
@@ -37,7 +39,7 @@ export async function saveDeliveryPolicy(
     return { ok: false, message: "Acceso denegado." };
   const mode = modalitySchema.safeParse(input);
   const policy = deliveryPolicySchema.safeParse(rawPolicy);
-  if (!mode.success || !policy.success || typeof active !== "boolean") {
+  if (!mode.success || !policy.success || (active !== null && typeof active !== "boolean")) {
     return {
       ok: false,
       message: policy.success
@@ -48,7 +50,7 @@ export async function saveDeliveryPolicy(
   const saved = await db.transaction(async (tx) => {
     const [method] = await tx
       .update(shippingMethods)
-      .set({ checkoutPolicy: policy.data, isActive: active })
+      .set({ checkoutPolicy: policy.data, ...(active === null ? {} : { isActive: active }) })
       .where(eq(shippingMethods.code, DELIVERY_CODES[mode.data]))
       .returning({ id: shippingMethods.id });
     if (!method) return false;
@@ -63,6 +65,7 @@ export async function saveDeliveryPolicy(
     return true;
   });
   if (!saved) return { ok: false, message: "Modalidad sin configurar." };
+  revalidateDeliveryPresentation();
   revalidatePath("/admin/entregas");
   revalidatePath("/checkout");
   return { ok: true, message: "Configuración guardada." };
