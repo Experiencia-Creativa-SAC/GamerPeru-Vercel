@@ -4,6 +4,7 @@ import type { MetadataRoute } from "next";
 import { APP_CONFIG } from "@/config/app";
 import { COOKIE_POLICY } from "@/content/legal/cookies";
 import { PRIVACY_POLICY } from "@/content/legal/privacy";
+import { RETURNS_PATH } from "@/content/legal/returns";
 import { TERMS_OF_SERVICE } from "@/content/legal/terms";
 import { BUYING_GUIDES } from "@/content/guides";
 import { SOFTWARE_KIND_PAGES } from "@/content/software/kinds";
@@ -30,6 +31,7 @@ export function staticSitemapPaths(): string[] {
     ...SOFTWARE_KIND_PAGES.map((page) => `/software/${page.kind}`),
     ...BUYING_GUIDES.map((guide) => buyingGuidePath(guide.slug)),
     ...[PRIVACY_POLICY, TERMS_OF_SERVICE, COOKIE_POLICY].map((doc) => `/legal/${doc.slug}`),
+    RETURNS_PATH,
   ];
 }
 

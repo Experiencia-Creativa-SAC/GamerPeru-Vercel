@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LegalDocumentView } from "@/components/support/legal-document-view";
+import { APP_CONFIG } from "@/config/app";
 import { COOKIE_POLICY } from "@/content/legal/cookies";
 import { PRIVACY_POLICY } from "@/content/legal/privacy";
+import { RETURNS_POLICY } from "@/content/legal/returns";
 import { TERMS_OF_SERVICE } from "@/content/legal/terms";
 import type { LegalDocument } from "@/content/legal/types";
 
@@ -10,6 +12,7 @@ const DOCUMENTS: Record<string, LegalDocument> = {
   [PRIVACY_POLICY.slug]: PRIVACY_POLICY,
   [TERMS_OF_SERVICE.slug]: TERMS_OF_SERVICE,
   [COOKIE_POLICY.slug]: COOKIE_POLICY,
+  [RETURNS_POLICY.slug]: RETURNS_POLICY,
 };
 
 export const dynamicParams = false;
@@ -29,7 +32,7 @@ export async function generateMetadata({
   return {
     title: `${document.title} | Gamer Perú`,
     description: document.summary,
-    alternates: { canonical: `/legal/${document.slug}` },
+    alternates: { canonical: `https://${APP_CONFIG.canonicalHost}/legal/${document.slug}` },
   };
 }
 
@@ -37,5 +40,5 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const document = DOCUMENTS[slug];
   if (!document) notFound();
-  return <LegalDocumentView document={document} />;
+  return <LegalDocumentView document={document} animate={slug !== RETURNS_POLICY.slug} />;
 }

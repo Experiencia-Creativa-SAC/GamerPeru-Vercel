@@ -70,6 +70,11 @@
   margin: 0 0 var(--space-3);
 }
 
+.prose a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .prose ul {
   display: flex;
   flex-direction: column;

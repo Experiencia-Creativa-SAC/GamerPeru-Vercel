@@ -13,16 +13,17 @@ export interface PageHeroProps {
   meta?: string;
   /** Overline above the title; support pages leave it out, legal pages name the section. */
   eyebrow?: string;
+  animate?: boolean;
 }
 
 /**
  * Header shared by the support and legal pages: a massive left-aligned title on the page
  * surface with a quiet intro under it. Its lines settle in one after another.
  */
-export function PageHero({ title, description, meta, eyebrow }: PageHeroProps) {
+export function PageHero({ title, description, meta, eyebrow, animate = true }: PageHeroProps) {
   const reduceMotion = useReducedMotion();
   const enter = (delay: number) =>
-    reduceMotion
+    !animate || reduceMotion
       ? {}
       : {
           initial: { opacity: 0, y: 18 },
