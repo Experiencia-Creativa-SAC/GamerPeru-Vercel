@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { ANONYMOUS_CART_COOKIE_NAME_PROD } from "../../src/lib/cart/constants";
 import { assertLocalDatabaseTarget } from "../../src/lib/admin/test-target-guard";
-import { savePreferences } from "./cookie-preferences";
+import { cookieDialog, savePreferences } from "./cookie-preferences";
 
 const db = postgres(assertLocalDatabaseTarget(process.env.DATABASE_URL), { max: 1 });
 const productionOrigin = "https://gamerperu.com";
@@ -263,6 +263,12 @@ test("excludes private routes and does not count search parameters as pageviews"
   expect(await events(page)).toEqual([]);
   await page.goto(productionOrigin + "/buscar?q=" + sensitive);
   await expect.poll(async () => (await events(page)).length).toBe(1);
+  if (process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID) {
+    const notice = cookieDialog(page);
+    await notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click();
+    await expect(notice).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem("gp-clarity-consent-v1"))).toBeNull();
+  }
   await page.evaluate(() => history.pushState(history.state, "", "/buscar?q=segundo-privado"));
   await page.getByTestId("whatsapp-button").click();
   const rows = await events(page);
