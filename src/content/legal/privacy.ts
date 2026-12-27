@@ -6,7 +6,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   eyebrow: "Legal",
   title: "Política de privacidad",
   summary: `Qué datos personales trata ${COMPANY.legalName} cuando usas ${COMPANY.tradeName}, para qué los usa y cómo puedes ejercer tus derechos.`,
-  updatedAt: "2026-10-01",
+  updatedAt: "2026-12-27",
   sections: [
     {
       id: "responsable",
@@ -24,6 +24,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Datos de pedidos: productos, montos, estado del pedido y la captura del comprobante de Yape o Plin que subes para verificar tu pago.",
         "Mensajes: lo que nos envías mediante los formularios de Contacto o Distribuidores.",
         "Datos técnicos: los necesarios para que la tienda funcione y sea segura, como las cookies de sesión y carrito, y registros de errores sin datos que te identifiquen directamente.",
+        "Con tu consentimiento analítico, Google Analytics recibe identificadores de sus cookies, datos técnicos de navegación e interacciones con el catálogo y la compra. Los eventos de la tienda excluyen los datos de contacto, entrega, pagos y pedidos.",
       ],
     },
     {
@@ -35,6 +36,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Responder tus consultas y solicitudes.",
         "Mantener la seguridad de la tienda y prevenir fraudes.",
         "Cumplir obligaciones legales, tributarias y contables.",
+        "Si lo aceptas, medir visitas y entender el interés por nuestros productos y canales de compra.",
       ],
       paragraphs: ["No vendemos tus datos ni los usamos para publicidad de terceros."],
     },
@@ -44,6 +46,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [
         "Para operar la tienda usamos proveedores que tratan datos por encargo nuestro y solo para prestarnos su servicio: alojamiento y almacenamiento (Cloudflare), base de datos y autenticación (Supabase), envío de correos (Resend), monitoreo de errores (Sentry) e inicio de sesión con Google, si lo usas. Algunos de estos proveedores pueden almacenar datos fuera del Perú.",
         "También podemos compartir los datos necesarios con quien realice la entrega de tu pedido, y con autoridades cuando la ley lo exija.",
+        "Si aceptas la medición analítica, usamos Google Analytics 4. Puedes retirar el consentimiento desde «Preferencias de cookies» en el pie de página.",
       ],
     },
     {

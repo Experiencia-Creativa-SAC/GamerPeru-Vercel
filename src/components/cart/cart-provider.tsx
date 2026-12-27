@@ -2,6 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { reportObsoleteServerAction } from "@/components/action-version-recovery";
+import { trackAddToCart } from "@/lib/analytics/ga4";
+import { analyticsCartItem } from "@/lib/analytics/payload";
 import {
   addCartItemAction,
   removeCartItemAction,
@@ -183,6 +185,14 @@ export function CartProvider({ children }: CartProviderProps): React.JSX.Element
           setSnapshot(result.cart);
           setStatus("READY");
           announce("Producto añadido al carrito");
+          const added = new Set(accessoryVariantIds);
+          trackAddToCart(
+            result.cart.lines.flatMap((line) => {
+              if (line.variantId !== variantId && !added.has(line.variantId)) return [];
+              const item = analyticsCartItem(line, line.variantId === variantId ? quantity : 1);
+              return item ? [item] : [];
+            })
+          );
           return true;
         } else if (result.code === "PROFILE_REQUIRED") {
           setStatus("PROFILE_REQUIRED");

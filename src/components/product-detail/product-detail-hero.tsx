@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { MotionConfig } from "framer-motion";
+import { useAnalyticsConsent } from "@/lib/analytics/consent";
+import { trackItemView } from "@/lib/analytics/ga4";
+import { analyticsItem } from "@/lib/analytics/payload";
 import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 import type { MousePdpSpecifications } from "@/lib/catalog/mouse-pdp-specifications";
 import type { FormattedSpecRow } from "./hardware-specifications";
@@ -48,6 +51,20 @@ export function ProductDetailHero({
   );
   const mouseSpecs =
     mouseSpecifications?.variants[selectedVariant.id] ?? mouseSpecifications?.common;
+  const analyticsConsent = useAnalyticsConsent();
+
+  useEffect(() => {
+    if (analyticsConsent !== "granted") return;
+    trackItemView(
+      analyticsItem(
+        selectedVariant.sku,
+        product.name,
+        selectedVariant.title || selectedVariant.id,
+        selectedVariant.priceCents,
+        1
+      )
+    );
+  }, [analyticsConsent, product.name, selectedVariant]);
 
   const selectVariant = useCallback((variant: ProductVariantDetail) => {
     setSelectedVariant(variant);

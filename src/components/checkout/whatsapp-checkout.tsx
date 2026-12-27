@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { reportObsoleteServerAction } from "@/components/action-version-recovery";
 import Link from "@/components/app-link";
 import { publicEnv } from "@/config/public-env";
+import { useAnalyticsConsent } from "@/lib/analytics/consent";
+import { trackBeginCheckout, trackWhatsApp } from "@/lib/analytics/ga4";
+import { analyticsCheckoutItem } from "@/lib/analytics/payload";
 import {
   PERU_DEPARTMENTS,
   districtSuggestions,
@@ -154,6 +157,17 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
       ? paymentAmounts(subtotal, quote.shippingCents, selectedPayment, quote.agencyTransferCents)
       : null;
   const embedKey = publicEnv.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY;
+  const analyticsConsent = useAnalyticsConsent();
+
+  useEffect(() => {
+    if (analyticsConsent !== "granted" || placed || !config || !context.cart) return;
+    trackBeginCheckout(
+      context.cart.items.flatMap((line) => {
+        const item = analyticsCheckoutItem(line);
+        return item ? [item] : [];
+      })
+    );
+  }, [analyticsConsent, config, context.cart, placed]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -199,7 +213,10 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
       });
       if (result.success) {
         setPlaced({ orderNumber: result.orderNumber, href: result.whatsappHref });
-        if (result.whatsappHref) window.location.assign(result.whatsappHref);
+        if (result.whatsappHref) {
+          trackWhatsApp("checkout");
+          window.location.assign(result.whatsappHref);
+        }
         return;
       }
       if (
@@ -231,7 +248,7 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
             : "El pedido queda pendiente de coordinación y pago."}
         </p>
         {placed.href && (
-          <a href={placed.href} rel="noreferrer">
+          <a href={placed.href} rel="noreferrer" data-analytics-whatsapp="checkout">
             Continuar en WhatsApp
           </a>
         )}

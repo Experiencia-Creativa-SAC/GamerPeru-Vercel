@@ -5,6 +5,13 @@ import Link from "@/components/app-link";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Cookie } from "lucide-react";
 import { DomeButton } from "@/components/ui";
+import {
+  COOKIE_SETTINGS_EVENT,
+  useAnalyticsConsent,
+  writeAnalyticsConsent,
+  type AnalyticsConsent,
+} from "@/lib/analytics/consent";
+import { analyticsAvailable } from "@/lib/analytics/ga4";
 import styles from "./cookie-consent.module.css";
 
 const STORAGE_KEY = "gp-cookie-notice";
@@ -20,20 +27,29 @@ function hasAcknowledged(): boolean {
 }
 
 /**
- * Cookie notice. The store sets only strictly necessary cookies, so this informs rather than
- * asks for consent to optional tracking; acknowledging it is remembered per notice version.
+ * The existing notice becomes an explicit analytics choice when the tag is enabled.
+ * An acknowledgement of the previous notice never grants that consent.
  * It slides up into the bottom-left corner a moment after the page loads, so it never competes
  * with the first paint.
  */
 export function CookieConsent() {
   const [isVisible, setIsVisible] = useState(false);
   const reduceMotion = useReducedMotion();
+  const choice = useAnalyticsConsent();
+  const enabled = analyticsAvailable();
 
   useEffect(() => {
-    if (hasAcknowledged()) return;
+    if (enabled ? choice !== null : hasAcknowledged()) return;
     const timer = window.setTimeout(() => setIsVisible(true), SHOW_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [choice, enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const openSettings = () => setIsVisible(true);
+    window.addEventListener(COOKIE_SETTINGS_EVENT, openSettings);
+    return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, openSettings);
+  }, [enabled]);
 
   const acknowledge = () => {
     try {
@@ -41,6 +57,11 @@ export function CookieConsent() {
     } catch {
       // Without storage the notice simply shows again next visit.
     }
+    setIsVisible(false);
+  };
+
+  const saveChoice = (value: AnalyticsConsent) => {
+    writeAnalyticsConsent(value);
     setIsVisible(false);
   };
 
@@ -63,16 +84,36 @@ export function CookieConsent() {
             Cookies
           </p>
           <p className={styles.text}>
-            Usamos solo cookies necesarias para mantener tu sesión y tu carrito. No usamos cookies
-            de publicidad.
+            {enabled
+              ? "Las cookies necesarias mantienen tu sesión y tu carrito. Puedes elegir si aceptas las cookies analíticas. Las cookies publicitarias están desactivadas."
+              : "Usamos cookies necesarias para mantener tu sesión y tu carrito."}
           </p>
           <div className={styles.actions}>
             <Link href="/legal/cookies" className={styles.link}>
               Política de cookies
             </Link>
-            <DomeButton tone="dark" className={styles.accept} onClick={acknowledge}>
-              Entendido
-            </DomeButton>
+            {enabled ? (
+              <>
+                <DomeButton
+                  tone="dark"
+                  className={styles.accept}
+                  onClick={() => saveChoice("denied")}
+                >
+                  Rechazar cookies analíticas
+                </DomeButton>
+                <DomeButton
+                  tone="dark"
+                  className={styles.accept}
+                  onClick={() => saveChoice("granted")}
+                >
+                  Aceptar cookies analíticas
+                </DomeButton>
+              </>
+            ) : (
+              <DomeButton tone="dark" className={styles.accept} onClick={acknowledge}>
+                Entendido
+              </DomeButton>
+            )}
           </div>
         </m.section>
       )}
