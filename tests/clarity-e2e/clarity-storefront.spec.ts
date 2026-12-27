@@ -210,10 +210,10 @@ async function openHome(page: Page, recorded = true) {
   });
 }
 
-async function push(page: Page, path: string, newDocument = false) {
+async function push(page: Page, path: string, newDocument = false, landingPath = path) {
   await page.waitForFunction(() => (window as StoreWindow).next?.router);
   await page.evaluate((href) => (window as StoreWindow).next!.router.push(href), path);
-  await expect(page).toHaveURL(origin + path);
+  await expect(page).toHaveURL(origin + landingPath);
   await expect
     .poll(() => page.locator("html").getAttribute("data-test-document"), { message: path })
     .toBe(newDocument ? null : "original");
@@ -501,14 +501,19 @@ for (const [held, destination] of [
   ["runtime", "/checkout/recuperar#pedido=GP-" + privateMarker + "&token=" + privateMarker],
 ] as const) {
   test(
-    "a delayed " + held + " cannot start in " + destination.split("?")[0],
+    "a delayed " + held + " cannot start in " + destination.replace(/[?#].*/, ""),
     async ({ context, page }) => {
       const wire = await capture(context, held);
       try {
         await openHome(page);
         const requestPath = held === "loader" ? "/tag/zzjvfkqnx4" : new URL(sdkUrl).pathname;
         await expect.poll(() => wire.calls.some(({ path }) => path === requestPath)).toBe(true);
-        await push(page, destination, true);
+        const landingPath = destination.replace(/#.*/, "");
+        await push(page, destination, true, landingPath);
+        if (destination !== landingPath) {
+          // The recovery form consumes the fragment and removes it from the address bar.
+          await expect(page.getByRole("button", { name: "Abrir mi pedido" })).toBeVisible();
+        }
         wire.resume();
         await expect(page.locator("#gp-clarity")).toHaveCount(0);
         await page.waitForLoadState("load");
