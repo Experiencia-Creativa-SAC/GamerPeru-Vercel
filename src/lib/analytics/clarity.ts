@@ -17,7 +17,7 @@ let previousConsent: ReturnType<typeof readClarityConsent>;
 let script: HTMLScriptElement | undefined;
 
 function browser(): ClarityWindow {
-  return window as ClarityWindow;
+  return window;
 }
 
 export function clarityAvailable() {

@@ -301,7 +301,7 @@ for (const [held, destination] of [
       const wire = await capture(context, held);
       try {
         await openHome(page);
-        const requestPath = held === "loader" ? "/tag/zzjvfkqnx4" : new URL(sdkUrl!).pathname;
+        const requestPath = held === "loader" ? "/tag/zzjvfkqnx4" : new URL(sdkUrl).pathname;
         await expect.poll(() => wire.calls.some(({ path }) => path === requestPath)).toBe(true);
         await push(page, destination, true);
         wire.resume();
@@ -322,7 +322,7 @@ test("revoking while runtime is in flight discards the start queue", async ({ co
   try {
     await openHome(page);
     await expect
-      .poll(() => wire.calls.some(({ path }) => path === new URL(sdkUrl!).pathname))
+      .poll(() => wire.calls.some(({ path }) => path === new URL(sdkUrl).pathname))
       .toBe(true);
     await page.getByRole("button", { name: "Preferencias de cookies" }).click();
     await page.getByRole("button", { name: "Rechazar grabaciones" }).click();
@@ -345,7 +345,7 @@ test("a delayed runtime can finish on a public mobile SPA navigation", async ({
   try {
     await openHome(page);
     await expect
-      .poll(() => wire.calls.some(({ path }) => path === new URL(sdkUrl!).pathname))
+      .poll(() => wire.calls.some(({ path }) => path === new URL(sdkUrl).pathname))
       .toBe(true);
     await push(page, "/carrito");
     expect(wire.uploads()).toHaveLength(0);
