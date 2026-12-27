@@ -24,7 +24,19 @@ for (const width of [375, 1440]) {
     await expect(policy).toHaveCSS("opacity", "1");
     await expect(policy.getByRole("heading", { level: 2 })).toHaveCount(6);
     await expect(policy.locator("#cuando-comunicar")).toContainText(
+      /30 días calendario desde la recepción del producto, sin limitar los derechos legales del consumidor ni las garantías aplicables/
+    );
+    await expect(policy.locator("#cuando-comunicar")).toContainText(
       /7 días calendario.*recomendación y no limita ni extingue/
+    );
+    const cases = policy.locator("#casos-que-atendemos");
+    await expect(cases).toContainText(/productos abiertos o probados.*detectar un defecto/);
+    await expect(cases).toContainText("No cobramos ningún cargo por reposición.");
+    await expect(cases).toContainText(
+      /reembolsos aprobados en un máximo de 3 días calendario.*sin perjuicio de los plazos legales aplicables/
+    );
+    await expect(policy.locator("#transporte")).toContainText(
+      "Coordinamos las devoluciones mediante courier a través de nuestros canales oficiales de atención."
     );
     await expect(
       policy.getByRole("link", { name: "Canales oficiales de atención" })
