@@ -11,6 +11,8 @@ import {
   writeAnalyticsConsent,
   type AnalyticsConsent,
 } from "@/lib/analytics/consent";
+import { clarityAvailable } from "@/lib/analytics/clarity";
+import { useClarityConsent, writeClarityConsent } from "@/lib/analytics/clarity-consent";
 import { analyticsAvailable } from "@/lib/analytics/ga4";
 import styles from "./cookie-consent.module.css";
 
@@ -36,20 +38,28 @@ export function CookieConsent() {
   const [isVisible, setIsVisible] = useState(false);
   const reduceMotion = useReducedMotion();
   const choice = useAnalyticsConsent();
+  const recordingChoice = useClarityConsent();
+  const recordingEnabled = clarityAvailable();
   const enabled = analyticsAvailable();
+  const optionalEnabled = enabled || recordingEnabled;
 
   useEffect(() => {
-    if (enabled ? choice !== null : hasAcknowledged()) return;
+    if (
+      optionalEnabled
+        ? (!enabled || choice !== null) && (!recordingEnabled || recordingChoice !== null)
+        : hasAcknowledged()
+    )
+      return;
     const timer = window.setTimeout(() => setIsVisible(true), SHOW_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [choice, enabled]);
+  }, [choice, enabled, optionalEnabled, recordingChoice, recordingEnabled]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!optionalEnabled) return;
     const openSettings = () => setIsVisible(true);
     window.addEventListener(COOKIE_SETTINGS_EVENT, openSettings);
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, openSettings);
-  }, [enabled]);
+  }, [optionalEnabled]);
 
   const acknowledge = () => {
     try {
@@ -62,7 +72,12 @@ export function CookieConsent() {
 
   const saveChoice = (value: AnalyticsConsent) => {
     writeAnalyticsConsent(value);
-    setIsVisible(false);
+    if (!recordingEnabled || recordingChoice !== null) setIsVisible(false);
+  };
+
+  const saveRecording = (value: AnalyticsConsent) => {
+    writeClarityConsent(value);
+    if (!enabled || choice !== null) setIsVisible(false);
   };
 
   return (
@@ -84,7 +99,7 @@ export function CookieConsent() {
             Cookies
           </p>
           <p className={styles.text}>
-            {enabled
+            {optionalEnabled
               ? "Las cookies necesarias mantienen tu sesión y tu carrito. Puedes elegir si aceptas las cookies analíticas. Las cookies publicitarias están desactivadas."
               : "Usamos cookies necesarias para mantener tu sesión y tu carrito."}
           </p>
@@ -109,12 +124,37 @@ export function CookieConsent() {
                   Aceptar cookies analíticas
                 </DomeButton>
               </>
-            ) : (
+            ) : null}
+            {!optionalEnabled && (
               <DomeButton tone="dark" className={styles.accept} onClick={acknowledge}>
                 Entendido
               </DomeButton>
             )}
           </div>
+          {recordingEnabled && (
+            <>
+              <p className={styles.text}>
+                Las grabaciones de Microsoft Clarity ayudan a entender cómo navegas en las páginas
+                públicas. Son opcionales y tienen un consentimiento independiente.
+              </p>
+              <div className={styles.actions}>
+                <DomeButton
+                  tone="dark"
+                  className={styles.accept}
+                  onClick={() => saveRecording("denied")}
+                >
+                  Rechazar grabaciones
+                </DomeButton>
+                <DomeButton
+                  tone="dark"
+                  className={styles.accept}
+                  onClick={() => saveRecording("granted")}
+                >
+                  Aceptar grabaciones
+                </DomeButton>
+              </div>
+            </>
+          )}
         </m.section>
       )}
     </AnimatePresence>

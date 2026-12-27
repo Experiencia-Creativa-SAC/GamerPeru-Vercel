@@ -124,6 +124,7 @@ export function SearchDrawer({ isOpen, onClose, suggestions = [] }: SearchDrawer
       onCancel={handleCancel}
       onKeyDown={handleKeyDown}
       aria-label="Búsqueda de productos"
+      data-clarity-mask="true"
       data-testid="search-drawer"
     >
       <AnimatePresence onExitComplete={handleExitComplete}>

@@ -2,13 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 import { COOKIE_SETTINGS_EVENT } from "@/lib/analytics/consent";
+import { clarityAvailable } from "@/lib/analytics/clarity";
 import { analyticsAvailable } from "@/lib/analytics/ga4";
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
+const optionalCookiesAvailable = () => analyticsAvailable() || clarityAvailable();
 
 export function CookiePreferencesButton({ className }: { className?: string }) {
-  const available = useSyncExternalStore(subscribe, analyticsAvailable, serverSnapshot);
+  const available = useSyncExternalStore(subscribe, optionalCookiesAvailable, serverSnapshot);
   if (!available) return null;
   return (
     <li>

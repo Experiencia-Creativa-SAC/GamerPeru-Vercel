@@ -3,6 +3,7 @@ import { assertLocalDatabaseTarget } from "./src/lib/admin/test-target-guard";
 
 export default defineConfig({
   testDir: "./tests/clarity-e2e",
+  testMatch: "clarity-storefront.spec.ts",
   workers: 1,
   use: { browserName: "chromium" },
   webServer: {
