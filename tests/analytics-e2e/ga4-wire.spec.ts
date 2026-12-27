@@ -375,7 +375,9 @@ for (const destination of privateCases) {
         tid: id,
       });
       expect(wire.hits.at(-1)?.dr ?? "").toBe("");
-      expect(wire.diagnostics.some((d) => d.path === "/td")).toBe(true);
+      await expect
+        .poll(() => wire.diagnostics.some((d) => d.path === "/td"), { timeout: 10000 })
+        .toBe(true);
       expect(wire.hits.every((hit) => hit.en === "page_view")).toBe(true);
       await info.attach("private-document-evidence", {
         body: JSON.stringify({
