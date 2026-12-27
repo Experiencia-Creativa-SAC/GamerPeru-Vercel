@@ -149,7 +149,7 @@ describe("GP-015 AUTH9-A — Account Logout & Session Lifecycle Suite", () => {
       status: "UNAUTHENTICATED",
     });
 
-    const { default: CuentaPage } = await import("@/app/(storefront)/cuenta/page");
+    const { default: CuentaPage } = await import("@/app/(private-storefront)/cuenta/page");
 
     try {
       await CuentaPage();
@@ -178,7 +178,7 @@ describe("GP-015 AUTH9-A — Account Logout & Session Lifecycle Suite", () => {
       },
     });
 
-    const { default: CuentaPage } = await import("@/app/(storefront)/cuenta/page");
+    const { default: CuentaPage } = await import("@/app/(private-storefront)/cuenta/page");
     const jsx = await CuentaPage();
 
     expect(mockGetCurrentCustomerProfile).toHaveBeenCalledTimes(1);

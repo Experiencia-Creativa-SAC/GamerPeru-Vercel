@@ -21,7 +21,7 @@ import {
 import DireccionesPage, {
   metadata as direccionesMetadata,
   dynamic as direccionesDynamic,
-} from "@/app/(storefront)/cuenta/direcciones/page";
+} from "@/app/(private-storefront)/cuenta/direcciones/page";
 import { AddressErrorState } from "@/components/account/address-error-state";
 import { AddressForm } from "@/components/account/address-form";
 import * as addressesModule from "@/lib/account/addresses";
@@ -659,7 +659,7 @@ describe("GP-016 ACCT5 — Customer Address Book Suite", () => {
 
     it("40. /cuenta overview has an active link to /cuenta/direcciones", () => {
       const overviewSource = readFileSync(
-        resolve(process.cwd(), "src/app/(storefront)/cuenta/page.tsx"),
+        resolve(process.cwd(), "src/app/(private-storefront)/cuenta/page.tsx"),
         "utf8"
       );
       expect(overviewSource).toContain('href: "/cuenta/direcciones"');

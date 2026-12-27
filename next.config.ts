@@ -68,6 +68,7 @@ if (isCloudflareBuild) {
 }
 
 const nextConfig: NextConfig = {
+  experimental: { globalNotFound: true },
   pageExtensions: isCloudflareBuild
     ? ["tsx", "ts", "jsx", "js"]
     : ["tsx", "ts", "jsx", "js", "node.ts"],
@@ -133,6 +134,16 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      ...[
+        "/checkout/confirmacion/:path*",
+        "/checkout/recuperar/:path*",
+        "/cuenta/:path*",
+        "/auth/:path*",
+        "/admin/:path*",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
     ];
   },
 };
