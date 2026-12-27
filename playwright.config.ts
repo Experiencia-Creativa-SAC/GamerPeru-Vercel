@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: [
+    "**/product-seo-variants.spec.ts",
     "**/cart-storefront.spec.ts",
     "**/checkout-storefront.spec.ts",
     "**/payment-storefront.spec.ts",

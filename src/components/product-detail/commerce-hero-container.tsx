@@ -32,6 +32,7 @@ export function CommerceHeroContainer({
   return (
     <div className={styles.container}>
       <ProductDetailHero
+        key={projection.selectedVariantId ?? projection.product.id}
         projection={projection}
         specHighlights={specHighlights}
         mouseSpecifications={mouseSpecifications}

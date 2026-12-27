@@ -24,6 +24,7 @@ export interface CommerceHeroProjection {
   };
   deliveryOptions?: DeliveryPresentationOption[];
   variants: ProductVariantDetail[];
+  selectedVariantId?: string;
   primaryMedia: ProductMediaItem | null;
   media: ProductMediaItem[];
 }
