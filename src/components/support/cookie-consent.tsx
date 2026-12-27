@@ -161,6 +161,12 @@ export function CookieConsent() {
       className={styles.window}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();

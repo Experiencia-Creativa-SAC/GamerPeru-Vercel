@@ -358,7 +358,7 @@ for (const width of [1440, 360]) {
 }
 
 for (const dismissal of ["button", "Escape"] as const) {
-  test(`dismissal by ${dismissal} keeps both optional services undecided`, async ({
+  test(`dismissal by ${dismissal} after cancelling personalization keeps consent unchanged`, async ({
     context,
     page,
   }) => {
@@ -366,11 +366,26 @@ for (const dismissal of ["button", "Escape"] as const) {
     await openHome(page, false);
     const notice = cookieDialog(page);
     await expect(notice).toBeVisible();
-    if (dismissal === "button") {
-      await notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click();
-    } else {
-      await page.keyboard.press("Escape");
+    const personalize = notice.getByRole("button", { name: "Personalizar preferencias" });
+    const analytics = notice.getByRole("checkbox", { name: preferenceLabels.analytics });
+    const recording = notice.getByRole("checkbox", { name: preferenceLabels.recording });
+    const dismiss = () =>
+      dismissal === "button"
+        ? notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click()
+        : page.keyboard.press("Escape");
+
+    await personalize.click();
+    await analytics.check();
+    await recording.check();
+    await notice.getByRole("button", { name: "Cancelar" }).click();
+    await expect(personalize).toBeFocused();
+    await expect(notice).toHaveAccessibleName("Tu privacidad es importante");
+    if (dismissal === "Escape") {
+      // Match the edge failure: Escape reaches the focused dialog without a native cancel event.
+      await notice.evaluate((element) => element.setAttribute("closedby", "none"));
+      await expect(notice).toHaveJSProperty("closedBy", "none");
     }
+    await dismiss();
     await expect(notice).toBeHidden();
     await push(page, "/carrito");
     await page.reload();
@@ -378,12 +393,8 @@ for (const dismissal of ["button", "Escape"] as const) {
     await expect(preferences).toBeVisible();
     await expect(notice).toBeHidden();
     await preferences.click();
-    await expect(
-      notice.getByRole("checkbox", { name: preferenceLabels.analytics })
-    ).not.toBeChecked();
-    await expect(
-      notice.getByRole("checkbox", { name: preferenceLabels.recording })
-    ).not.toBeChecked();
+    await expect(analytics).not.toBeChecked();
+    await expect(recording).not.toBeChecked();
     await notice.getByRole("button", { name: "Cancelar" }).click();
     await expect(preferences).toBeFocused();
     expect(
@@ -394,6 +405,22 @@ for (const dismissal of ["button", "Escape"] as const) {
     ).toEqual([null, null]);
     expect(wire.calls).toHaveLength(0);
     expect(wire.gaScripts).toHaveLength(0);
+
+    await preferences.click();
+    await savePreferences(page, { analytics: true, recording: false });
+    await expect.poll(() => wire.google).toEqual(["page_view"]);
+    await preferences.click();
+    await analytics.uncheck();
+    await recording.check();
+    await dismiss();
+    await expect(notice).toBeHidden();
+    await expect(preferences).toBeFocused();
+    await preferences.click();
+    await expect(analytics).toBeChecked();
+    await expect(recording).not.toBeChecked();
+    expect(wire.gaScripts).toHaveLength(1);
+    expect(wire.calls).toHaveLength(0);
+    await wire.assertSafe();
   });
 }
 
