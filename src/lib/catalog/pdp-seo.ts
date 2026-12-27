@@ -148,6 +148,23 @@ const variantDimensions = {
   pattern: ["pattern", "patrón"],
 } as const;
 
+const revisionAttributes = new Set([
+  "version",
+  "versión",
+  "revision",
+  "revisión",
+  "model",
+  "modelo",
+]);
+
+function variantRevisionKey(variant: ProductVariantDetail): string {
+  const values = Object.entries(variant.attributes)
+    .filter(([key]) => revisionAttributes.has(key.trim().toLowerCase()))
+    .map(([, value]) => String(value).trim().toLowerCase())
+    .filter(Boolean);
+  return JSON.stringify([...new Set(values)].sort());
+}
+
 function getVariantDimensions(variant: ProductVariantDetail): Record<string, string> {
   const attributes = Object.entries(variant.attributes);
   return Object.fromEntries(
@@ -233,6 +250,8 @@ export function buildProductStructuredData(
   const canGroup =
     variants.length > 1 &&
     axes.length > 0 &&
+    // An axis like color must not hide known differences between catalog revisions.
+    new Set(variants.map(variantRevisionKey)).size === 1 &&
     new Set(variationKeys).size === variants.length &&
     new Set(members.map(({ slug }) => slug)).size === variants.length &&
     new Set(variants.map(({ sku }) => sku.trim().toLowerCase())).size === variants.length &&

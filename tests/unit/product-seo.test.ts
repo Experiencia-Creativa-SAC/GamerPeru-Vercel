@@ -471,6 +471,22 @@ describe("GP-014 DB3D — Product SEO & Structured Data Suite", () => {
       expect(graph[0]).not.toHaveProperty("hasVariant");
     });
 
+    it.each([
+      ["Pro+", "Ultra+", "Product"],
+      ["Ultra+", "Ultra+", "ProductGroup"],
+    ])("uses the correct schema for revisions %s and %s", (first, second, expected) => {
+      const product = createMockProduct();
+      product.variants[0]!.attributes.version = first;
+      product.variants[1]!.attributes.version = second;
+      const graph = buildProductStructuredData(product, undefined, product.variants[1])?.[
+        "@graph"
+      ] as Record<string, unknown>[];
+      expect(graph[0]?.["@type"]).toBe(expected);
+      if (expected === "Product") {
+        expect(graph[0]).toMatchObject({ sku: "MPM-WHT", offers: { price: "129.90" } });
+      }
+    });
+
     it("uses a canonical offer for a single SKU and does not invent unknown stock", () => {
       const product = createMockProduct();
       product.variants = product.variants.slice(0, 1);
