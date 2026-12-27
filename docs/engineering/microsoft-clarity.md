@@ -14,7 +14,7 @@ PR #23. Base `8b60794`. Proyecto `zzjvfkqnx4`.
 
 ## Aviso unificado y contenido público
 
-El aviso permite aceptar ambas mediciones, rechazarlas o personalizarlas. Se conservan las preferencias independientes guardadas en el navegador. Aceptar GA4 anteriormente no concede permiso para Clarity. «Preferencias de cookies» permite cambiar ambas opciones desde el pie de página. Las cookies necesarias permanecen activas.
+El aviso se abre al cargar la tienda cuando queda una medición por decidir. La ventana permite aceptar ambas mediciones, rechazarlas o personalizarlas. Cerrar con el botón o con Escape oculta el aviso en la pestaña durante la sesión sin registrar una decisión. Se conservan las preferencias independientes guardadas en el navegador. Aceptar GA4 anteriormente no concede permiso para Clarity. «Preferencias de cookies» permite cambiar ambas opciones desde el pie de página. Las cookies necesarias permanecen activas.
 
 Se conserva la máscara del documento. Los atributos `data-clarity-unmask="true"` se reservan para nodos hoja en tarjetas y fichas de producto. Se pueden ver nombres, marcas, precios, atributos técnicos, fotos de catálogo con claves públicas reconocidas y etiquetas de botones comerciales. El contenido de reseñas, formularios, cuentas y mensajes conserva la máscara o la exclusión de ruta correspondiente.
 

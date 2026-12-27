@@ -1,10 +1,15 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "@/components/app-link";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { Cookie } from "lucide-react";
-import { DomeButton } from "@/components/ui";
+import { Cookie, X } from "lucide-react";
 import {
   COOKIE_SETTINGS_EVENT,
   useAnalyticsConsent,
@@ -15,13 +20,14 @@ import { useClarityConsent, writeClarityConsent } from "@/lib/analytics/clarity-
 import { analyticsAvailable } from "@/lib/analytics/ga4";
 import styles from "./cookie-consent.module.css";
 
-const STORAGE_KEY = "gp-cookie-notice";
-const NOTICE_VERSION = "2026-10-01";
-const SHOW_AFTER_MS = 2500;
+const DISMISSAL_KEY = "gp-cookie-notice-dismissed";
+const subscribe = () => () => {};
+const browserSnapshot = () => true;
+const serverSnapshot = () => false;
 
-function hasAcknowledged() {
+function wasDismissed() {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === NOTICE_VERSION;
+    return window.sessionStorage.getItem(DISMISSAL_KEY) === "1";
   } catch {
     return false;
   }
@@ -61,78 +67,80 @@ function Preference({
 }
 
 export function CookieConsent() {
-  const [panel, setPanel] = useState<"notice" | "preferences" | null>(null);
+  const [view, setView] = useState<"auto" | "closed" | "notice" | "preferences">("auto");
   const [allowAnalytics, setAllowAnalytics] = useState(false);
   const [allowRecording, setAllowRecording] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const ready = useSyncExternalStore(subscribe, browserSnapshot, serverSnapshot);
   const choice = useAnalyticsConsent();
   const recordingChoice = useClarityConsent();
-  const enabled = analyticsAvailable();
-  const recordingEnabled = clarityAvailable();
+  const enabled = ready && analyticsAvailable();
+  const recordingEnabled = ready && clarityAvailable();
   const optionalEnabled = enabled || recordingEnabled;
+  const undecided = (enabled && choice === null) || (recordingEnabled && recordingChoice === null);
+  const panel = view === "auto" ? (undecided && !wasDismissed() ? "notice" : "closed") : view;
   const optionalDescription =
     enabled && recordingEnabled
-      ? "Puedes aceptar la analítica web de Google Analytics y las grabaciones de Microsoft Clarity."
+      ? "Utilizamos cookies necesarias y herramientas de análisis, incluidas grabaciones de navegación, para mejorar tu experiencia en GamerPerú."
       : enabled
-        ? "Puedes aceptar la analítica web de Google Analytics."
-        : "Puedes aceptar las grabaciones de Microsoft Clarity.";
+        ? "Utilizamos cookies necesarias y herramientas de análisis para mejorar tu experiencia en GamerPerú."
+        : "Utilizamos cookies necesarias y grabaciones de navegación para mejorar tu experiencia en GamerPerú.";
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const personalize = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (
-      optionalEnabled
-        ? (!enabled || choice !== null) && (!recordingEnabled || recordingChoice !== null)
-        : hasAcknowledged()
-    )
-      return;
-    const timer = window.setTimeout(
-      () => setPanel((current) => current ?? "notice"),
-      SHOW_AFTER_MS
-    );
-    return () => window.clearTimeout(timer);
-  }, [choice, enabled, optionalEnabled, recordingChoice, recordingEnabled]);
+  const returningToNotice = useRef(false);
 
   useEffect(() => {
     if (!optionalEnabled) return;
     const openSettings = () => {
       opener.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
       setAllowAnalytics(choice === "granted");
       setAllowRecording(recordingChoice === "granted");
-      setPanel("preferences");
+      setView("preferences");
     };
     window.addEventListener(COOKIE_SETTINGS_EVENT, openSettings);
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, openSettings);
   }, [choice, optionalEnabled, recordingChoice]);
 
-  useEffect(() => {
-    if (panel === "preferences") heading.current?.focus();
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (panel === "closed") {
+      if (element.open) element.close();
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+      opener.current = null;
+      return;
+    }
+    if (!element.open) element.showModal();
+    (returningToNotice.current ? personalize.current : heading.current)?.focus({
+      preventScroll: true,
+    });
+    returningToNotice.current = false;
   }, [panel]);
 
   function close() {
-    setPanel(null);
-    opener.current?.focus({ preventScroll: true });
-    opener.current = null;
+    setView("closed");
+  }
+
+  function dismiss() {
+    try {
+      window.sessionStorage.setItem(DISMISSAL_KEY, "1");
+    } catch {
+      // The current document can still close if browser storage is unavailable.
+    }
+    close();
   }
 
   function cancelPreferences() {
     if (opener.current) {
       close();
     } else {
-      setPanel("notice");
-      requestAnimationFrame(() => personalize.current?.focus());
+      returningToNotice.current = true;
+      setView("notice");
     }
-  }
-
-  function acknowledge() {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, NOTICE_VERSION);
-    } catch {
-      // Without storage the notice shows again on the next visit.
-    }
-    close();
   }
 
   function save(analytics: boolean, recording: boolean) {
@@ -148,25 +156,41 @@ export function CookieConsent() {
   }
 
   return (
-    <AnimatePresence>
-      {panel && (
-        <m.section
-          className={styles.banner}
-          aria-label="Aviso de cookies"
-          initial={reduceMotion ? { opacity: 0 } : { y: 100, opacity: 0 }}
-          animate={reduceMotion ? { opacity: 1 } : { y: 0, opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { y: 100, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 260, damping: 30 }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && panel === "preferences") cancelPreferences();
-          }}
-        >
-          <h2 className={styles.head} ref={heading} tabIndex={-1}>
+    <dialog
+      ref={dialog}
+      className={styles.window}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+    >
+      {panel !== "closed" && (
+        <div className={styles.content}>
+          <div className={styles.header}>
             <span className={styles.icon} aria-hidden="true">
-              <Cookie size={18} />
+              <Cookie size={22} />
             </span>
-            {panel === "preferences" ? "Preferencias de cookies" : "Cookies"}
-          </h2>
+            <button
+              type="button"
+              className={styles.close}
+              aria-label="Cerrar aviso de cookies"
+              onClick={dismiss}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <div className={styles.intro}>
+            <h2 className={styles.title} ref={heading} id={titleId} tabIndex={-1}>
+              {panel === "preferences" ? "Preferencias de cookies" : "Tu privacidad es importante"}
+            </h2>
+            <p className={styles.text} id={descriptionId}>
+              {panel === "preferences"
+                ? "Elige qué herramientas opcionales quieres activar. La publicidad está desactivada."
+                : optionalDescription}
+            </p>
+          </div>
           {panel === "preferences" ? (
             <form
               className={styles.preferences}
@@ -196,67 +220,44 @@ export function CookieConsent() {
                   onChange={setAllowRecording}
                 />
               )}
-              <p className={styles.text}>La publicidad está desactivada.</p>
               <div className={styles.actions}>
-                <DomeButton tone="dark" className={styles.choice} onClick={cancelPreferences}>
+                <button type="button" className={styles.choice} onClick={cancelPreferences}>
                   Cancelar
-                </DomeButton>
-                <DomeButton tone="dark" className={styles.choice} type="submit">
+                </button>
+                <button type="submit" className={styles.choice}>
                   Guardar preferencias
-                </DomeButton>
+                </button>
               </div>
             </form>
           ) : (
             <>
-              <p className={styles.text}>
-                Las cookies necesarias mantienen tu sesión y tu carrito.
-                {optionalEnabled && ` ${optionalDescription} La publicidad está desactivada.`}
-              </p>
               <div className={styles.actions}>
-                {optionalEnabled ? (
-                  <>
-                    <DomeButton
-                      tone="dark"
-                      className={styles.choice}
-                      onClick={() => save(true, true)}
-                    >
-                      Aceptar todas
-                    </DomeButton>
-                    <DomeButton
-                      tone="dark"
-                      className={styles.choice}
-                      onClick={() => save(false, false)}
-                    >
-                      Rechazar opcionales
-                    </DomeButton>
-                  </>
-                ) : (
-                  <DomeButton tone="dark" className={styles.choice} onClick={acknowledge}>
-                    Entendido
-                  </DomeButton>
-                )}
+                <button type="button" className={styles.choice} onClick={() => save(true, true)}>
+                  Aceptar todas
+                </button>
+                <button type="button" className={styles.choice} onClick={() => save(false, false)}>
+                  Rechazar opcionales
+                </button>
               </div>
-              {optionalEnabled && (
-                <DomeButton
-                  ref={personalize}
-                  tone="dark"
-                  className={styles.choice}
-                  onClick={() => {
-                    setAllowAnalytics(choice === "granted");
-                    setAllowRecording(recordingChoice === "granted");
-                    setPanel("preferences");
-                  }}
-                >
-                  Personalizar preferencias
-                </DomeButton>
-              )}
+              <button
+                ref={personalize}
+                type="button"
+                className={styles.personalize}
+                onClick={() => {
+                  setAllowAnalytics(choice === "granted");
+                  setAllowRecording(recordingChoice === "granted");
+                  setView("preferences");
+                }}
+              >
+                Personalizar preferencias
+              </button>
             </>
           )}
-          <Link href="/legal/cookies" className={styles.link}>
+          <Link href="/legal/cookies" className={styles.link} onClick={dismiss}>
             Política de cookies
           </Link>
-        </m.section>
+        </div>
       )}
-    </AnimatePresence>
+    </dialog>
   );
 }

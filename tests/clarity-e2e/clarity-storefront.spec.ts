@@ -5,7 +5,11 @@ import { gunzipSync, inflateSync } from "node:zlib";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { assertLocalDatabaseTarget } from "../../src/lib/admin/test-target-guard";
-import { preferenceLabels, savePreferences } from "../analytics-e2e/cookie-preferences";
+import {
+  cookieDialog,
+  preferenceLabels,
+  savePreferences,
+} from "../analytics-e2e/cookie-preferences";
 import {
   loopbackPort,
   startLoopbackOrigin,
@@ -246,7 +250,7 @@ test("independent consent, advertising denied, revocation and GA4 coexistence", 
   await savePreferences(page, { analytics: true });
   await expect.poll(() => wire.google).toContain("page_view");
   expect(wire.calls).toEqual([]);
-  await expect(page.getByRole("region", { name: "Aviso de cookies" })).toBeHidden();
+  await expect(cookieDialog(page)).toBeHidden();
   expect(wire.calls).toEqual([]);
   await page.getByRole("button", { name: "Preferencias de cookies" }).click();
   await savePreferences(page, { recording: true });
@@ -276,13 +280,39 @@ for (const width of [1440, 360]) {
     page,
   }, info) => {
     await page.setViewportSize({ width, height: width === 360 ? 640 : 900 });
+    if (width === 360) {
+      await page.addInitScript(() => {
+        const original = window.matchMedia.bind(window);
+        window.matchMedia = (query) => {
+          const result = original(query);
+          if (query === "(display-mode: standalone)")
+            Object.defineProperty(result, "matches", { value: true });
+          return result;
+        };
+      });
+    }
     const wire = await capture(context);
     await openHome(page, false);
-    const notice = page.getByRole("region", { name: "Aviso de cookies" });
+    const notice = cookieDialog(page);
     const accept = notice.getByRole("button", { name: "Aceptar todas" });
     const reject = notice.getByRole("button", { name: "Rechazar opcionales" });
     await expect(accept).toBeVisible();
     await expect(reject).toBeVisible();
+    await expect(notice).toHaveAccessibleName("Tu privacidad es importante");
+    await expect(notice).toHaveAccessibleDescription(
+      "Utilizamos cookies necesarias y herramientas de análisis, incluidas grabaciones de navegación, para mejorar tu experiencia en GamerPerú."
+    );
+    await expect(notice.getByRole("heading")).toBeFocused();
+    expect(await notice.evaluate((element) => element.matches(":modal"))).toBe(true);
+    const bounds = await notice.boundingBox();
+    expect(bounds?.width).toBe(width === 360 ? 328 : 560);
+    expect((bounds?.x ?? 0) * 2 + (bounds?.width ?? 0)).toBeCloseTo(width, 0);
+    expect((bounds?.y ?? 0) * 2 + (bounds?.height ?? 0)).toBeCloseTo(width === 360 ? 640 : 900, 0);
+    if (width === 360) {
+      expect(await page.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(
+        true
+      );
+    }
     expect(await accept.getAttribute("class")).toBe(await reject.getAttribute("class"));
     const acceptBounds = await accept.boundingBox();
     const rejectBounds = await reject.boundingBox();
@@ -291,10 +321,10 @@ for (const width of [1440, 360]) {
     expect(acceptBounds?.height).toBe(rejectBounds?.height);
     expect(wire.calls).toHaveLength(0);
     expect(wire.gaScripts).toHaveLength(0);
-    await notice.screenshot({ path: info.outputPath("aviso.png"), animations: "disabled" });
+    await page.screenshot({ path: info.outputPath("aviso.png"), animations: "disabled" });
     await notice.getByRole("button", { name: "Personalizar preferencias" }).press("Enter");
     await expect(notice.getByRole("heading")).toBeFocused();
-    await notice.screenshot({ path: info.outputPath("preferencias.png"), animations: "disabled" });
+    await page.screenshot({ path: info.outputPath("preferencias.png"), animations: "disabled" });
     await notice.getByRole("button", { name: "Cancelar" }).click();
     await expect(notice.getByRole("button", { name: "Personalizar preferencias" })).toBeFocused();
     await reject.click();
@@ -326,6 +356,56 @@ for (const width of [1440, 360]) {
     await wire.assertSafe();
   });
 }
+
+for (const dismissal of ["button", "Escape"] as const) {
+  test(`dismissal by ${dismissal} keeps both optional services undecided`, async ({
+    context,
+    page,
+  }) => {
+    const wire = await capture(context);
+    await openHome(page, false);
+    const notice = cookieDialog(page);
+    await expect(notice).toBeVisible();
+    if (dismissal === "button") {
+      await notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await expect(notice).toBeHidden();
+    await push(page, "/carrito");
+    await page.reload();
+    const preferences = page.getByRole("button", { name: "Preferencias de cookies" });
+    await expect(preferences).toBeVisible();
+    await expect(notice).toBeHidden();
+    await preferences.click();
+    await expect(
+      notice.getByRole("checkbox", { name: preferenceLabels.analytics })
+    ).not.toBeChecked();
+    await expect(
+      notice.getByRole("checkbox", { name: preferenceLabels.recording })
+    ).not.toBeChecked();
+    await notice.getByRole("button", { name: "Cancelar" }).click();
+    await expect(preferences).toBeFocused();
+    expect(
+      await page.evaluate(() => [
+        localStorage.getItem("gp-analytics-consent-v1"),
+        localStorage.getItem("gp-clarity-consent-v1"),
+      ])
+    ).toEqual([null, null]);
+    expect(wire.calls).toHaveLength(0);
+    expect(wire.gaScripts).toHaveLength(0);
+  });
+}
+
+test("the public product and its SEO metadata remain in the initial HTML", async ({ request }) => {
+  const response = await request.get("http://localhost:3419/productos/mouse-cart-e2e");
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  expect(html).toMatch(/<h1[^>]*>Mouse Cart E2E<\/h1>/);
+  expect(html).toContain('rel="canonical" href="https://gamerperu.com/productos/mouse-cart-e2e"');
+  expect(html).toContain('type="application/ld+json"');
+  expect(html).not.toMatch(/<dialog\b[^>]*\sopen(?:\s|=|>)/);
+});
 
 test("old GA4 consent does not grant recordings and the official replay reveals only marked public leaves", async ({
   context,

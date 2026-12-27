@@ -6,11 +6,17 @@ export const preferenceLabels = {
   recording: "Grabaciones y mapas de calor (Clarity)",
 };
 
+export function cookieDialog(page: Page) {
+  return page.getByRole("dialog", {
+    name: /^(Tu privacidad es importante|Preferencias de cookies)$/,
+  });
+}
+
 export async function savePreferences(
   page: Page,
   choices: { analytics?: boolean; recording?: boolean }
 ) {
-  const notice = page.getByRole("region", { name: "Aviso de cookies" });
+  const notice = cookieDialog(page);
   if (choices.analytics !== undefined)
     await notice
       .getByRole("checkbox", { name: preferenceLabels.analytics })
