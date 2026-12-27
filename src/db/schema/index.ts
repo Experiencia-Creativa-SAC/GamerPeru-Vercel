@@ -11,6 +11,7 @@ export * from "./catalog/brands";
 export * from "./catalog/categories";
 export * from "./catalog/products";
 export * from "./catalog/product-variants";
+export * from "./catalog/product-variant-merchant-details";
 export * from "./catalog/category-specification-schemas";
 export * from "./catalog/product-specifications";
 export * from "./catalog/product-media";

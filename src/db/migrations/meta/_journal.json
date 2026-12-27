@@ -218,6 +218,13 @@
       "when": 1797621660623,
       "tag": "0030_media_library_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798401834615,
+      "tag": "0031_google_merchant_variant_details",
+      "breakpoints": true
     }
   ]
 }

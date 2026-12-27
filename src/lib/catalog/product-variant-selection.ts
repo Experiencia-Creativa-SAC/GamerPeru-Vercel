@@ -27,7 +27,10 @@ export function findProductVariant(
 }
 
 /** Same path with the variant's parameter set, keeping any other query and the hash. */
-export function buildVariantHref(currentHref: string, variant: ProductVariantDetail): string {
+export function buildVariantHref(
+  currentHref: string,
+  variant: Pick<ProductVariantDetail, "title">
+): string {
   const url = new URL(currentHref);
   url.searchParams.set(VARIANT_URL_PARAM, variantUrlSlug(variant));
   return `${url.pathname}${url.search}${url.hash}`;

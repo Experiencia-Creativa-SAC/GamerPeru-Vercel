@@ -1,5 +1,9 @@
 import type { ProductMediaItem } from "./product-detail-types";
 
+type GalleryItem = Pick<ProductMediaItem, "variantId" | "mediaAssetId" | "displayOrder"> & {
+  asset: Pick<ProductMediaItem["asset"], "mimeType">;
+};
+
 export type GalleryMediaType = "image" | "video" | "unsupported";
 
 /**
@@ -34,13 +38,13 @@ export function isSupportedGalleryMime(mimeType: string | null | undefined): boo
  * 4. Deduplicate deterministically by `mediaAssetId`.
  * 5. Sort deterministically by `displayOrder ASC`.
  */
-export function buildEligibleGallery(
-  media: ProductMediaItem[],
-  primaryMedia: ProductMediaItem | null,
+export function buildEligibleGallery<Item extends GalleryItem>(
+  media: readonly Item[],
+  primaryMedia: Item | null,
   selectedVariantId: string
-): ProductMediaItem[] {
+): Item[] {
   const seenAssetIds = new Set<string>();
-  const items: ProductMediaItem[] = [];
+  const items: Item[] = [];
 
   // 1. Safe primaryMedia check
   const isPrimarySafe =
@@ -78,8 +82,8 @@ export function buildEligibleGallery(
  * 4. Fallback index (-1 or 0)
  */
 export function resolveDefaultFocusedIndex(
-  gallery: ProductMediaItem[],
-  primaryMedia: ProductMediaItem | null,
+  gallery: readonly GalleryItem[],
+  primaryMedia: GalleryItem | null,
   selectedVariantId: string,
   preferredMediaAssetId?: string | null
 ): number {

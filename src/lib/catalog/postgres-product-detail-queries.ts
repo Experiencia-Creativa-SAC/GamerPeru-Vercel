@@ -14,6 +14,12 @@ import {
   productVariants,
 } from "@/db/schema";
 
+// Qualify the outer id: without its table, it would resolve to inventory_items.id.
+export const sellableVariantUnits = sql<number>`(
+  SELECT COALESCE(SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated), 0)
+  FROM inventory_items ii WHERE ii.variant_id = "product_variants"."id"
+)`.mapWith(Number);
+
 /**
  * Query 1: Published Product base record by slug.
  * Joins brands and categories to guarantee all 3 are in PUBLISHED status.
@@ -72,12 +78,7 @@ export function buildActiveProductVariantsByProductIdQuery(productId: string) {
       displayOrder: productVariants.displayOrder,
       status: productVariants.status,
       attributes: productVariants.attributes,
-      // Qualified by hand: in a single-table select Drizzle renders ${productVariants.id} as a bare
-      // "id", which inside this subquery would resolve to inventory_items.id.
-      availableUnits: sql<number>`(
-        SELECT COALESCE(SUM(ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated), 0)
-        FROM inventory_items ii WHERE ii.variant_id = "product_variants"."id"
-      )`.mapWith(Number),
+      availableUnits: sellableVariantUnits,
     })
     .from(productVariants)
     .where(and(eq(productVariants.productId, productId), eq(productVariants.status, "ACTIVE")))

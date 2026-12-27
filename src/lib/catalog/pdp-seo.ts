@@ -22,7 +22,9 @@ export function normalizeSeoText(text: string, maxLength = 160): string {
   return collapsed.slice(0, maxLength).trimEnd();
 }
 
-function resolveVisibleProductDescription(product: ProductDetailEntity): string | undefined {
+export function resolveVisibleProductDescription(
+  product: Pick<ProductDetailEntity, "description" | "subtitle">
+): string | undefined {
   const description = product.description?.trim();
   if (description) {
     return description;
@@ -157,7 +159,7 @@ const revisionAttributes = new Set([
   "modelo",
 ]);
 
-function variantRevisionKey(variant: ProductVariantDetail): string {
+export function variantRevisionKey(variant: Pick<ProductVariantDetail, "attributes">): string {
   const values = Object.entries(variant.attributes)
     .filter(([key]) => revisionAttributes.has(key.trim().toLowerCase()))
     .map(([, value]) => String(value).trim().toLowerCase())
@@ -165,7 +167,9 @@ function variantRevisionKey(variant: ProductVariantDetail): string {
   return JSON.stringify([...new Set(values)].sort());
 }
 
-function getVariantDimensions(variant: ProductVariantDetail): Record<string, string> {
+export function getVariantDimensions(
+  variant: Pick<ProductVariantDetail, "attributes">
+): Record<string, string> {
   const attributes = Object.entries(variant.attributes);
   return Object.fromEntries(
     Object.entries(variantDimensions).flatMap(([property, aliases]) => {
@@ -203,7 +207,7 @@ export function buildProductStructuredData(
   product: ProductDetailEntity,
   rating?: { average: number | null; count: number },
   selection?: ProductVariantDetail,
-  projectedVariants = projectPdpVariants(
+  projectedVariants: ProductVariantDetail[] = projectPdpVariants(
     product.variants,
     product.pdpConfig ?? EMPTY_PRODUCT_PDP_CONFIG
   )
