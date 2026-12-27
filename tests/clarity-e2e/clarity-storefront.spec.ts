@@ -430,6 +430,23 @@ test("catalog filters, category, brand, product variant and cart stay in the pub
   await wire.assertSafe();
 });
 
+test("submitting a search by clicking all results keeps the private term out of telemetry", async ({
+  context,
+  page,
+}) => {
+  const wire = await capture(context);
+  await openHome(page);
+  await waitForSdk(page);
+  await expect.poll(() => wire.uploads().some(({ replay }) => replay)).toBe(true);
+  await page.locator('a[href="/buscar"]').filter({ visible: true }).first().click();
+  await page.getByRole("searchbox", { name: "Término de búsqueda" }).fill(privateMarker);
+  await page.getByText(/Ver todos los resultados para/).click();
+  await expect(page).toHaveURL(origin + "/buscar?q=" + privateMarker);
+  await expect(page.locator("#gp-clarity")).toHaveCount(0);
+  await page.waitForTimeout(1800);
+  await wire.assertSafe();
+});
+
 test("loaded label stops before sensitive URLs and private documents", async ({
   context,
   page,

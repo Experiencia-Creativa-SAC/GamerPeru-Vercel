@@ -16,7 +16,9 @@ PR #23. Base `8b60794`. Proyecto `zzjvfkqnx4`.
 
 El aviso permite aceptar ambas mediciones, rechazarlas o personalizarlas. Se conservan las preferencias independientes guardadas en el navegador. Aceptar GA4 anteriormente no concede permiso para Clarity. «Preferencias de cookies» permite cambiar ambas opciones desde el pie de página. Las cookies necesarias permanecen activas.
 
-Se conserva la máscara del documento. Los atributos `data-clarity-unmask="true"` se reservan para nodos hoja en tarjetas y fichas de producto. Se pueden ver nombres, marcas, precios, atributos técnicos, fotos de catálogo con claves públicas reconocidas y etiquetas de botones comerciales. Los enlaces de WhatsApp conservan enmascarado su destino. Reseñas, formularios, contenido de cuenta y mensajes se mantienen protegidos.
+Se conserva la máscara del documento. Los atributos `data-clarity-unmask="true"` se reservan para nodos hoja en tarjetas y fichas de producto. Se pueden ver nombres, marcas, precios, atributos técnicos, fotos de catálogo con claves públicas reconocidas y etiquetas de botones comerciales. El contenido de reseñas, formularios, cuentas y mensajes conserva la máscara o la exclusión de ruta correspondiente.
+
+El SDK real puede enviar el destino de un enlace al registrar un clic, aunque el enlace esté enmascarado. «Ver todos los resultados» envía el formulario existente de búsqueda y conserva el destino `/buscar?q=…` sin escribir el término en un enlace del documento grabado.
 
 ## Cambio en la etiqueta oficial
 

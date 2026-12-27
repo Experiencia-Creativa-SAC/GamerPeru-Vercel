@@ -64,9 +64,9 @@ test.describe("GP-012 — Search Experience E2E Suite", () => {
       await expect(dialog.locator('a[href^="/productos/"]').first()).toBeVisible();
 
       // "Ver todos" opens the full results page
-      const seeAllLink = page.getByRole("link", { name: /Ver todos los resultados para/i });
-      await expect(seeAllLink).toBeVisible();
-      await seeAllLink.click();
+      const seeAllButton = page.getByRole("button", { name: /Ver todos los resultados para/i });
+      await expect(seeAllButton).toBeVisible();
+      await seeAllButton.click();
       await expect(page).toHaveURL(/\/buscar\?q=mouse/);
       await expect(page.getByRole("heading", { name: "Búsqueda", level: 1 })).toBeVisible();
     });

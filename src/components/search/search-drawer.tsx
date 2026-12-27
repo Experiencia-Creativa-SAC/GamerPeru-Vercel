@@ -50,6 +50,7 @@ export interface SearchDrawerProps {
 export function SearchDrawer({ isOpen, onClose, suggestions = [] }: SearchDrawerProps) {
   const router = useRouter();
   const titleId = useId();
+  const formId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -164,6 +165,7 @@ export function SearchDrawer({ isOpen, onClose, suggestions = [] }: SearchDrawer
             </div>
 
             <m.form
+              id={formId}
               role="search"
               aria-labelledby={titleId}
               className={styles.form}
@@ -235,9 +237,10 @@ export function SearchDrawer({ isOpen, onClose, suggestions = [] }: SearchDrawer
 
             {canSearchAll && (
               <m.div className={styles.footer} variants={SECTION_VARIANTS}>
-                <Link href={searchAllHref} className={styles.searchAllLink} onClick={close}>
+                {/* A submitter keeps the input out of the link destination recorded by Clarity. */}
+                <button type="submit" form={formId} className={styles.searchAllButton}>
                   Ver todos los resultados para &ldquo;{cleanQuery}&rdquo;
-                </Link>
+                </button>
               </m.div>
             )}
           </m.div>
