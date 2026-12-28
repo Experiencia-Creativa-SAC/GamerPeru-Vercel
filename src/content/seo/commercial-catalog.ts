@@ -1,7 +1,6 @@
 /** Editorial labels for the commercial SEO priority pages. Slugs remain the catalog URLs. */
 const productTitles: Readonly<Record<string, string>> = {
   "atk-a9-plus-2-0": "Mouse ATK A9 Plus 2.0 inalámbrico",
-  "atk-a9-pro-max-white": "Mouse ATK A9 Pro Max White 8K",
   "mchose-a7-v3-pro": "Mouse MCHOSE A7 V3 Pro+ inalámbrico",
   "mchose-k7-v2-ultra": "Mouse MCHOSE K7 V2 Ultra+ 8K",
   "mchose-k7-v2-ultra-white-gold": "Mouse MCHOSE K7 V2 Ultra+ White Gold",
