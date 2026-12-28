@@ -560,7 +560,7 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
       );
 
       expect(html).toContain('<nav class="');
-      expect(html).toContain('aria-label="Breadcrumb"');
+      expect(html).toContain('aria-label="Ruta de navegación"');
       expect(html).toContain('href="/"');
       expect(html).toContain('href="/categorias/mouses"');
       expect(html).toContain("Beast X Pro");

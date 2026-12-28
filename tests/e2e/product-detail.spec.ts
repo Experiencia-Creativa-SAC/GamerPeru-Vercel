@@ -39,8 +39,9 @@ test.describe("GP-014 DB3B — Product Detail Storefront E2E Suite", () => {
     const response = await page.goto("/productos/mouse-pro-mod-01");
     expect(response?.status()).toBe(200);
 
-    // No visible breadcrumb trail (BreadcrumbList lives in JSON-LD, see test J)
-    await expect(page.locator('nav[aria-label="Breadcrumb"]')).toHaveCount(0);
+    const breadcrumb = page.getByRole("navigation", { name: "Ruta de navegación" });
+    await expect(breadcrumb).toBeVisible();
+    await expect(breadcrumb.locator('a[href="/categorias/mouses"]')).toBeVisible();
 
     // Brand link
     const brandLink = page
