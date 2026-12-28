@@ -1,0 +1,71 @@
+[
+  {
+    "slug": "atk-a9-plus-2-0",
+    "skus": ["ATK-A9-PLUS-2.0-WHITE", "ATK-A9-PLUS-2-0-BLACK"],
+    "subtitle": "Mouse gaming simétrico con conexión por cable, 2.4 GHz o Bluetooth y batería de 800 mAh.",
+    "description": "Encuentra el mouse ATK A9 Plus 2.0 en negro y blanco. Compara las variantes, revisa el precio en soles y consulta su disponibilidad en GamerPerú.\n\nSu diseño simétrico y sus tres modos de conexión permiten usarlo por cable, 2.4 GHz o Bluetooth. La batería tiene una capacidad de 800 mAh. Consulta la ficha técnica de la variante para comprobar el peso y las demás especificaciones."
+  },
+  {
+    "slug": "atk-a9-pro-max-white",
+    "skus": ["ATK-A9-PRO-MAX-WHITE"],
+    "subtitle": "Mouse gaming simétrico en blanco con sensor PAW3950 Ultra y sondeo de hasta 8.000 Hz.",
+    "description": "Conoce el ATK A9 Pro Max White, un mouse gaming simétrico de hasta 8.000 Hz. Revisa sus características y el precio en GamerPerú.\n\nEsta edición blanca combina el sensor PixArt PAW3950 Ultra con interruptores Huano Ice Berry Pink Dot. La ficha técnica reúne el peso, la frecuencia de sondeo y la autonomía como datos separados para ayudarte a compararlo con otros modelos de la familia A9."
+  },
+  {
+    "slug": "mchose-a7-v3-pro",
+    "skus": ["MCHOSE-A7-V3-PRO-WHITE"],
+    "subtitle": "Mouse gaming simétrico con sensor PAW3950 TI y tres modos de conexión.",
+    "description": "MCHOSE A7 V3 Pro+ blanco con sensor PAW3950 TI y conexión por USB-C, 2.4 GHz o Bluetooth. Consulta sus características y precio en soles.\n\nLa versión Pro+ incluye una base de carga magnética y un receptor nano de 8.000 Hz. Su sensor llega hasta 42.000 DPI, incorpora interruptores mecánicos Omron y tiene una batería de 500 mAh. Admite hasta 8.000 Hz por cable o 2.4 GHz. MCHOSE indica un peso de 59 ± 2 g para la serie."
+  },
+  {
+    "slug": "mchose-k7-v2-ultra",
+    "skus": ["MCHOSE-K7-V2-ULTRA-BLACK-GOLD", "MCHOSE-K7-V2-ULTRA-WHITEGOLD"],
+    "description": "MCHOSE K7 V2 Ultra+ con sensor PAW3955 TI y base de carga magnética. Compara colores y revisa las especificaciones y el precio en soles.\n\nEl K7 V2 Ultra+ tiene una forma simétrica con apoyo posterior y admite hasta 8.000 Hz por cable o 2.4 GHz. Su batería tiene una capacidad de 500 mAh. MCHOSE anuncia hasta 385 horas de autonomía bajo configuraciones compatibles. La duración real depende de la frecuencia de sondeo, la conexión y los ajustes.",
+    "specifications": {
+      "bateria": {
+        "before": 300,
+        "after": 385
+      }
+    }
+  },
+  {
+    "slug": "mchose-k7-v2-ultra-white-gold",
+    "skus": ["MCHOSE-K7-V2-ULTRA-WHITE-GOLD"],
+    "description": "Consulta el MCHOSE K7 V2 Ultra+ White Gold, un mouse gaming simétrico con sensor PAW3955 TI y frecuencia de sondeo de hasta 8.000 Hz.\n\nEsta ficha corresponde a la referencia White Gold que se vende por separado. El modelo Ultra+ admite hasta 8.000 Hz por cable o 2.4 GHz y utiliza una batería de 500 mAh. MCHOSE anuncia hasta 385 horas bajo configuraciones compatibles. La duración real depende del modo de conexión y de los ajustes.",
+    "specifications": {
+      "bateria": {
+        "before": 300,
+        "after": 385
+      }
+    }
+  },
+  {
+    "slug": "atk-99g-air-xsoft-mouse-pad-green",
+    "skus": ["ATK-99G-AIR-MOUSE-PAD-GREEN"],
+    "subtitle": "Mousepad verde con superficie orientada al control y acolchado XSoft.",
+    "description": "Mousepad ATK 99G Air XSoft verde, con superficie orientada al control y formato de 490 × 420 mm. Consulta disponibilidad en GamerPerú.\n\nLa superficie textil de fibra compuesta tiene una textura fina. El grosor de 4,5 mm y el acolchado XSoft ayudan a orientar la elección si prefieres una superficie suave para microajustes y frenadas."
+  },
+  {
+    "slug": "atk-anime-reverie-pink-mouse-pad",
+    "skus": ["ATK-ANIME-MOUSE-PAD-REVERIE-PINK"],
+    "description": "ATK Reverie Pink, mousepad rosa con ilustración anime y superficie híbrida de 490 × 420 mm. Revisa sus detalles y el precio en soles.\n\nLa edición rosa combina una superficie híbrida con base de goma antideslizante. Su formato de 490 × 420 mm y grosor de 4 mm te permiten comprobar cuánto espacio necesita en tu escritorio."
+  },
+  {
+    "slug": "atk-sky-xsoft",
+    "skus": ["ATK-SKY-BLACK-LARGE-SIZE", "ATK-SKY-XSOFT-ORANGE-LARGE"],
+    "subtitle": "Mousepad gaming de superficie orientada al control con acolchado XSoft.",
+    "description": "Mousepad ATK Sky XSoft con superficie de control. Compara los colores y consulta la disponibilidad de cada variante en GamerPerú.\n\nEl acolchado XSoft ofrece una base blanda para el uso del mouse. Revisa las dimensiones de la variante que elijas y el espacio disponible en tu escritorio."
+  },
+  {
+    "slug": "x-raypad-jade-air",
+    "skus": ["X-RAYPAD-JADE-AIR"],
+    "subtitle": "Skates de PTFE orientados al deslizamiento rápido.",
+    "description": "Skates X-Raypad Jade Air de PTFE, orientados a un deslizamiento rápido. Compara sus características con Obsidian Air Pro en GamerPerú.\n\nEstos patines sustituyen los puntos de apoyo del mouse. Jade Air utiliza PTFE con una superficie texturizada, una opción para quienes priorizan el deslizamiento. Comprueba la presentación y la compatibilidad con tu mouse antes de elegir."
+  },
+  {
+    "slug": "x-raypad-obsidian-air-pro",
+    "skus": ["X-RAYPAD-OBSIDIAN-AIR-PRO"],
+    "subtitle": "Skates de UHMWPE orientados al control en mousepads de cristal.",
+    "description": "X-Raypad Obsidian Air Pro, skates de UHMWPE orientados al control en mousepads de cristal. Revisa las características y el precio en soles.\n\nLa superficie texturizada complementa el enfoque de control de esta línea. Si prefieres un deslizamiento más rápido, compara el material y el uso recomendado con Jade Air y revisa la presentación para tu mouse."
+  }
+]

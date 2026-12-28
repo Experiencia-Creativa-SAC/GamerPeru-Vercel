@@ -15,6 +15,7 @@ import {
   buildEligibleVariantExistsClause,
   buildProductDiscoveryWhereClause,
   buildProductSortOrderBy,
+  eligibleProductVariantConditions,
 } from "@/lib/discovery-filters/postgres-predicates";
 import type {
   DiscoveryFilterState,
@@ -27,6 +28,7 @@ import {
   cardSingleVariantSql,
   cardVariantColorsSql,
 } from "./card-sql";
+import { sellableVariantUnits } from "./postgres-product-detail-queries";
 
 /**
  * Asset shown on a discovery card.
@@ -312,6 +314,7 @@ interface DiscoveryProductsQueryOptions {
   pageSize: number;
   filterState?: DiscoveryFilterState;
   schema?: ValidatedSpecificationSchema | null;
+  highlightSellableStock?: boolean;
   /** Ordering applied ahead of the requested sort. */
   leadingOrder?: SQL[];
 }
@@ -324,6 +327,7 @@ function buildDiscoveryProductsQuery({
   pageSize,
   filterState,
   schema,
+  highlightSellableStock = false,
   leadingOrder = [],
 }: DiscoveryProductsQueryOptions) {
   const safePage = Math.max(1, Math.trunc(page));
@@ -337,23 +341,47 @@ function buildDiscoveryProductsQuery({
     validatedSchema: schema ?? null,
   });
 
-  const startingPriceSql = buildEligibleStartingPriceSql(
-    state.price.minCents,
-    state.price.maxCents
-  );
+  const { minCents, maxCents } = state.price;
+  // One offer supplies price, compare-at and availability. Prefer available offers at the
+  // matching price range, then fall back to the cheapest active offer to show an out-of-stock price.
+  const matchingOffer = db
+    .select({
+      priceCents: productVariants.priceCents,
+      compareAtPriceCents: productVariants.compareAtPriceCents,
+      inStock: sql<boolean>`${sellableVariantUnits} > 0`.as("offer_in_stock"),
+    })
+    .from(productVariants)
+    .where(and(...eligibleProductVariantConditions(minCents, maxCents)))
+    .orderBy((offer) => [
+      desc(offer.inStock),
+      productVariants.priceCents,
+      sql`${productVariants.compareAtPriceCents} DESC NULLS LAST`,
+    ])
+    .limit(1)
+    .as("matching_offer");
+  const startingPriceSql = highlightSellableStock
+    ? sql<number>`${matchingOffer.priceCents}`
+    : buildEligibleStartingPriceSql(minCents, maxCents);
 
   const orderByClauses = buildProductSortOrderBy(
     state.sort,
     surface,
-    state.price.minCents,
-    state.price.maxCents
+    minCents,
+    maxCents,
+    startingPriceSql
   );
+  const hasSellableStock = (
+    highlightSellableStock
+      ? sql<boolean>`coalesce(${matchingOffer.inStock}, false)`
+      : sql<null>`null`
+  ).as("has_sellable_stock");
 
-  return db
+  const query = db
     .select({
       id: products.id,
       name: products.name,
       slug: products.slug,
+      hasSellableStock,
       subtitle: products.subtitle,
       brandName: brands.name,
       brandSlug: brands.slug,
@@ -364,7 +392,9 @@ function buildDiscoveryProductsQuery({
       primaryMediaWidth: mediaAssets.width,
       primaryMediaHeight: mediaAssets.height,
       startingPriceCents: startingPriceSql.mapWith(Number),
-      compareAtPriceCents: cardCompareAtSql(startingPriceSql),
+      compareAtPriceCents: highlightSellableStock
+        ? sql<number | null>`${matchingOffer.compareAtPriceCents}`
+        : cardCompareAtSql(startingPriceSql),
       gallery: cardGallerySql,
       singleVariantId: cardSingleVariantSql,
       variantColors: cardVariantColorsSql,
@@ -392,9 +422,15 @@ function buildDiscoveryProductsQuery({
         eq(categorySpecificationSchemas.categoryId, products.categoryId),
         eq(categorySpecificationSchemas.isActive, true)
       )
-    )
+    );
+
+  return (highlightSellableStock ? query.leftJoinLateral(matchingOffer, sql`true`) : query)
     .where(whereClause)
-    .orderBy(...leadingOrder, ...orderByClauses)
+    .orderBy((row) => [
+      ...leadingOrder,
+      ...(highlightSellableStock && state.sort === null ? [desc(row.hasSellableStock)] : []),
+      ...orderByClauses,
+    ])
     .limit(safePageSize)
     .offset(offset);
 }
@@ -404,7 +440,8 @@ export function buildCategoryFilteredProductsQuery(
   page: number,
   pageSize: number,
   filterState?: DiscoveryFilterState,
-  schema?: ValidatedSpecificationSchema | null
+  schema?: ValidatedSpecificationSchema | null,
+  highlightSellableStock = false
 ) {
   return buildDiscoveryProductsQuery({
     scope: { categoryId },
@@ -413,6 +450,7 @@ export function buildCategoryFilteredProductsQuery(
     pageSize,
     filterState,
     schema,
+    highlightSellableStock,
   });
 }
 
@@ -421,7 +459,8 @@ export function buildBrandFilteredProductsQuery(
   page: number,
   pageSize: number,
   filterState?: DiscoveryFilterState,
-  schema?: ValidatedSpecificationSchema | null
+  schema?: ValidatedSpecificationSchema | null,
+  highlightSellableStock = false
 ) {
   return buildDiscoveryProductsQuery({
     scope: { brandId },
@@ -430,6 +469,7 @@ export function buildBrandFilteredProductsQuery(
     pageSize,
     filterState,
     schema,
+    highlightSellableStock,
   });
 }
 

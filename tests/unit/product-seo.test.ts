@@ -8,6 +8,47 @@ import {
   serializeJsonLd,
 } from "@/lib/catalog/pdp-seo";
 import type { ProductDetailEntity, ProductMediaItem } from "@/lib/catalog/product-detail-types";
+import { resolveProductDefaultVariant } from "@/lib/catalog/product-variant-selection";
+
+describe("SEO comercial", () => {
+  it("uses the reviewed title and first paragraph while preserving canonical URLs", () => {
+    const product = createMockProduct({
+      slug: "mchose-a7-v3-pro",
+      description: "Mouse inalámbrico con sensor PAW3950 TI.\n\nMás detalles y compatibilidad.",
+    });
+    const metadata = buildProductMetadata(product);
+    expect(metadata.title).toBe("Mouse MCHOSE A7 V3 Pro+ inalámbrico | Gamer Perú");
+    expect(metadata.description).toBe("Mouse inalámbrico con sensor PAW3950 TI.");
+    expect(metadata.alternates?.canonical).toBe("https://gamerperu.com/productos/mchose-a7-v3-pro");
+    expect(normalizeSeoText("Compara cada variante disponible", 26)).toBe("Compara cada variante");
+  });
+
+  it("prioritizes a sellable Sky XSoft variant and keeps the ordinary fallback", () => {
+    const example = createMockProduct();
+    const [first, second] = example.variants;
+    if (!first || !second) throw new Error("Faltan variantes de prueba");
+    const black = { ...first, title: "Negro", displayOrder: 0, inStock: false };
+    const orange = { ...second, title: "Naranja", displayOrder: 1, inStock: true };
+    expect(resolveProductDefaultVariant("atk-sky-xsoft", [black, orange]).id).toBe(orange.id);
+    expect(resolveProductDefaultVariant("otro-mousepad", [black, orange]).id).toBe(black.id);
+    expect(
+      resolveProductDefaultVariant("atk-sky-xsoft", [black, { ...orange, inStock: false }]).id
+    ).toBe(black.id);
+    const graph = buildProductStructuredData({
+      ...example,
+      slug: "atk-sky-xsoft",
+      variants: [black, { ...orange, attributes: {} }],
+    })?.["@graph"];
+    expect(graph).toMatchObject([
+      {
+        "@type": "Product",
+        sku: orange.sku,
+        offers: { priceCurrency: "PEN", availability: "https://schema.org/InStock" },
+      },
+      { "@type": "BreadcrumbList" },
+    ]);
+  });
+});
 
 function createMockProduct(overrides: Partial<ProductDetailEntity> = {}): ProductDetailEntity {
   return {

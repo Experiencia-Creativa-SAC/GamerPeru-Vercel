@@ -21,7 +21,7 @@ export function ProductBreadcrumb({
   productName,
 }: ProductBreadcrumbProps): React.JSX.Element {
   return (
-    <nav className={styles.breadcrumbNav} aria-label="Breadcrumb">
+    <nav className={styles.breadcrumbNav} aria-label="Ruta de navegación">
       <ol className={styles.breadcrumbList}>
         <li className={styles.breadcrumbItem}>
           <Link href="/" className={styles.breadcrumbLink}>

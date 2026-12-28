@@ -19,6 +19,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2, 8px);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .breadcrumbLink {
@@ -46,7 +48,7 @@
 .currentLeaf {
   color: var(--color-text-primary, #09090b);
   font-weight: 600;
-  max-width: 320px;
+  max-width: min(320px, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

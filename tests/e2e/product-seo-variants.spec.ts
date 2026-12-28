@@ -172,6 +172,9 @@ test("sirve ofertas, variantes y datos comerciales coherentes sin JavaScript", a
         const path = i === 0 ? product.path : product.path + "?color=" + slug;
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(200);
+        const breadcrumb = page.getByRole("navigation", { name: "Ruta de navegación" });
+        await expect(breadcrumb.locator(`a[href="/categorias/${product.category}"]`)).toBeVisible();
+        await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(product.name);
         await expect(page.getByTestId("variant-sku")).toContainText(v.sku);
         await expect(page.getByTestId("selling-price")).toHaveText(
           "S/ " + (v.price / 100).toFixed(2)

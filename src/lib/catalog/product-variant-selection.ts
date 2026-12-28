@@ -65,3 +65,15 @@ export function resolveCanonicalDefaultVariant(
   }
   return first;
 }
+
+/** Keep the existing default unless this product's editorial landing prioritizes sellable options. */
+export function resolveProductDefaultVariant(
+  slug: string,
+  variants: ProductVariantDetail[]
+): ProductVariantDetail {
+  if (slug === "atk-sky-xsoft") {
+    const available = variants.filter((variant) => variant.status === "ACTIVE" && variant.inStock);
+    if (available.length) return resolveCanonicalDefaultVariant(available);
+  }
+  return resolveCanonicalDefaultVariant(variants);
+}

@@ -2,14 +2,20 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
+import Link from "@/components/app-link";
+import {
+  getCommercialBuyingGuide,
+  getCommercialRelatedSlugs,
+} from "@/content/seo/commercial-catalog";
 import { getCachedProduct, getCachedStoryRelatedProducts } from "@/lib/catalog/cached-queries";
 import {
   findProductVariant,
-  resolveCanonicalDefaultVariant,
+  resolveProductDefaultVariant,
 } from "@/lib/catalog/product-variant-selection";
 import { buildProductMetadata } from "@/lib/catalog/pdp-seo";
 import {
   CommerceHeroContainer,
+  ProductBreadcrumb,
   ProductJsonLd,
   buildSpecRows,
   type CommerceHeroProjection,
@@ -30,7 +36,6 @@ import { getPublicDeliveryOptions } from "@/lib/checkout/delivery-presentation-r
 import { getApprovedProductReviews } from "@/lib/reviews/reader";
 import { ProductStoryRenderer } from "@/components/product-story";
 import { loadStoryComparisonProducts } from "@/lib/catalog/product-comparison-reader";
-import type { ProductDiscoveryItem } from "@/lib/catalog/types";
 import styles from "./page.module.css";
 
 async function getSelection(slug: string, selection?: string) {
@@ -40,7 +45,7 @@ async function getSelection(slug: string, selection?: string) {
   const variants = projectPdpVariants(product.variants, pdpConfig);
   const selected = selection
     ? findProductVariant(variants, selection)
-    : resolveCanonicalDefaultVariant(variants);
+    : resolveProductDefaultVariant(product.slug, variants);
   if (!selected) notFound();
   return { product, pdpConfig, variants, selected };
 }
@@ -56,18 +61,35 @@ export async function renderProductPage(
 ): Promise<React.JSX.Element> {
   const { product, pdpConfig, variants, selected } = await getSelection(slug, selection);
   const description = product.description?.trim();
+  const buyingGuide = getCommercialBuyingGuide(product.category.slug);
   const recommendation = pdpConfig.recommendation;
   const showRecommendation = recommendation.enabled && hasPdpRecommendationContent(recommendation);
   const catalogMode = resolveCatalogReaderMode();
-  const [deliveryOptions, { reviews, summary: reviewSummary }] = await Promise.all([
-    catalogMode !== "postgres"
-      ? []
-      : getPublicDeliveryOptions().catch(() => {
-          console.error("No se pudieron cargar las modalidades públicas de entrega.");
-          return [];
-        }),
-    getApprovedProductReviews(product.id),
-  ]);
+  const storyRelatedSlugs = new Set(
+    product.story?.blocks.flatMap((block) =>
+      block.type === "related_products"
+        ? (block.payload.productSlugs ?? []).map((slug) => slug.trim())
+        : []
+    )
+  );
+  storyRelatedSlugs.delete("");
+  storyRelatedSlugs.delete(product.slug);
+  const editorialSlugs = getCommercialRelatedSlugs(product.slug).filter(
+    (slug) => !storyRelatedSlugs.has(slug)
+  );
+  const relatedSlugs = [...storyRelatedSlugs, ...editorialSlugs];
+  const [deliveryOptions, { reviews, summary: reviewSummary }, relatedProducts] = await Promise.all(
+    [
+      catalogMode !== "postgres"
+        ? []
+        : getPublicDeliveryOptions().catch(() => {
+            console.error("No se pudieron cargar las modalidades públicas de entrega.");
+            return [];
+          }),
+      getApprovedProductReviews(product.id),
+      relatedSlugs.length ? getCachedStoryRelatedProducts(relatedSlugs, product.id) : [],
+    ]
+  );
   const comparisonProducts =
     product.story && pdpConfig.contentSections.includes("story")
       ? await loadStoryComparisonProducts(product.id, product.story.blocks)
@@ -113,30 +135,13 @@ export async function renderProductPage(
   const previewExtras =
     catalogMode === "dev-preview" ? getPreviewExtras(product.category.slug) : null;
 
-  // Single-query page-level RelatedProducts hydration for Story cross-sell
-  let relatedProductsMap: Map<string, ProductDiscoveryItem> | undefined;
-
-  if (product.story?.blocks && product.story.blocks.length > 0) {
-    const rawSlugs: string[] = [];
-    for (const block of product.story.blocks) {
-      if (block.type === "related_products" && block.payload.productSlugs) {
-        rawSlugs.push(...block.payload.productSlugs);
-      }
-    }
-
-    const uniqueSlugs = Array.from(
-      new Set(rawSlugs.map((s) => s.trim()).filter((s) => Boolean(s) && s !== product.slug))
-    );
-
-    if (uniqueSlugs.length > 0) {
-      const hydratedProducts = await getCachedStoryRelatedProducts(uniqueSlugs, product.id);
-      relatedProductsMap = new Map(hydratedProducts.map((p) => [p.slug, p]));
-    }
-  }
+  const relatedProductsMap = new Map(relatedProducts.map((p) => [p.slug, p]));
+  const editorialProducts = editorialSlugs.flatMap((slug) => relatedProductsMap.get(slug) ?? []);
 
   return (
     <main className={styles.page} data-testid="product-detail-page">
       <div className={styles.pageWrapper}>
+        <ProductBreadcrumb category={product.category} productName={product.name} />
         <ProductJsonLd
           product={product}
           rating={reviewSummary}
@@ -198,6 +203,23 @@ export async function renderProductPage(
             )}
           </div>
         </div>
+      )}
+
+      {(buyingGuide !== undefined || editorialProducts.length > 0) && (
+        <nav className={styles.pageWrapper} aria-label="Ayuda para elegir">
+          <ul className={styles.buyingGuideLinks}>
+            {buyingGuide && (
+              <li>
+                <Link href={buyingGuide.href}>{buyingGuide.label}</Link>
+              </li>
+            )}
+            {editorialProducts.map(({ slug, name }) => (
+              <li key={slug}>
+                <Link href={`/productos/${slug}`}>Ver {name}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
 
       {pdpConfig.contentSections.map((section) =>
