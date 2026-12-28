@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import { APP_CONFIG } from "@/config/app";
 import { HomeSections } from "@/components/home/home-sections";
 import { DEFAULT_HOME_SECTIONS } from "@/lib/home/default-sections";
 import { getStorefrontHome } from "@/lib/home/read-home-sections";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
   title: "Gamer Perú | Periféricos Gaming de Alto Rendimiento",
   description:
     "Tienda boutique multimarca de periféricos gaming en Perú. Mouses ultraligeros, teclados magnéticos Rapid Trigger, mousepads y accesorios competitivos.",
+  alternates: { canonical: `https://${APP_CONFIG.canonicalHost}/` },
 };
 
 const FALLBACK_HEADING =

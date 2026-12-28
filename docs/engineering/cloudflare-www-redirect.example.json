@@ -1,0 +1,16 @@
+{
+  "ref": "gamerperu_www_public_canonical",
+  "description": "Consolidar URLs públicas de www.gamerperu.com en gamerperu.com",
+  "enabled": false,
+  "expression": "(http.host eq \"www.gamerperu.com\" and http.request.method in {\"GET\" \"HEAD\"} and (http.request.uri.path in {\"/\" \"/productos\" \"/soporte\" \"/software\" \"/sitemap.xml\" \"/robots.txt\" \"/feeds/google-merchant.xml\"} or starts_with(http.request.uri.path, \"/productos/\") or starts_with(http.request.uri.path, \"/categorias/\") or starts_with(http.request.uri.path, \"/marcas/\") or starts_with(http.request.uri.path, \"/guia-de-compra/\") or starts_with(http.request.uri.path, \"/legal/\") or starts_with(http.request.uri.path, \"/soporte/\") or starts_with(http.request.uri.path, \"/software/\")))",
+  "action": "redirect",
+  "action_parameters": {
+    "from_value": {
+      "target_url": {
+        "expression": "concat(\"https://gamerperu.com\", http.request.uri.path)"
+      },
+      "status_code": 308,
+      "preserve_query_string": true
+    }
+  }
+}
