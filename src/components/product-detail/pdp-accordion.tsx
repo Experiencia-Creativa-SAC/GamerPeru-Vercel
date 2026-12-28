@@ -58,7 +58,7 @@ export function PdpAccordion({ items }: PdpAccordionProps) {
         const panelId = `${baseId}-${item.id}`;
         return (
           <div key={item.id} className={styles.item}>
-            <h3 className={styles.heading}>
+            <h2 className={styles.heading}>
               <button
                 type="button"
                 className={styles.trigger}
@@ -77,7 +77,7 @@ export function PdpAccordion({ items }: PdpAccordionProps) {
                   <Icon icon={Plus} size="sm" aria-hidden="true" />
                 </m.span>
               </button>
-            </h3>
+            </h2>
             <m.div
               id={panelId}
               className={styles.panel}

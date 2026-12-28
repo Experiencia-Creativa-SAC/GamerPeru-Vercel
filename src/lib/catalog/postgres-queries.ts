@@ -312,6 +312,7 @@ interface DiscoveryProductsQueryOptions {
   pageSize: number;
   filterState?: DiscoveryFilterState;
   schema?: ValidatedSpecificationSchema | null;
+  highlightSellableStock?: boolean;
   /** Ordering applied ahead of the requested sort. */
   leadingOrder?: SQL[];
 }
@@ -324,6 +325,7 @@ function buildDiscoveryProductsQuery({
   pageSize,
   filterState,
   schema,
+  highlightSellableStock = false,
   leadingOrder = [],
 }: DiscoveryProductsQueryOptions) {
   const safePage = Math.max(1, Math.trunc(page));
@@ -348,12 +350,18 @@ function buildDiscoveryProductsQuery({
     state.price.minCents,
     state.price.maxCents
   );
+  const hasSellableStock = (
+    highlightSellableStock
+      ? buildEligibleVariantExistsClause(state.price.minCents, state.price.maxCents, true)
+      : sql<boolean>`false`
+  ).as("has_sellable_stock");
 
   return db
     .select({
       id: products.id,
       name: products.name,
       slug: products.slug,
+      hasSellableStock,
       subtitle: products.subtitle,
       brandName: brands.name,
       brandSlug: brands.slug,
@@ -394,7 +402,11 @@ function buildDiscoveryProductsQuery({
       )
     )
     .where(whereClause)
-    .orderBy(...leadingOrder, ...orderByClauses)
+    .orderBy((row) => [
+      ...leadingOrder,
+      ...(highlightSellableStock && state.sort === null ? [desc(row.hasSellableStock)] : []),
+      ...orderByClauses,
+    ])
     .limit(safePageSize)
     .offset(offset);
 }
@@ -404,7 +416,8 @@ export function buildCategoryFilteredProductsQuery(
   page: number,
   pageSize: number,
   filterState?: DiscoveryFilterState,
-  schema?: ValidatedSpecificationSchema | null
+  schema?: ValidatedSpecificationSchema | null,
+  highlightSellableStock = false
 ) {
   return buildDiscoveryProductsQuery({
     scope: { categoryId },
@@ -413,6 +426,7 @@ export function buildCategoryFilteredProductsQuery(
     pageSize,
     filterState,
     schema,
+    highlightSellableStock,
   });
 }
 
@@ -421,7 +435,8 @@ export function buildBrandFilteredProductsQuery(
   page: number,
   pageSize: number,
   filterState?: DiscoveryFilterState,
-  schema?: ValidatedSpecificationSchema | null
+  schema?: ValidatedSpecificationSchema | null,
+  highlightSellableStock = false
 ) {
   return buildDiscoveryProductsQuery({
     scope: { brandId },
@@ -430,6 +445,7 @@ export function buildBrandFilteredProductsQuery(
     pageSize,
     filterState,
     schema,
+    highlightSellableStock,
   });
 }
 

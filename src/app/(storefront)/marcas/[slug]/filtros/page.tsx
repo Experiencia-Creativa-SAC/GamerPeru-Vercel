@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import { getCommercialBrand } from "@/content/seo/commercial-catalog";
 import { notFound, redirect } from "next/navigation";
 import {
   CatalogEmptyState,
@@ -80,9 +81,11 @@ export async function generateMetadata({
     filterState.sort !== null ||
     filterState.page > 1;
 
-  const title = `${brand.name} | Gamer Perú`;
+  const editorial = getCommercialBrand(brand.slug);
+  const title = `${editorial?.title ?? brand.name} | Gamer Perú`;
   const description =
     brand.description ??
+    editorial?.intro ??
     `Explora el catálogo oficial de ${brand.name} en Gamer Perú. Periféricos gaming de alto rendimiento con garantía local y envíos a todo el Perú.`;
 
   return {
@@ -113,6 +116,7 @@ export default async function BrandPage({
     notFound();
   }
 
+  const editorial = getCommercialBrand(brand.slug);
   const reader = getCatalogReader();
   const categoryFacetOptions = await getCachedBrandCategoryFacetOptions(brand.id);
   const allowedCategories = new Set(categoryFacetOptions.map((c: CategoryFacetOption) => c.slug));
@@ -153,7 +157,7 @@ export default async function BrandPage({
 
     const paginated = await reader.getPublishedProductsByBrand(
       brand.id,
-      { page: filterState.page, pageSize: CATALOG_PAGE_SIZE },
+      { page: filterState.page, pageSize: CATALOG_PAGE_SIZE, highlightSellableStock: true },
       filterState,
       schema
     );
@@ -188,8 +192,8 @@ export default async function BrandPage({
     return (
       <main id="main-content" className={styles.container}>
         <DiscoveryHeader
-          title={brand.name}
-          description={brand.description}
+          title={editorial?.name ?? brand.name}
+          description={brand.description ?? editorial?.intro}
           breadcrumbs={breadcrumbs}
           totalProducts={paginated.totalItems}
         />
@@ -240,7 +244,7 @@ export default async function BrandPage({
 
   const paginated = await reader.getPublishedProductsByBrand(
     brand.id,
-    { page: filterState.page, pageSize: CATALOG_PAGE_SIZE },
+    { page: filterState.page, pageSize: CATALOG_PAGE_SIZE, highlightSellableStock: true },
     filterState,
     null
   );
@@ -274,8 +278,13 @@ export default async function BrandPage({
   return (
     <main id="main-content" className={styles.container}>
       <DiscoveryHeader
-        title={brand.name}
-        description={brand.description}
+        title={editorial?.name ?? brand.name}
+        description={brand.description ?? editorial?.intro}
+        links={
+          !isFiltered && filterState.sort === null && paginated.page === 1
+            ? editorial?.links
+            : undefined
+        }
         breadcrumbs={breadcrumbs}
         totalProducts={paginated.totalItems}
       />

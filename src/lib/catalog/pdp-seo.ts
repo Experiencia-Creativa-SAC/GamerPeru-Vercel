@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { APP_CONFIG } from "@/config/app";
+import { getCommercialProductTitle } from "@/content/seo/commercial-catalog";
 import { resolvePublicMediaUrl } from "@/lib/media/resolve-public-media-url";
 import type { ProductDetailEntity, ProductVariantDetail } from "./product-detail-types";
 import { buildEligibleGallery, resolveDefaultFocusedIndex } from "./product-gallery-selection";
 import { EMPTY_PRODUCT_PDP_CONFIG, projectPdpVariants } from "./product-pdp-config";
 import {
   buildVariantHref,
-  resolveCanonicalDefaultVariant,
+  resolveProductDefaultVariant,
   variantUrlSlug,
 } from "./product-variant-selection";
 
@@ -19,7 +20,9 @@ export function normalizeSeoText(text: string, maxLength = 160): string {
   if (collapsed.length <= maxLength) {
     return collapsed;
   }
-  return collapsed.slice(0, maxLength).trimEnd();
+  const prefix = collapsed.slice(0, maxLength + 1);
+  const wordBoundary = prefix.lastIndexOf(" ");
+  return collapsed.slice(0, wordBoundary > 0 ? wordBoundary : maxLength).trimEnd();
 }
 
 export function resolveVisibleProductDescription(
@@ -36,7 +39,7 @@ export function resolveVisibleProductDescription(
 export function resolveProductDescription(product: ProductDetailEntity): string {
   const description = resolveVisibleProductDescription(product);
   if (description) {
-    return normalizeSeoText(description);
+    return normalizeSeoText(description.split(/\r?\n\s*\r?\n/, 1)[0] ?? description);
   }
   const fallback = `Conoce ${product.name} de ${product.brand.name} en Gamer Perú. Revisa sus características, variantes y precio en soles.`;
   return normalizeSeoText(fallback);
@@ -108,7 +111,10 @@ export function resolveProductSocialImage(
  */
 export function buildProductMetadata(product: ProductDetailEntity): Metadata {
   const canonicalUrl = `https://${APP_CONFIG.canonicalHost}/productos/${product.slug}`;
-  const title = `${product.name} — ${product.brand.name} | Gamer Perú`;
+  const commercialTitle = getCommercialProductTitle(product.slug);
+  const title = commercialTitle
+    ? `${commercialTitle} | Gamer Perú`
+    : `${product.name} — ${product.brand.name} | Gamer Perú`;
   const description = resolveProductDescription(product);
   const socialImage = resolveProductSocialImage(product);
 
@@ -220,7 +226,8 @@ export function buildProductStructuredData(
   if (!variants.length) return null;
 
   const selected =
-    variants.find(({ id }) => id === selection?.id) ?? resolveCanonicalDefaultVariant(variants);
+    variants.find(({ id }) => id === selection?.id) ??
+    resolveProductDefaultVariant(product.slug, variants);
   const aggregateRating =
     rating && rating.count > 0 && rating.average !== null
       ? {

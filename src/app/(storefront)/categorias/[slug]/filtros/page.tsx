@@ -1,5 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
+import Link from "@/components/app-link";
+import { getCommercialBuyingGuide } from "@/content/seo/commercial-catalog";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import {
   CatalogEmptyState,
@@ -154,7 +156,7 @@ export default async function CategoryPage({
 
   const paginated = await reader.getPublishedProductsByCategory(
     category.id,
-    { page: filterState.page, pageSize: CATALOG_PAGE_SIZE },
+    { page: filterState.page, pageSize: CATALOG_PAGE_SIZE, highlightSellableStock: true },
     filterState,
     schema
   );
@@ -181,6 +183,7 @@ export default async function CategoryPage({
   );
 
   const cleanCategoryUrl = `/categorias/${slug}`;
+  const buyingGuide = getCommercialBuyingGuide(slug);
 
   const breadcrumbs = [
     { label: "Inicio", href: "/" },
@@ -230,6 +233,11 @@ export default async function CategoryPage({
         <FilteredEmptyState clearHref={cleanCategoryUrl} />
       ) : (
         <CatalogEmptyState />
+      )}
+      {buyingGuide && !isFiltered && filterState.sort === null && paginated.page === 1 && (
+        <nav className={styles.editorialLinks} aria-label="Guía de compra">
+          <Link href={buyingGuide.href}>{buyingGuide.label}</Link>
+        </nav>
       )}
     </main>
   );

@@ -45,3 +45,13 @@
     padding-right: var(--gutter-desktop-wide);
   }
 }
+.editorialLinks {
+  margin-block-start: var(--space-6, 24px);
+  font-size: var(--type-body-small-size, 13px);
+}
+
+.editorialLinks a {
+  color: var(--color-text-primary, #09090b);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}

@@ -11,6 +11,7 @@ export interface DiscoveryHeaderProps {
   title: string;
   description?: string | null;
   breadcrumbs: BreadcrumbItem[];
+  links?: readonly { href: string; label: string }[];
   totalProducts: number;
   unsupportedFilterNotice?: boolean;
   /**
@@ -41,6 +42,7 @@ export function DiscoveryHeader({
   title,
   description,
   breadcrumbs,
+  links,
   totalProducts,
   unsupportedFilterNotice = false,
   visuallyHidden = false,
@@ -81,6 +83,15 @@ export function DiscoveryHeader({
       <h1 className={styles.title}>{title}</h1>
 
       {description && <p className={styles.description}>{description}</p>}
+      {links?.length ? (
+        <nav className={styles.editorialLinks} aria-label="Explorar el catálogo">
+          {links.map(({ href, label }) => (
+            <Link key={href} href={href}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       {unsupportedFilterNotice && (
         <div className={styles.unsupportedNotice} role="status">

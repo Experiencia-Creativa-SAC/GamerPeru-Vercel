@@ -115,3 +115,16 @@
   padding: 0;
   border: 0;
 }
+.editorialLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px) var(--space-4, 16px);
+  margin-block-end: var(--space-3, 12px);
+  font-size: var(--type-body-small-size, 13px);
+}
+
+.editorialLinks a {
+  color: var(--color-text-primary, #09090b);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}

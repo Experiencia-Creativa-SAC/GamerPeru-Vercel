@@ -9,6 +9,7 @@ import { BUYING_GUIDES, getBuyingGuide, type BuyingGuide } from "@/content/guide
 import { serializeJsonLd } from "@/lib/catalog/pdp-seo";
 import { getCachedCategory, getCachedCategorySchema } from "@/lib/catalog/cached-queries";
 import { getCatalogReader } from "@/lib/catalog/reader";
+import type { ProductDiscoveryItem } from "@/lib/catalog/types";
 import { buildGuideStructuredData, buyingGuidePath } from "@/lib/guides/guide-seo";
 import {
   resolveGuideCriteria,
@@ -49,6 +50,7 @@ interface GuideCatalog {
   categoryName: string | null;
   totalProducts: number;
   criteria: ResolvedGuideCriterion[];
+  examples: ProductDiscoveryItem[];
 }
 
 async function loadGuideCatalog(guide: BuyingGuide): Promise<GuideCatalog> {
@@ -58,6 +60,7 @@ async function loadGuideCatalog(guide: BuyingGuide): Promise<GuideCatalog> {
       categoryName: null,
       totalProducts: 0,
       criteria: guide.criteria.map((criterion) => ({ ...criterion, options: [] })),
+      examples: [],
     };
   }
 
@@ -73,11 +76,21 @@ async function loadGuideCatalog(guide: BuyingGuide): Promise<GuideCatalog> {
       )
     ).totalItems;
 
-  const [totalProducts, criteria] = await Promise.all([
-    count(),
+  const [catalog, criteria] = await Promise.all([
+    reader.getPublishedProductsByCategory(
+      category.id,
+      { page: 1, pageSize: 2, highlightSellableStock: true },
+      undefined,
+      schema
+    ),
     resolveGuideCriteria(guide.criteria, guide.categorySlug, schema, count),
   ]);
-  return { categoryName: category.name, totalProducts, criteria };
+  return {
+    categoryName: category.name,
+    totalProducts: catalog.totalItems,
+    criteria,
+    examples: catalog.items.filter(({ hasSellableStock }) => hasSellableStock),
+  };
 }
 
 function plural(count: number, singular: string, pluralForm: string): string {
@@ -183,6 +196,21 @@ export default async function BuyingGuidePage({ params }: GuidePageProps) {
       <Reveal>
         <FaqAccordion group={guide.faq} />
       </Reveal>
+
+      {catalog.examples.length > 0 && (
+        <section aria-labelledby="modelos-en-stock">
+          <h2 id="modelos-en-stock" className={styles.criterionTitle}>
+            Modelos en stock
+          </h2>
+          <ul>
+            {catalog.examples.map(({ slug, name }) => (
+              <li key={slug}>
+                <Link href={`/productos/${slug}`}>{name}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </SupportShell>
   );
 }

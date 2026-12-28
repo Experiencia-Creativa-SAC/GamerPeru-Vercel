@@ -132,6 +132,7 @@ export function toDiscoveryItem(row: ProductRow): ProductDiscoveryItem {
     id: row.id,
     name: row.name,
     slug: row.slug,
+    ...(row.hasSellableStock ? { hasSellableStock: true } : {}),
     subtitle: row.subtitle,
     brand: {
       name: row.brandName,
@@ -256,7 +257,14 @@ export class PostgresCatalogDiscoveryReader implements CatalogDiscoveryReader {
 
     const [countRows, productRows] = await Promise.all([
       buildCategoryFilteredProductCountQuery(categoryId, filterState, schema),
-      buildCategoryFilteredProductsQuery(categoryId, safePage, safePageSize, filterState, schema),
+      buildCategoryFilteredProductsQuery(
+        categoryId,
+        safePage,
+        safePageSize,
+        filterState,
+        schema,
+        pagination.highlightSellableStock
+      ),
     ]);
 
     const totalItems = countRows[0]?.count ?? 0;
@@ -289,7 +297,14 @@ export class PostgresCatalogDiscoveryReader implements CatalogDiscoveryReader {
 
     const [countRows, productRows] = await Promise.all([
       buildBrandFilteredProductCountQuery(brandId, filterState, schema),
-      buildBrandFilteredProductsQuery(brandId, safePage, safePageSize, filterState, schema),
+      buildBrandFilteredProductsQuery(
+        brandId,
+        safePage,
+        safePageSize,
+        filterState,
+        schema,
+        pagination.highlightSellableStock
+      ),
     ]);
 
     const totalItems = countRows[0]?.count ?? 0;

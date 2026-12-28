@@ -298,3 +298,7 @@
     transition-duration: 0ms;
   }
 }
+.availability {
+  font-size: var(--type-body-small-size, 13px);
+  color: var(--color-text-muted, #71717a);
+}

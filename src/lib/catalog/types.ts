@@ -40,6 +40,8 @@ export interface ProductDiscoveryItem {
     height: number | null;
   } | null;
   startingPriceCents: number;
+  /** Whether at least one matching active variant can be sold, for brand and category cards. */
+  hasSellableStock?: boolean;
   /** Resolved from the product's own specification values; absent when the reader has none. */
   specs?: ProductCardSpec[];
   /** Up to three public photos for the card's hover scrub, the card image first. */
@@ -66,6 +68,7 @@ export interface ProductCardImage {
 export interface PaginationOptions {
   page: number;
   pageSize: number;
+  highlightSellableStock?: boolean;
 }
 
 export interface PaginatedResult<T> {

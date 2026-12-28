@@ -214,6 +214,11 @@ export function ProductCard({
           )}
         </div>
 
+        {product.hasSellableStock && (
+          <span className={styles.availability} data-testid="catalog-stock-label">
+            {hasSinglePrice ? "En stock" : "Variantes en stock"}
+          </span>
+        )}
         {product.colors && <ColorDots colors={product.colors} href={href} />}
       </div>
 

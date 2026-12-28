@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { sellableVariantUnits } from "@/lib/catalog/postgres-product-detail-queries";
 import {
   brands,
   categories,
@@ -41,8 +42,9 @@ export function buildEligibleStartingPriceSql(
 
 export function buildEligibleVariantExistsClause(
   minPriceCents: number | null,
-  maxPriceCents: number | null
-): SQL {
+  maxPriceCents: number | null,
+  requireSellableStock = false
+): SQL<boolean> {
   const conditions: SQL[] = [
     sql`${productVariants.productId} = ${products.id}`,
     sql`${productVariants.status} = 'ACTIVE'`,
@@ -55,7 +57,9 @@ export function buildEligibleVariantExistsClause(
     conditions.push(sql`${productVariants.priceCents} <= ${maxPriceCents}`);
   }
 
-  return sql`EXISTS (
+  if (requireSellableStock) conditions.push(sql`${sellableVariantUnits} > 0`);
+
+  return sql<boolean>`EXISTS (
     SELECT 1
     FROM ${productVariants}
     WHERE ${and(...conditions)}
