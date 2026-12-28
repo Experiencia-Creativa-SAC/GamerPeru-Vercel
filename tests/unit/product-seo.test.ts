@@ -48,6 +48,31 @@ describe("SEO comercial", () => {
       { "@type": "BreadcrumbList" },
     ]);
   });
+
+  it("preserves the ATK A9 Pro Max revision in metadata and structured data", () => {
+    const base = createMockProduct();
+    const product = createMockProduct({
+      name: "ATK A9 Pro Max 2.0 White",
+      slug: "atk-a9-pro-max-white",
+      brand: { ...base.brand, name: "ATK", slug: "atk" },
+      variants: [{ ...base.variants[1]!, sku: "ATK-A9-PRO-MAX-WHITE", inStock: true }],
+    });
+
+    const metadata = buildProductMetadata(product);
+    expect(metadata.title).toContain("ATK A9 Pro Max 2.0 White");
+    expect(metadata.openGraph?.title).toContain("ATK A9 Pro Max 2.0 White");
+    expect(metadata.alternates?.canonical).toBe(
+      "https://gamerperu.com/productos/atk-a9-pro-max-white"
+    );
+    expect(buildProductStructuredData(product)?.["@graph"]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: expect.stringContaining("ATK A9 Pro Max 2.0 White"),
+          sku: "ATK-A9-PRO-MAX-WHITE",
+        }),
+      ])
+    );
+  });
 });
 
 function createMockProduct(overrides: Partial<ProductDetailEntity> = {}): ProductDetailEntity {
