@@ -77,7 +77,8 @@ describe("GP-015 AUTH8-BR1 — RBAC Server Authorization Runtime Tests", () => {
 
   it("proves CANONICAL_ROLES and CANONICAL_PERMISSIONS constants are complete", () => {
     expect(CANONICAL_ROLES.length).toBe(5);
-    expect(CANONICAL_PERMISSIONS.length).toBe(11);
+    expect(CANONICAL_PERMISSIONS).toHaveLength(13);
+    expect(CANONICAL_PERMISSIONS).toEqual(expect.arrayContaining(["blog:edit", "blog:publish"]));
   });
 
   it("A: returns UNAUTHENTICATED context when user is not authenticated", async () => {
@@ -218,7 +219,7 @@ describe("GP-015 AUTH8-BR1 — RBAC Server Authorization Runtime Tests", () => {
     expect(await hasPermission("ai:manage_credentials")).toBe(false);
   });
 
-  it("F: grants all 11 permissions explicitly for SUPER_ADMIN via database rows", async () => {
+  it("F: grants all canonical permissions explicitly for SUPER_ADMIN via database rows", async () => {
     const { getVerifiedAuthContext, hasPermission, requirePermission } =
       await import("@/lib/auth/rbac");
 
@@ -231,7 +232,7 @@ describe("GP-015 AUTH8-BR1 — RBAC Server Authorization Runtime Tests", () => {
     expect(context.status).toBe("READY");
     if (context.status === "READY") {
       expect(context.roles).toEqual(["SUPER_ADMIN"]);
-      expect(context.permissions.size).toBe(11);
+      expect(context.permissions.size).toBe(CANONICAL_PERMISSIONS.length);
     }
 
     for (const perm of CANONICAL_PERMISSIONS) {
@@ -467,7 +468,7 @@ describe("GP-015 AUTH8-BR1 — RBAC Server Authorization Runtime Tests", () => {
     expect(context.status).toBe("READY");
     if (context.status === "READY") {
       expect(context.roles).toEqual(["SUPER_ADMIN"]);
-      expect(context.permissions.size).toBe(10);
+      expect(context.permissions.size).toBe(subsetPermissions.length);
       expect(context.permissions.has("audit:export")).toBe(false);
     }
 

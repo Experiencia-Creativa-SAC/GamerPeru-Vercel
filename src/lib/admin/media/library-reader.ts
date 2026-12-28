@@ -151,13 +151,16 @@ export async function readMediaUsage(
         JOIN ${mediaAssets} ON ${mediaAssets.id} = refs.asset_id
         WHERE ${mediaAssets.id} = ${assetId} AND ${publicImage}
     )
-    SELECT u.*, COALESCE(p.name, b.name) AS owner_name, v.title AS variant_title,
+    SELECT u.*, COALESCE(p.name, b.name, article_title.title, article.slug) AS owner_name, v.title AS variant_title,
            h.section_type, h.content AS section_content, h.is_visible AS section_visible
       FROM usages u
-      LEFT JOIN products p ON p.id = u.owner_id AND u.placement NOT IN ('HOME', 'BRAND')
+      LEFT JOIN products p ON p.id = u.owner_id AND u.placement NOT IN ('HOME', 'BRAND', 'BLOG')
       LEFT JOIN brands b ON b.id = u.owner_id AND u.placement = 'BRAND'
       LEFT JOIN home_sections h ON h.id = u.owner_id AND u.placement = 'HOME'
       LEFT JOIN product_variants v ON v.id = u.variant_id AND v.product_id = p.id
+      LEFT JOIN blog_articles article ON article.id = u.owner_id AND u.placement = 'BLOG'
+      LEFT JOIN blog_article_revisions article_title
+        ON article_title.id = COALESCE(article.published_revision_id, article.draft_revision_id)
       ORDER BY owner_name, h.display_order, u.owner_id, u.placement, u.variant_id
       LIMIT ${MEDIA_PAGE_SIZE + 1} OFFSET ${(page - 1) * MEDIA_PAGE_SIZE}
   `);

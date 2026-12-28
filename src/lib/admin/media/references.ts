@@ -58,6 +58,12 @@ export const mediaReferences = sql`
     CROSS JOIN LATERAL media_document_references(revision.blocks, 'story') AS asset(key)
     JOIN media_assets a ON a.object_key = asset.key
   UNION ALL
+  SELECT revision.cover_media_id, 'BLOG', revision.article_id, NULL::uuid
+    FROM blog_article_revisions revision WHERE revision.cover_media_id IS NOT NULL
+  UNION ALL
+  SELECT m.media_asset_id, 'BLOG', revision.article_id, NULL::uuid
+    FROM blog_revision_media m JOIN blog_article_revisions revision ON revision.id = m.revision_id
+  UNION ALL
   SELECT a.id, 'VARIANT_THUMBNAIL', p.id, v.id
     FROM products p
     CROSS JOIN LATERAL jsonb_each(
