@@ -219,6 +219,9 @@ export function ProductCard({
             {hasSinglePrice ? "En stock" : "Variantes en stock"}
           </span>
         )}
+        {product.hasSellableStock === false && (
+          <span className={styles.availability}>Agotado a este precio</span>
+        )}
         {product.colors && <ColorDots colors={product.colors} href={href} />}
       </div>
 

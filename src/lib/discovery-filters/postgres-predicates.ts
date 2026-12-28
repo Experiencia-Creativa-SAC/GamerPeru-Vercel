@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { sellableVariantUnits } from "@/lib/catalog/postgres-product-detail-queries";
 import {
   brands,
   categories,
@@ -17,10 +16,10 @@ import type {
   ValidatedSpecificationSchema,
 } from "./types";
 
-export function buildEligibleStartingPriceSql(
+export function eligibleProductVariantConditions(
   minPriceCents: number | null,
   maxPriceCents: number | null
-): SQL<number> {
+): SQL[] {
   const conditions: SQL[] = [
     sql`${productVariants.productId} = ${products.id}`,
     sql`${productVariants.status} = 'ACTIVE'`,
@@ -33,36 +32,28 @@ export function buildEligibleStartingPriceSql(
     conditions.push(sql`${productVariants.priceCents} <= ${maxPriceCents}`);
   }
 
+  return conditions;
+}
+
+export function buildEligibleStartingPriceSql(
+  minPriceCents: number | null,
+  maxPriceCents: number | null
+): SQL<number> {
   return sql<number>`(
     SELECT MIN(${productVariants.priceCents})
     FROM ${productVariants}
-    WHERE ${and(...conditions)}
+    WHERE ${and(...eligibleProductVariantConditions(minPriceCents, maxPriceCents))}
   )`;
 }
 
 export function buildEligibleVariantExistsClause(
   minPriceCents: number | null,
-  maxPriceCents: number | null,
-  requireSellableStock = false
+  maxPriceCents: number | null
 ): SQL<boolean> {
-  const conditions: SQL[] = [
-    sql`${productVariants.productId} = ${products.id}`,
-    sql`${productVariants.status} = 'ACTIVE'`,
-  ];
-
-  if (minPriceCents !== null) {
-    conditions.push(sql`${productVariants.priceCents} >= ${minPriceCents}`);
-  }
-  if (maxPriceCents !== null) {
-    conditions.push(sql`${productVariants.priceCents} <= ${maxPriceCents}`);
-  }
-
-  if (requireSellableStock) conditions.push(sql`${sellableVariantUnits} > 0`);
-
   return sql<boolean>`EXISTS (
     SELECT 1
     FROM ${productVariants}
-    WHERE ${and(...conditions)}
+    WHERE ${and(...eligibleProductVariantConditions(minPriceCents, maxPriceCents))}
   )`;
 }
 
@@ -232,10 +223,9 @@ export function buildProductSortOrderBy(
   sort: DiscoverySort,
   _surface: DiscoverySurface,
   minPriceCents: number | null,
-  maxPriceCents: number | null
+  maxPriceCents: number | null,
+  startingPriceSql = buildEligibleStartingPriceSql(minPriceCents, maxPriceCents)
 ): SQL[] {
-  const startingPriceSql = buildEligibleStartingPriceSql(minPriceCents, maxPriceCents);
-
   if (sort === "precio-menor") {
     return [asc(startingPriceSql), desc(products.createdAt), desc(products.id)];
   }

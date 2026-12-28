@@ -132,7 +132,7 @@ export function toDiscoveryItem(row: ProductRow): ProductDiscoveryItem {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    ...(row.hasSellableStock ? { hasSellableStock: true } : {}),
+    ...(row.hasSellableStock === null ? {} : { hasSellableStock: row.hasSellableStock }),
     subtitle: row.subtitle,
     brand: {
       name: row.brandName,

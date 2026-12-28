@@ -62,8 +62,10 @@ it("orders the complete brand and category result by matching sellable stock, th
     await tx`insert into inventory_items(id,variant_id,location_id,quantity_on_hand)
       values (${randomUUID()},${inactive},${secondaryLocation},10)`;
     const cheap = randomUUID();
-    await tx`insert into product_variants(id,product_id,sku,title,price_cents)
-      values (${cheap},${sellable.id},${cheap},'Otra variante agotada',5500)`;
+    const samePriceWithoutStock = randomUUID();
+    await tx`insert into product_variants(id,product_id,sku,title,price_cents,compare_at_price_cents)
+      values (${cheap},${sellable.id},${cheap},'Otra variante agotada',5500,7900),
+      (${samePriceWithoutStock},${sellable.id},${samePriceWithoutStock},'Mismo precio agotado',15000,19000)`;
   });
 
   const reader = new PostgresCatalogDiscoveryReader();
@@ -76,21 +78,34 @@ it("orders the complete brand and category result by matching sellable stock, th
     expect(first).toMatchObject({
       totalItems: 3,
       totalPages: 3,
-      items: [{ id: sellable.id, hasSellableStock: true, startingPriceCents: 5500 }],
+      items: [
+        {
+          id: sellable.id,
+          hasSellableStock: true,
+          startingPriceCents: 15000,
+          compareAtPriceCents: null,
+        },
+      ],
     });
     const second = await list({ ...page, page: 2 }, filter);
     const third = await list({ ...page, page: 3 }, filter);
     expect(new Set([first.items[0]?.id, second.items[0]?.id, third.items[0]?.id])).toEqual(
       new Set(ids)
     );
-    expect([...second.items, ...third.items].every((item) => !item.hasSellableStock)).toBe(true);
+    expect([...second.items, ...third.items].every((item) => item.hasSellableStock === false)).toBe(
+      true
+    );
 
     const byPrice = await list(page, { ...filter, sort: "precio-mayor" });
-    expect(byPrice.items[0]?.id).toBe(inactiveOnly.id);
+    expect(byPrice.items[0]).toMatchObject({ id: sellable.id, startingPriceCents: 15000 });
     const affordable = await list(page, { ...filter, price: { minCents: null, maxCents: 6000 } });
     expect(affordable.totalItems).toBe(1);
-    expect(affordable.items[0]?.id).toBe(sellable.id);
-    expect(affordable.items[0]?.hasSellableStock).toBeUndefined();
+    expect(affordable.items[0]).toMatchObject({
+      id: sellable.id,
+      hasSellableStock: false,
+      startingPriceCents: 5500,
+      compareAtPriceCents: 7900,
+    });
   }
   expect(
     (await reader.getPublishedProductsByBrand(brand, { page: 1, pageSize: 1 })).items[0]

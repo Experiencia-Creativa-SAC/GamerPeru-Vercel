@@ -64,6 +64,21 @@ describe("Catalog Components (Server Markup)", () => {
       expect(html).toContain("Marca QA");
       expect(html).not.toContain('href="/marcas/marca-qa"');
     });
+
+    it("associates the displayed price with the availability of matching variants", () => {
+      const available = renderToStaticMarkup(
+        <ProductCard product={{ ...MOCK_PRODUCT, hasSellableStock: true }} />
+      );
+      const unavailable = renderToStaticMarkup(
+        <ProductCard product={{ ...MOCK_PRODUCT, hasSellableStock: false }} />
+      );
+
+      expect(available).toContain("S/ 149.90");
+      expect(available).toContain("Variantes en stock");
+      expect(unavailable).toContain("S/ 149.90");
+      expect(unavailable).toContain("Agotado a este precio");
+      expect(unavailable).not.toContain("catalog-stock-label");
+    });
   });
 
   describe("ProductCardFallback", () => {
