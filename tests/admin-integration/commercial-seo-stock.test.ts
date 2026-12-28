@@ -15,7 +15,7 @@ const fixtures = [
   { id: randomUUID(), variant: randomUUID(), price: 10000, onHand: 4, reserved: 2, allocated: 2 },
   { id: randomUUID(), variant: randomUUID(), price: 11000, onHand: 0, reserved: 0, allocated: 0 },
 ] as const;
-const [sellable, occupied, inactiveOnly] = fixtures;
+const [sellable, , inactiveOnly] = fixtures;
 const ids = fixtures.map(({ id }) => id);
 const filter: DiscoveryFilterState = {
   brands: [],

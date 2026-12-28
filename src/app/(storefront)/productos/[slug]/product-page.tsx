@@ -205,7 +205,7 @@ export async function renderProductPage(
         </div>
       )}
 
-      {(buyingGuide || editorialProducts.length > 0) && (
+      {(buyingGuide !== undefined || editorialProducts.length > 0) && (
         <nav className={styles.pageWrapper} aria-label="Ayuda para elegir">
           <ul className={styles.buyingGuideLinks}>
             {buyingGuide && (
