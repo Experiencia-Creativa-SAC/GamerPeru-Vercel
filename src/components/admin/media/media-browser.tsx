@@ -56,7 +56,7 @@ function Thumbnail({ image }: { image: MediaLibraryImage }) {
 }
 
 function usageLink(item: MediaUsage): string | null {
-  if (item.placement === "BLOG") return null;
+  if (item.placement === "BLOG") return "/admin/blog/" + item.ownerId;
   if (item.placement === "HOME") return "/admin/home#home-section-" + item.ownerId;
   if (item.placement === "BRAND") return "/admin/taxonomia";
   return (
@@ -221,7 +221,7 @@ interface MediaBrowserProps {
   selected?: readonly string[];
   disabledIds?: ReadonlySet<string>;
   single?: boolean;
-  onToggle?: (id: string) => void;
+  onToggle?: (id: string, image: MediaLibraryImage) => void;
   busy?: boolean;
   onStorageChanged?: () => Promise<void>;
 }
@@ -559,7 +559,7 @@ export function MediaBrowser({
                     disabled={Boolean(
                       unavailable || busy || (!checked && !single && selected.length >= 50)
                     )}
-                    onChange={() => onToggle(image.id)}
+                    onChange={() => onToggle(image.id, image)}
                   />
                 </label>
               ) : (

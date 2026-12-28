@@ -36,7 +36,7 @@ export const mediaListSchema = z
   .refine((input) => !input.from || !input.to || input.from <= input.to);
 
 export type MediaListFilters = z.input<typeof mediaListSchema>;
-export type MediaLibraryMode = "gallery" | "story";
+export type MediaLibraryMode = "gallery" | "story" | "blog";
 
 export interface MediaLibraryImage {
   id: string;

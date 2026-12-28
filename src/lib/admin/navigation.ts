@@ -121,6 +121,15 @@ export const CANONICAL_ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Secciones, textos, imágenes y videos de la portada",
   },
   {
+    id: "blog",
+    label: "Blog",
+    href: "/admin/blog",
+    group: "storefront",
+    iconName: "FileText",
+    requiredPermission: "blog:edit",
+    description: "Artículos y publicaciones editoriales",
+  },
+  {
     id: "storefront-menu",
     label: "Menú y navegación",
     href: "/admin/menu",

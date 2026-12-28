@@ -18,10 +18,13 @@ import { readMediaLibrary, readMediaLibrarySummary, readMediaUsage } from "./lib
 
 export async function listMediaLibraryAction(input: MediaListFilters, mode?: MediaLibraryMode) {
   try {
-    await requirePermission("catalog:manage");
     const parsed = mediaListSchema.safeParse(input);
-    if (!parsed.success || (mode !== undefined && mode !== "gallery" && mode !== "story"))
+    if (
+      !parsed.success ||
+      (mode !== undefined && mode !== "gallery" && mode !== "story" && mode !== "blog")
+    )
       return { ok: false as const, error: "Revisa los filtros y el intervalo de fechas." };
+    await requirePermission(mode === "blog" ? "blog:edit" : "catalog:manage");
     return { ok: true as const, data: await readMediaLibrary(parsed.data, mode) };
   } catch (error) {
     return { ok: false as const, ...mapDomainErrorToUi(error) };
