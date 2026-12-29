@@ -42,7 +42,13 @@ for (const [name, device] of [
   ["mobile", { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } }],
 ] as const) {
   test.describe(`hero poster · ${name}`, () => {
-    test.use(device);
+    test.use({
+      viewport: device.viewport,
+      deviceScaleFactor: device.deviceScaleFactor,
+      hasTouch: device.hasTouch,
+      isMobile: device.isMobile,
+      userAgent: device.userAgent,
+    });
 
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {
@@ -65,6 +71,7 @@ for (const [name, device] of [
       });
       await page.route(heroEmbed, async (route) => {
         await delayedFrame;
+        await new Promise<void>((resolve) => setTimeout(resolve, 2500));
         await route.fulfill({ contentType: "text/html", body: player });
       });
 
