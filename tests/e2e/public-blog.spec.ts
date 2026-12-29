@@ -47,7 +47,7 @@ async function capture(page: Page, name: string, mobile = false) {
       process.env.BLOG_E2E_SCREENSHOTS,
       "blog-" + name + (mobile ? "-movil" : "-escritorio") + ".png"
     ),
-    fullPage: mobile,
+    fullPage: mobile || name === "articulo",
     animations: "disabled",
   });
 }
@@ -362,7 +362,9 @@ test("renders published HTML, invalidates ISR and RSC, and isolates search and d
     imageRequests.every((url) => !/\/_next\/image|\/fotos\/|cdn-cgi\/image|imagedelivery/.test(url))
   ).toBe(true);
 
-  await publicPage.getByRole("searchbox").fill("mouse");
+  await publicPage.goto("/blog");
+  await expect(publicPage.getByRole("searchbox", { name: "Buscar artículos" })).toBeVisible();
+  await publicPage.getByRole("searchbox", { name: "Buscar artículos" }).fill("mouse");
   await publicPage.getByRole("button", { name: "Buscar artículos" }).click();
   await expect(publicPage).toHaveURL(/\/blog\/buscar\?q=mouse$/);
   await expect(publicPage.getByRole("heading", { name: title })).toBeVisible();
