@@ -20,8 +20,7 @@ async function next(page: Page) {
 }
 
 async function fillAnswers(page: Page) {
-  await page.getByLabel("Largo de la mano", { exact: true }).fill(privacyToken);
-  await page.getByLabel("Ancho de la mano (opcional)").fill("8,73");
+  await page.getByLabel("Largo de la mano (opcional)", { exact: true }).fill(privacyToken);
   await next(page);
   await expect(page.getByRole("heading", { name: "¿Cómo agarras el mouse?" })).toBeFocused();
   await page.getByRole("radio", { name: "Claw Dedos arqueados" }).check();
@@ -58,12 +57,18 @@ test("guía, cuatro pasos, imágenes directas, resultados, edición y reinicio",
   const screenshot = (name: string) =>
     tool.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
   await expect(page.getByRole("heading", { name: "Mide tu mano" })).toBeVisible();
-  await page.getByLabel("Largo de la mano", { exact: true }).fill("99");
+  await expect(
+    page.getByText("Medir tu mano es opcional y orientativo.", { exact: false })
+  ).toBeVisible();
+  await expect(tool.getByLabel(/ancho de la mano/i)).toHaveCount(0);
+  await next(page);
+  await expect(page.getByRole("heading", { name: "¿Cómo agarras el mouse?" })).toBeVisible();
+  await tool.getByRole("button", { name: "Atrás", exact: true }).click();
+  await page.getByLabel("Largo de la mano (opcional)", { exact: true }).fill("99");
   await next(page);
   await expect(page.getByText("Escribe un largo entre 7 y 35 cm.")).toBeVisible();
-  await expect(page.getByLabel("Largo de la mano", { exact: true })).toBeFocused();
-  await page.getByLabel("Largo de la mano", { exact: true }).fill(privacyToken);
-  await page.getByLabel("Ancho de la mano (opcional)").fill("8,73");
+  await expect(page.getByLabel("Largo de la mano (opcional)", { exact: true })).toBeFocused();
+  await page.getByLabel("Largo de la mano (opcional)", { exact: true }).fill(privacyToken);
   await screenshot("01-medicion");
 
   await next(page);
@@ -120,7 +125,9 @@ test("guía, cuatro pasos, imágenes directas, resultados, edición y reinicio",
   expect(transformations).toEqual([]);
 
   await page.getByRole("button", { name: "Editar respuestas" }).click();
-  await expect(page.getByLabel("Largo de la mano", { exact: true })).toHaveValue(privacyToken);
+  await expect(page.getByLabel("Largo de la mano (opcional)", { exact: true })).toHaveValue(
+    privacyToken
+  );
   await next(page);
   await next(page);
   await next(page);
@@ -131,7 +138,7 @@ test("guía, cuatro pasos, imágenes directas, resultados, edición y reinicio",
   ).toBeVisible();
   expect(loads).toHaveLength(1);
   await tool.getByRole("button", { name: "Reiniciar" }).click();
-  await expect(page.getByLabel("Largo de la mano", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Largo de la mano (opcional)", { exact: true })).toHaveValue("");
   expect(new URL(page.url()).search).toBe("");
 });
 
@@ -244,7 +251,7 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
     network.push({
       path: url.hostname + url.pathname,
       from,
-      leaked: /18(?:[,.]|%2[cCeE])42|8(?:[,.]|%2[cCeE])73|budget=186/i.test(material),
+      leaked: /18(?:[,.]|%2[cCeE])42|budget=186/i.test(material),
     });
     if (url.hostname === "cdn.gamerperu.com") return route.abort();
     const script = scripts.get(url.href);
@@ -298,7 +305,7 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
       const storage = await page.evaluate(() =>
         JSON.stringify([localStorage, sessionStorage, document.cookie])
       );
-      expect(storage).not.toMatch(/18[,.]42|8[,.]73|186[,.]17/);
+      expect(storage).not.toMatch(/18[,.]42|186[,.]17/);
       expect(page.url()).toBe(liveRoot + wizardPath);
       await page
         .getByTestId("mouse-recommender")

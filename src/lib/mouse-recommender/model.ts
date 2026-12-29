@@ -20,7 +20,6 @@ export const SHAPE_LABELS: Record<MouseShape, string> = {
 
 export interface MouseAnswers {
   handLengthCm: number | null;
-  handWidthCm: number | null;
   grip: MouseGrip | null;
   hand: MouseHand | null;
   game: GamePreference | null;

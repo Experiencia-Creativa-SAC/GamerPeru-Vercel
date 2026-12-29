@@ -8,7 +8,6 @@ import { parseOptionalDecimal, recommendMouses } from "@/lib/mouse-recommender/r
 
 const answers: MouseAnswers = {
   handLengthCm: null,
-  handWidthCm: null,
   grip: null,
   hand: null,
   game: null,

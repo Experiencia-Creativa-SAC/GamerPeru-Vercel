@@ -83,11 +83,6 @@
   color: var(--color-text-secondary);
   margin-block: 6px 14px;
 }
-.fields {
-  display: grid;
-  gap: 15px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .field {
   display: grid;
   gap: 5px;

@@ -21,7 +21,6 @@ const resultStep = steps.length;
 
 type Draft = {
   length: string;
-  width: string;
   grip: NonNullable<MouseAnswers["grip"]> | "";
   hand: NonNullable<MouseAnswers["hand"]> | "";
   game: NonNullable<MouseAnswers["game"]> | "";
@@ -33,7 +32,6 @@ type Draft = {
 
 const initial: Draft = {
   length: "",
-  width: "",
   grip: "",
   hand: "",
   game: "",
@@ -45,7 +43,6 @@ const initial: Draft = {
 
 const numericFields = {
   length: { id: "hand-length", min: 7, max: 35, message: "Escribe un largo entre 7 y 35 cm." },
-  width: { id: "hand-width", min: 3, max: 18, message: "Escribe un ancho entre 3 y 18 cm." },
   weight: { id: "mouse-weight", min: 10, max: 300, message: "Escribe un peso entre 10 y 300 g." },
   budget: {
     id: "mouse-budget",
@@ -55,7 +52,7 @@ const numericFields = {
   },
 };
 type NumericKey = keyof typeof numericFields;
-const stepFields: readonly NumericKey[][] = [["length", "width"], [], ["weight"], ["budget"]];
+const stepFields: readonly NumericKey[][] = [["length"], [], ["weight"], ["budget"]];
 
 function numeric(draft: Draft, key: NumericKey): number | null {
   const { min, max } = numericFields[key];
@@ -66,7 +63,6 @@ function answers(draft: Draft): MouseAnswers {
   const budget = numeric(draft, "budget");
   return {
     handLengthCm: numeric(draft, "length"),
-    handWidthCm: numeric(draft, "width"),
     grip: draft.grip || null,
     hand: draft.hand || null,
     game: draft.game || null,
@@ -245,28 +241,18 @@ export function MouseRecommenderWizard() {
         {step === 0 && (
           <>
             <p className={styles.copy}>
-              Mide la mano abierta y relajada. Puedes omitir cualquiera de las dos medidas.
+              Medir tu mano es opcional y orientativo. Aún no contamos con rangos ergonómicos
+              verificados para los modelos disponibles.
             </p>
-            <div className={styles.fields}>
-              <DecimalField
-                id={numericFields.length.id}
-                label="Largo de la mano"
-                unit="cm"
-                value={draft.length}
-                error={errors.length}
-                hint="Del pliegue de la muñeca a la punta del dedo medio."
-                onChange={(value) => update("length", value)}
-              />
-              <DecimalField
-                id={numericFields.width.id}
-                label="Ancho de la mano (opcional)"
-                unit="cm"
-                value={draft.width}
-                error={errors.width}
-                hint="A la altura de los nudillos, sin incluir el pulgar. Queda como referencia."
-                onChange={(value) => update("width", value)}
-              />
-            </div>
+            <DecimalField
+              id={numericFields.length.id}
+              label="Largo de la mano (opcional)"
+              unit="cm"
+              value={draft.length}
+              error={errors.length}
+              hint="Del pliegue de la muñeca a la punta del dedo medio."
+              onChange={(value) => update("length", value)}
+            />
             <div className={styles.mobileMeasurement}>
               <HandIllustration />
             </div>
