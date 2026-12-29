@@ -8,6 +8,8 @@ import { useAutoplayAllowed, type HomeVideoSource } from "../home-video";
 import styles from "./feature-video.module.css";
 
 const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com";
+const YOUTUBE_READY_POLL_MS = 250;
+const YOUTUBE_READY_TIMEOUT_MS = 10_000;
 
 /** Chromeless background playback, with the JS API on for the play control. */
 export function buildFeatureEmbedSrc(videoId: string): string {
@@ -67,6 +69,7 @@ export function FeatureVideo({ video, eyebrow, title, subtitle, cta }: FeatureVi
   // the server and during hydration, so the embed is never part of the server HTML and
   // reduced-motion visitors get a still stage until they start it themselves.
   const [choice, setChoice] = useState<{ mounted: boolean; playing: boolean } | null>(null);
+  const [frameLoads, setFrameLoads] = useState(0);
   const isMounted = choice?.mounted ?? autoStart;
   const isPlaying =
     choice?.playing ?? (video.kind === "upload" ? autoStart && autoplayAllowed : autoStart);
@@ -82,20 +85,53 @@ export function FeatureVideo({ video, eyebrow, title, subtitle, cta }: FeatureVi
     }
   }, [isPlaying, video.kind]);
 
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (video.kind !== "youtube" || !choice || !frame) return;
+
+    const playerId = "home-feature-video";
+    const send = (message: object) => {
+      frame.contentWindow?.postMessage(JSON.stringify(message), YOUTUBE_ORIGIN);
+    };
+    const applyChoice = () => {
+      send({ event: "command", func: choice.playing ? "playVideo" : "pauseVideo", args: [] });
+    };
+    const askForReady = () => send({ event: "listening", id: playerId });
+    const stopWaiting = () => {
+      window.clearInterval(poll);
+      window.clearTimeout(timeout);
+      window.removeEventListener("message", onMessage);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== YOUTUBE_ORIGIN || event.source !== frame.contentWindow) return;
+      if (typeof event.data !== "string") return;
+
+      try {
+        const reply = JSON.parse(event.data);
+        if (reply?.id !== playerId || reply.event !== "onReady") return;
+      } catch {
+        return;
+      }
+
+      applyChoice();
+      stopWaiting();
+    };
+
+    // The embedded player can discard a command sent before it is ready. Reapply the latest
+    // explicit choice on readiness, with a bounded wait for blocked or unreachable players.
+    window.addEventListener("message", onMessage);
+    const poll = window.setInterval(askForReady, YOUTUBE_READY_POLL_MS);
+    const timeout = window.setTimeout(stopWaiting, YOUTUBE_READY_TIMEOUT_MS);
+    applyChoice();
+    askForReady();
+    return stopWaiting;
+  }, [choice, frameLoads, video]);
+
   const togglePlayback = () => {
     if (!isMounted) {
       setChoice({ mounted: true, playing: true });
       return;
     }
-    if (video.kind === "upload") {
-      setChoice({ mounted: true, playing: !isPlaying });
-      return;
-    }
-    const command = isPlaying ? "pauseVideo" : "playVideo";
-    frameRef.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: "command", func: command, args: [] }),
-      YOUTUBE_ORIGIN
-    );
     setChoice({ mounted: true, playing: !isPlaying });
   };
 
@@ -134,6 +170,9 @@ export function FeatureVideo({ video, eyebrow, title, subtitle, cta }: FeatureVi
               allow="autoplay; encrypted-media"
               referrerPolicy="strict-origin-when-cross-origin"
               tabIndex={-1}
+              onLoad={() => {
+                if (choice) setFrameLoads((loads) => loads + 1);
+              }}
               data-testid="feature-video-frame"
             />
           )}
