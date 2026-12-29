@@ -1,3 +1,4 @@
+/// <reference types="next/image-types/global" />
 import "server-only";
 import React from "react";
 import type { ProductDiscoveryItem } from "@/lib/catalog/types";
@@ -20,6 +21,7 @@ import { ProductCarousel } from "./product-carousel/product-carousel";
 import { SplitShowcase } from "./split-showcase/split-showcase";
 import { TrustStrip } from "./trust-strip/trust-strip";
 import { VideoHero } from "./video-hero/video-hero";
+import mchoseHeroPoster from "./video-hero/mchose-k7-v2-hero-poster.webp";
 
 async function loadSectionProducts(section: HomeSection): Promise<ProductDiscoveryItem[]> {
   if (section.type === "product_carousel" || section.type === "catalog_rail") {
@@ -93,6 +95,11 @@ export async function HomeSections({ home, storeLayerClassName, storeIntro }: Ho
           heading={hero.content.heading}
           scrollHintLabel={hero.content.scrollHintLabel}
           video={video(hero.content.video)}
+          youtubePoster={
+            hero.content.video.kind === "youtube" && hero.content.video.videoId === "2gX-vyQwHsA"
+              ? mchoseHeroPoster
+              : undefined
+          }
           twitch={hero.content.twitch}
           revealTargetId={storeLayerId}
         />
