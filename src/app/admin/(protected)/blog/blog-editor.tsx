@@ -393,6 +393,19 @@ export function BlogEditor({
                 }}
               />
             </label>
+            <label className={styles.field}>
+              Posición destacada <small>Opcional · 1 es la mayor prioridad</small>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={details.featuredPosition ?? ""}
+                onChange={(e) =>
+                  edit("featuredPosition", e.target.value ? e.target.valueAsNumber : null)
+                }
+              />
+            </label>
             {published && (
               <p className={styles.muted}>El slug queda fijo tras la primera publicación.</p>
             )}

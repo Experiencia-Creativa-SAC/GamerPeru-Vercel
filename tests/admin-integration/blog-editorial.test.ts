@@ -201,6 +201,8 @@ describe("ciclo editorial del blog", () => {
     expect(vi.mocked(revalidateTag).mock.calls).toEqual([
       ["blog:article:" + input.slug, { expire: 0 }],
       ["blog:index", { expire: 0 }],
+      ["blog:sitemap", { expire: 0 }],
+      ["blog:category:reviews", { expire: 0 }],
     ]);
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path)).toEqual([
       "/blog/" + input.slug,

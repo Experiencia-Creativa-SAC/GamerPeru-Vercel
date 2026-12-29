@@ -1,8 +1,10 @@
 name: Commercial release checks
 
 on:
+  push:
+    branches: [codex/release-comercial]
   pull_request:
-    branches: [codex/release-comercial, codex/blog-persistencia]
+    branches: [codex/release-comercial, codex/blog-persistencia, codex/blog-admin]
 
 permissions:
   contents: read

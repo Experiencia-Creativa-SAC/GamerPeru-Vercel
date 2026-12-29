@@ -111,7 +111,9 @@ test("editor privado, Multimedia, revisión publicada, responsive y archivado", 
   );
   await page.goto("/admin/blog");
   await expect(page).toHaveURL(/\/auth\/login/);
-  expect((await page.request.get("/blog")).status()).toBe(404);
+  const publicBlog = await page.request.get("/blog");
+  expect(publicBlog.status()).toBe(200);
+  expect(await publicBlog.text()).toContain("noindex");
   const sitemap = await page.request.get("/sitemap.xml");
   expect(sitemap.ok()).toBe(true);
   expect(await sitemap.text()).not.toContain("/blog");
@@ -162,7 +164,7 @@ test("editor privado, Multimedia, revisión publicada, responsive y archivado", 
   else expect(previewCache).toMatch(/no-store|no-cache/);
   const previewHtml = await preview.text();
   expect(previewHtml).toContain("noindex");
-  expect(previewHtml).toContain("<h2>Tamaño y tipo de agarre</h2>");
+  expect(previewHtml).toMatch(/<h2[^>]*>Tamaño y tipo de agarre<\/h2>/);
   const outsider = await browser.newContext({ baseURL });
   try {
     const privateResponse = await outsider.request.get(path + "/preview", { maxRedirects: 0 });

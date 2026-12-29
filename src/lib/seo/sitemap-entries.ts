@@ -10,9 +10,11 @@ import { BUYING_GUIDES } from "@/content/guides";
 import { SOFTWARE_KIND_PAGES } from "@/content/software/kinds";
 import { db } from "@/db";
 import { brands, categories, products } from "@/db/schema";
+import { readBlogSitemap } from "@/lib/blog/sitemap";
 import { cacheCatalogQuery } from "@/lib/catalog/catalog-cache";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { buyingGuidePath } from "@/lib/guides/guide-seo";
+import { logger } from "@/lib/logger";
 
 const ORIGIN = `https://${APP_CONFIG.canonicalHost}`;
 
@@ -82,8 +84,8 @@ function toEntries(
 }
 
 /**
- * Static pages plus published categories, brands and products. Fail-soft: a database problem
- * yields the static pages only instead of an error page for crawlers.
+ * Static pages plus published catalog entries and articles. A reader failure only removes
+ * that reader's entries from this regeneration.
  */
 export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = staticSitemapPaths().map((path) => ({
@@ -92,17 +94,24 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (resolveCatalogReaderMode() === "e2e-fixture") return staticEntries;
 
-  try {
-    const rows = await readCatalogSitemapRows();
-    return [
-      ...staticEntries,
-      ...toEntries("/categorias", rows.categories),
-      ...toEntries("/marcas", rows.brands),
-      ...toEntries("/productos", rows.products),
-    ];
-  } catch {
-    return staticEntries;
-  }
+  const [rows, articles] = await Promise.all([
+    readCatalogSitemapRows().catch(() => null),
+    readBlogSitemap().catch(() => {
+      logger.warn({ event: "blog_sitemap_reader_failed" });
+      return [];
+    }),
+  ]);
+  return [
+    ...staticEntries,
+    ...(rows
+      ? [
+          ...toEntries("/categorias", rows.categories),
+          ...toEntries("/marcas", rows.brands),
+          ...toEntries("/productos", rows.products),
+        ]
+      : []),
+    ...toEntries("/blog", articles),
+  ];
 }
 
 /** Private, transactional and API paths crawlers should not index. */

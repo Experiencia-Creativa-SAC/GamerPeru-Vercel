@@ -62,20 +62,9 @@ export async function listBlogArticles(filters: unknown) {
   return { filters: f, rows: rows.slice(0, BLOG_LIST_SIZE), hasNext: rows.length > BLOG_LIST_SIZE };
 }
 
-export interface BlogProductOption {
-  id: string;
-  name: string;
+export interface BlogProductOption extends ComparisonProduct {
   status: Status;
   visibleInCatalog: boolean;
-  categoryId: string | null;
-  variants: {
-    id: string;
-    title: string;
-    inStock: boolean;
-    priceCents: number;
-    values: Record<string, string>;
-  }[];
-  fields: ComparisonProduct["fields"];
 }
 
 export interface BlogMediaOption {
@@ -85,7 +74,7 @@ export interface BlogMediaOption {
 }
 
 async function productOptions(
-  rows: { id: string; name: string; status: Status }[]
+  rows: Pick<BlogProductOption, "id" | "name" | "slug" | "status" | "categoryId">[]
 ): Promise<BlogProductOption[]> {
   if (!rows.length) return [];
   const eligible = new Map(
@@ -96,15 +85,8 @@ async function productOptions(
     return {
       ...row,
       visibleInCatalog: Boolean(product?.variants.length),
-      categoryId: product?.categoryId ?? null,
-      variants:
-        product?.variants.map(({ id, title, inStock, priceCents, values }) => ({
-          id,
-          title,
-          inStock,
-          priceCents,
-          values,
-        })) ?? [],
+      imageUrl: product?.imageUrl ?? null,
+      variants: product?.variants ?? [],
       fields: product?.fields ?? [],
     };
   });
@@ -115,7 +97,13 @@ export async function searchBlogProducts(rawQuery: unknown) {
   const query = z.string().trim().max(100).parse(rawQuery);
   const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
   const rows = await db
-    .select({ id: products.id, name: products.name, status: products.status })
+    .select({
+      id: products.id,
+      name: products.name,
+      slug: products.slug,
+      status: products.status,
+      categoryId: products.categoryId,
+    })
     .from(products)
     .innerJoin(brands, eq(brands.id, products.brandId))
     .innerJoin(categories, eq(categories.id, products.categoryId))
@@ -189,6 +177,8 @@ export async function readBlogEditor(rawId: string): Promise<BlogEditorSnapshot 
         variantId: blogRevisionProducts.variantId,
         placement: blogRevisionProducts.placement,
         name: products.name,
+        slug: products.slug,
+        categoryId: products.categoryId,
         status: products.status,
       })
       .from(blogRevisionProducts)
@@ -209,7 +199,10 @@ export async function readBlogEditor(rawId: string): Promise<BlogEditorSnapshot 
       : [],
   ]);
   const productRows = new Map(
-    references.map(({ productId: id, name, status }) => [id, { id, name, status }])
+    references.map(({ productId: id, name, slug, categoryId, status }) => [
+      id,
+      { id, name, slug, categoryId, status },
+    ])
   );
   return {
     articleId: item.id,
