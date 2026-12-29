@@ -18,6 +18,11 @@ const player = `<!doctype html><div role="status">playing</div><script>
 </script>`;
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    localStorage.setItem("gp-analytics-consent-v1", "denied");
+    localStorage.setItem("gp-clarity-consent-v1", "denied");
+  });
   await page.route("https://www.youtube-nocookie.com/embed/2gX-vyQwHsA?**", (route) =>
     route.abort("blockedbyclient")
   );
@@ -36,7 +41,6 @@ test("reproduces the latest playback choice after the home film loads late", asy
 
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Rechazar opcionales", exact: true }).click();
     const toggle = page.getByTestId("feature-video-toggle");
     await expect(toggle).toHaveAccessibleName("Pausar el video");
     for (const label of ["Reproducir el video", "Pausar el video", "Reproducir el video"]) {
@@ -57,7 +61,6 @@ test("reproduces the latest playback choice after the home film loads late", asy
 test("the home curtain and catalog stay usable when both videos are blocked", async ({ page }) => {
   await page.route(featureEmbed, (route) => route.abort("blockedbyclient"));
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Rechazar opcionales", exact: true }).click();
   const hint = page.getByTestId("video-hero-scroll-hint");
   await hint.focus();
   await page.keyboard.press("Enter");
@@ -65,6 +68,6 @@ test("the home curtain and catalog stay usable when both videos are blocked", as
   await expect(page.locator("#tienda")).toBeVisible();
   await expect(page.getByTestId("feature-video-toggle")).toBeEnabled();
   await expect(
-    page.getByRole("link", { name: "Ver catálogo", exact: true }).first()
-  ).toBeAttached();
+    page.getByTestId("feature-video").getByRole("link", { name: "Ver más" })
+  ).toHaveAttribute("href", "/productos/atk-a9-pro-max-white");
 });
