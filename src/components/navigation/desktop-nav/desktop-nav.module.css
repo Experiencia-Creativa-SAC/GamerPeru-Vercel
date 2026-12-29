@@ -54,7 +54,7 @@
 }
 
 /*
- * Seven items must fit between the logo and utilities on
+ * The navigation must fit between the logo and utilities on
  * small desktops, so the larger 16px label only applies from 1280px.
  */
 @media (max-width: 1279px) {

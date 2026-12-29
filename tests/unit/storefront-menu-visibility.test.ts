@@ -51,9 +51,10 @@ describe("Menu entry registry", () => {
     expect(descriptorIds).toEqual(navIds);
   });
 
-  it("starts with keyboards and IEMs hidden because the store does not sell them yet", () => {
-    expect(getMenuEntryDescriptor("teclados")?.defaultVisible).toBe(false);
-    expect(getMenuEntryDescriptor("audio")?.defaultVisible).toBe(false);
+  it("includes keyboards, IEMs and both editorial entries in the public defaults", () => {
+    for (const id of ["teclados", "audio", "herramientas", "blog"]) {
+      expect(getMenuEntryDescriptor(id)?.defaultVisible).toBe(true);
+    }
   });
 
   it("keeps the sections the store does sell visible", () => {
@@ -155,14 +156,28 @@ describe("Resolved storefront navigation", () => {
   });
 
   it("omits hidden entries from the top-level menu", async () => {
+    settingsMock.value = settingsMock.value.map((entry) =>
+      ["teclados", "audio"].includes(entry.id) ? { ...entry, isVisible: false } : entry
+    );
     const config = await resolve();
     const ids = config.primaryNav.map((item) => item.id);
     expect(ids).not.toContain("teclados");
     expect(ids).not.toContain("audio");
-    expect(ids).toEqual(["productos", "mouses", "mousepads", "soporte", "software"]);
+    expect(ids).toEqual([
+      "productos",
+      "mouses",
+      "mousepads",
+      "herramientas",
+      "blog",
+      "soporte",
+      "software",
+    ]);
   });
 
   it("removes links pointing at a hidden category from every menu and the footer", async () => {
+    settingsMock.value = settingsMock.value.map((entry) =>
+      ["teclados", "audio"].includes(entry.id) ? { ...entry, isVisible: false } : entry
+    );
     const config = await resolve();
     const serialized = JSON.stringify(config);
     expect(serialized).not.toContain("/categorias/teclados");
@@ -194,6 +209,80 @@ describe("Resolved storefront navigation", () => {
     );
     const config = await resolve();
     expect(config.primaryNav[0]?.id).toBe("mousepads");
+  });
+
+  it("inserts the new entries before Soporte without moving the existing entries", async () => {
+    const config = await resolve();
+    expect(config.primaryNav.map((entry) => entry.label)).toEqual([
+      "Productos",
+      "Mouses",
+      "Teclados",
+      "IEM",
+      "Mousepads",
+      "Herramientas",
+      "Blog",
+      "Soporte",
+      "Software",
+    ]);
+    const tool = config.primaryNav.find((entry) => entry.id === "herramientas")!.sections[0]!
+      .items[0]!;
+    expect(tool.description).toContain("tipo de agarre");
+    expect(config.primaryNav.find((entry) => entry.id === "mouses")?.contextualLinks).toEqual([
+      tool,
+    ]);
+    expect(config.footerColumns.flatMap((column) => column.links)).toEqual(
+      expect.arrayContaining([
+        { label: "Herramientas", href: tool.href },
+        { label: "Blog", href: "/blog" },
+      ])
+    );
+  });
+
+  it("honours saved editorial order, names and visibility on every menu surface", async () => {
+    settingsMock.value = settingsMock.value.map((entry) => {
+      if (entry.id === "blog")
+        return { ...entry, displayOrder: -1, label: "Revista", href: "/blog", isDefault: false };
+      if (entry.id === "herramientas") return { ...entry, isVisible: false, isDefault: false };
+      return entry;
+    });
+    const config = await resolve();
+    expect(config.primaryNav[0]?.label).toBe("Revista");
+    expect(
+      config.primaryNav.find((entry) => entry.id === "mouses")?.contextualLinks
+    ).toBeUndefined();
+    expect(config.footerColumns.flatMap((column) => column.links)).toContainEqual({
+      label: "Revista",
+      href: "/blog",
+    });
+    expect(config.footerColumns.flatMap((column) => column.links)).not.toContainEqual(
+      expect.objectContaining({ label: "Herramientas" })
+    );
+  });
+
+  it("retains the verified tool description after editing the navigation label", async () => {
+    settingsMock.value = settingsMock.value.map((entry) =>
+      entry.id === "herramientas" ? { ...entry, linksConfigured: true } : entry
+    );
+    contentMock.value = {
+      herramientas: [
+        {
+          id: "01a1c000-0000-7000-8000-000000000701",
+          label: "Encuentra tu mouse",
+          href: "/herramientas/recomendador-de-mouses",
+          sectionTitle: "Guías interactivas",
+          placement: "section",
+          icon: null,
+          isVisible: true,
+        },
+      ],
+    };
+    const config = await resolve();
+    expect(config.primaryNav.find((entry) => entry.id === "mouses")?.contextualLinks).toEqual([
+      expect.objectContaining({
+        label: "Encuentra tu mouse",
+        description: expect.stringContaining("presupuesto"),
+      }),
+    ]);
   });
 
   it("drops the brand block entirely when the catalog has no published brands", async () => {

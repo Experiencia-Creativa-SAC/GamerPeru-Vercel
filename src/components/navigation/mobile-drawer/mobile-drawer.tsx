@@ -22,9 +22,12 @@ export interface MobileDrawerProps {
 
 /** Link groups of a category: its series first (the models), then its browse-by sections. */
 function categoryGroups(category: MegaMenuCategory): MegaMenuSection[] {
-  return [...(category.series ?? []), ...category.sections].filter(
-    (group) => group.items.length > 0
-  );
+  const contextual = category.contextualLinks ?? [];
+  return [
+    ...(contextual.length ? [{ title: "Herramientas", items: contextual }] : []),
+    ...(category.series ?? []),
+    ...category.sections,
+  ].filter((group) => group.items.length > 0);
 }
 
 /**
@@ -108,6 +111,20 @@ export function MobileDrawer({
 
             <nav className={styles.drawerContent} aria-label="Categorías principales">
               {items.map((category) => {
+                const groups = categoryGroups(category);
+                if (!category.menuLayout && groups.length === 0 && !category.tiles?.length) {
+                  return (
+                    <div key={category.id} className={styles.categoryGroup}>
+                      <Link
+                        href={category.href}
+                        className={styles.groupSummary}
+                        onClick={requestClose}
+                      >
+                        {category.label}
+                      </Link>
+                    </div>
+                  );
+                }
                 const isExpanded = expandedId === category.id;
                 const sectionId = `drawer-cat-${category.id}`;
 
@@ -142,18 +159,22 @@ export function MobileDrawer({
                           transition={accordionTransition}
                         >
                           <div className={styles.accordionInner}>
-                            <Link
-                              href={category.href}
-                              className={styles.viewAll}
-                              onClick={requestClose}
-                            >
-                              <span>Ver todo en {category.label}</span>
-                              <Icon icon={ArrowRight} size="sm" aria-hidden="true" />
-                            </Link>
+                            {category.showOverviewLink !== false && (
+                              <Link
+                                href={category.href}
+                                className={styles.viewAll}
+                                onClick={requestClose}
+                              >
+                                <span>Ver todo en {category.label}</span>
+                                <Icon icon={ArrowRight} size="sm" aria-hidden="true" />
+                              </Link>
+                            )}
 
-                            {categoryGroups(category).map((group) => (
+                            {groups.map((group) => (
                               <div key={group.title} className={styles.linkGroup}>
-                                <p className={styles.linkGroupTitle}>{group.title}</p>
+                                {(groups.length > 1 || group.title !== category.label) && (
+                                  <p className={styles.linkGroupTitle}>{group.title}</p>
+                                )}
                                 <ul className={styles.subList}>
                                   {group.items.map((item) => (
                                     <li key={item.href + item.label}>
@@ -164,6 +185,11 @@ export function MobileDrawer({
                                       >
                                         {item.label}
                                       </Link>
+                                      {item.description && category.showOverviewLink === false && (
+                                        <small className={styles.subLinkDescription}>
+                                          {item.description}
+                                        </small>
+                                      )}
                                       {!!item.children?.length && (
                                         <ul
                                           className={styles.nestedList}

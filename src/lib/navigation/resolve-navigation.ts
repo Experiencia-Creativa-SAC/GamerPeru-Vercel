@@ -1,7 +1,14 @@
 import "server-only";
+import { cache } from "react";
+import { orderMenuEntries } from "./menu-entries";
 import { getEditableMenuLinks } from "./menu-content";
 import { selectProducts } from "@/lib/catalog/curated-products";
-import { NAVIGATION_CONFIG } from "@/components/navigation/navigation-data";
+import {
+  BLOG_MENU_ID,
+  NAVIGATION_CONFIG,
+  TOOLS_MENU_ID,
+  getMouseRecommenderMenuLink,
+} from "@/components/navigation/navigation-data";
 import type {
   FooterColumn,
   MegaMenuCategory,
@@ -83,7 +90,7 @@ function buildFooterColumns(
  * 3. Links pointing at a hidden category, wherever they appear, so hiding a section removes it
  *    from every menu, tile and footer column at once.
  */
-export async function getStorefrontNavigation(): Promise<NavigationConfig> {
+export const getStorefrontNavigation = cache(async (): Promise<NavigationConfig> => {
   const [settings, facts, catalogEntries, editableLinks] = await Promise.all([
     getMenuEntrySettings(),
     getCatalogNavigationFacts(),
@@ -92,11 +99,7 @@ export async function getStorefrontNavigation(): Promise<NavigationConfig> {
   ]);
 
   const isHidden = buildHiddenMatcher(settings);
-  // Sorted here rather than trusting the caller, so the rendered order never depends on how the
-  // settings happened to come back from storage.
-  const visible = settings
-    .filter((entry) => entry.isVisible)
-    .sort((a, b) => a.displayOrder - b.displayOrder || a.adminLabel.localeCompare(b.adminLabel));
+  const visible = orderMenuEntries(settings).filter((entry) => entry.isVisible);
   const orderById = new Map(visible.map((entry, index) => [entry.id, index]));
   const settingById = new Map<string, MenuEntrySetting>(settings.map((entry) => [entry.id, entry]));
 
@@ -185,11 +188,14 @@ export async function getStorefrontNavigation(): Promise<NavigationConfig> {
             ? visibleCollectionLinks(editableLinks[item.id] ?? [])
             : (editableLinks[item.id] ?? [])
         ).filter((link) => link.isVisible && !isHidden(link.href));
+        const defaults = new Map(
+          item.sections.flatMap((section) => section.items).map((link) => [link.href, link])
+        );
         const groups = new Map<string, NavLink[]>();
         for (const link of links.filter((link) => link.placement === "section")) {
           groups.set(link.sectionTitle, [
             ...(groups.get(link.sectionTitle) ?? []),
-            { label: link.label, href: link.href },
+            { ...defaults.get(link.href), label: link.label, href: link.href },
           ]);
         }
         resolved.sections = [...groups].map(([title, items]) => ({ title, items }));
@@ -207,13 +213,35 @@ export async function getStorefrontNavigation(): Promise<NavigationConfig> {
           : [];
       }
       return resolved;
-    });
+    })
+    .filter((entry) => entry.id !== TOOLS_MENU_ID || entry.sections.length > 0);
+
+  const tools = primaryNav.find((entry) => entry.id === TOOLS_MENU_ID);
+  const blog = primaryNav.find((entry) => entry.id === BLOG_MENU_ID);
+  const recommender = getMouseRecommenderMenuLink({ primaryNav });
+  const mouseMenu = primaryNav.find((entry) => entry.id === "mouses");
+  if (mouseMenu && recommender) {
+    mouseMenu.contextualLinks = [recommender];
+    mouseMenu.sections = filterSections(mouseMenu.sections, (href) => href === recommender.href);
+  }
 
   // The collection tabs use the same editable links as the Productos editor and mobile menu.
   const productTypes = (primaryNav.find((item) => item.menuLayout === "products")?.sections ?? [])
     .flatMap((section) => section.items)
     .filter((link) => !isHidden(link.href));
 
+  const footerColumns = NAVIGATION_CONFIG.footerColumns.map((column, index) =>
+    index === 0
+      ? {
+          ...column,
+          links: [
+            ...column.links,
+            ...(tools ? [{ label: tools.label, href: tools.sections[0]!.items[0]!.href }] : []),
+            ...(blog ? [{ label: blog.label, href: blog.href }] : []),
+          ],
+        }
+      : column
+  );
   return {
     ...NAVIGATION_CONFIG,
     primaryNav,
@@ -234,7 +262,7 @@ export async function getStorefrontNavigation(): Promise<NavigationConfig> {
       productTypes
     ),
     productTypes,
-    footerColumns: buildFooterColumns(NAVIGATION_CONFIG.footerColumns, {
+    footerColumns: buildFooterColumns(footerColumns, {
       productColumns: buildFooterProductColumns(catalogEntries, (slug) =>
         isHidden(`/categorias/${slug}`)
       ),
@@ -242,4 +270,4 @@ export async function getStorefrontNavigation(): Promise<NavigationConfig> {
       isHidden,
     }),
   };
-}
+});

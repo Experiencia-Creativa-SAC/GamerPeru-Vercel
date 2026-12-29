@@ -1,7 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "@/components/app-link";
-import { MOUSE_RECOMMENDER_PATH } from "@/lib/mouse-recommender/model";
+import { ArrowRight } from "lucide-react";
+import { getMouseRecommenderMenuLink } from "@/components/navigation/navigation-data";
+import { getStorefrontNavigation } from "@/lib/navigation/resolve-navigation";
 import { getCommercialBuyingGuide } from "@/content/seo/commercial-catalog";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import {
@@ -185,6 +187,11 @@ export default async function CategoryPage({
 
   const cleanCategoryUrl = `/categorias/${slug}`;
   const buyingGuide = getCommercialBuyingGuide(slug);
+  const showEditorialLinks = !isFiltered && filterState.sort === null && paginated.page === 1;
+  const recommender =
+    slug === "mouses" && showEditorialLinks
+      ? getMouseRecommenderMenuLink(await getStorefrontNavigation())
+      : undefined;
 
   const breadcrumbs = [
     { label: "Inicio", href: "/" },
@@ -211,6 +218,12 @@ export default async function CategoryPage({
         visuallyHidden
       />
 
+      {recommender && (
+        <Link href={recommender.href} className={styles.categoryTool} prefetch={false}>
+          {recommender.label} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
+
       <DiscoveryShell
         basePath={`/categorias/${slug}`}
         totalProducts={paginated.totalItems}
@@ -235,14 +248,9 @@ export default async function CategoryPage({
       ) : (
         <CatalogEmptyState />
       )}
-      {buyingGuide && !isFiltered && filterState.sort === null && paginated.page === 1 && (
+      {buyingGuide && showEditorialLinks && (
         <nav className={styles.editorialLinks} aria-label="Guía de compra">
           <Link href={buyingGuide.href}>{buyingGuide.label}</Link>
-          {slug === "mouses" && (
-            <Link href={MOUSE_RECOMMENDER_PATH} prefetch={false}>
-              Recomendador de mouses
-            </Link>
-          )}
         </nav>
       )}
     </main>

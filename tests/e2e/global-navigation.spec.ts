@@ -105,11 +105,15 @@ test.describe("GP-009 Global Navigation — Shell, Header, MegaMenu, Drawer & Ac
       await expect(nav.locator(`a[href='${href}']`).first()).toBeAttached();
     }
 
-    // Entries hidden by default (Teclados, IEM) must not leak links anywhere in the primary nav
-    for (const href of ["/categorias/teclados", "/categorias/audio"]) {
-      await expect(nav.locator(`a[href^='${href}']`)).toHaveCount(0);
-    }
-    await expect(nav.getByRole("button", { name: "Teclados", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("button", { name: "Teclados", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "IEM", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Blog", exact: true })).toHaveAttribute(
+      "href",
+      "/blog"
+    );
+    await expect(
+      nav.locator('a[href="/herramientas/recomendador-de-mouses"]').first()
+    ).toBeAttached();
 
     // Open MegaMenu and assert full-width geometry relative to SiteHeader
     const header = page.locator("header");

@@ -34,6 +34,7 @@ export function MegaMenuLinks({ category, isOpen, onNavigate }: MegaMenuLinksPro
           <Link href={link.href} className={styles.link} onClick={onNavigate}>
             <SweepUnderline trigger="link">{link.label}</SweepUnderline>
           </Link>
+          {link.description && <p className={styles.description}>{link.description}</p>}
         </m.li>
       ))}
     </m.ul>

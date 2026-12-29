@@ -55,3 +55,21 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
+
+.categoryTool {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: 0 var(--space-2);
+  color: var(--color-brand-active);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.categoryTool:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--color-border-focus));
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}

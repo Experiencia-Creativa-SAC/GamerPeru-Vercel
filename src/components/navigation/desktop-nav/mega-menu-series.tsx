@@ -77,6 +77,16 @@ export function MegaMenuSeries({ category, isOpen, onNavigate }: MegaMenuSeriesP
 
         {/* Leads to the whole category, so a short list never reads as everything there is. */}
         <m.div className={styles.seriesFooter} variants={SLIDE_FROM_RIGHT}>
+          {category.contextualLinks?.map((link) => (
+            <MegaMenuArrowLink
+              key={link.href}
+              href={link.href}
+              className={styles.contextLink}
+              onClick={onNavigate}
+            >
+              {link.label}
+            </MegaMenuArrowLink>
+          ))}
           <div className={styles.moreRow}>
             <MegaMenuArrowLink
               href={category.href}

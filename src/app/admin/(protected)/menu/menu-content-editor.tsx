@@ -9,6 +9,7 @@ import {
   type EditableMenuContent,
   type EditableMenuLink,
 } from "@/lib/navigation/menu-content-schema";
+import { BLOG_MENU_ID, TOOLS_MENU_ID } from "@/components/navigation/navigation-data";
 import { updateMenuContentAction } from "@/lib/admin/menu/actions";
 import type { ProductOption } from "@/components/admin/product-selection";
 import { defaultMenuDisplay } from "@/lib/navigation/menu-display";
@@ -133,15 +134,17 @@ export function MenuContentEditor({
                   onChange={(event) => setDraft({ ...draft, label: event.target.value })}
                 />
               </label>
-              <label>
-                Destino de la sección
-                <input
-                  value={draft.href}
-                  maxLength={500}
-                  disabled={pending}
-                  onChange={(event) => setDraft({ ...draft, href: event.target.value })}
-                />
-              </label>
+              {draft.entryId !== TOOLS_MENU_ID && (
+                <label>
+                  Destino de la sección
+                  <input
+                    value={draft.href}
+                    maxLength={500}
+                    disabled={pending}
+                    onChange={(event) => setDraft({ ...draft, href: event.target.value })}
+                  />
+                </label>
+              )}
             </div>
             {catalogProducts && (
               <div className={styles.entryFields} role="group" aria-label="Contenido a editar">
@@ -165,7 +168,7 @@ export function MenuContentEditor({
                 </button>
               </div>
             )}
-            {catalogProducts && !showLinks ? (
+            {draft.entryId === BLOG_MENU_ID ? null : catalogProducts && !showLinks ? (
               <MenuDisplayFields
                 products={catalogProducts}
                 value={draft.display ?? defaultMenuDisplay()}

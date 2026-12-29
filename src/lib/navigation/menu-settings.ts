@@ -6,7 +6,12 @@ import { db } from "@/db";
 import { storefrontMenuEntries } from "@/db/schema";
 import { cacheCatalogQuery } from "@/lib/catalog/catalog-cache";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
-import { MENU_ENTRY_DESCRIPTORS, isKnownMenuEntry, type MenuEntryDescriptor } from "./menu-entries";
+import {
+  MENU_ENTRY_DESCRIPTORS,
+  isKnownMenuEntry,
+  orderMenuEntries,
+  type MenuEntryDescriptor,
+} from "./menu-entries";
 
 export interface MenuEntrySetting extends MenuEntryDescriptor {
   productSelection?: MenuProductSelection;
@@ -78,25 +83,27 @@ export async function getMenuEntrySettings(): Promise<MenuEntrySetting[]> {
     stored.filter((row) => isKnownMenuEntry(row.entryId)).map((r) => [r.entryId, r])
   );
 
-  return MENU_ENTRY_DESCRIPTORS.map((descriptor) => {
-    const row = byId.get(descriptor.id);
-    const selection = MenuProductSelectionSchema.safeParse(row?.productSelection);
-    return {
-      ...descriptor,
-      label: row?.label ?? undefined,
-      href: row?.href ?? undefined,
-      linksConfigured: row?.linksConfigured ?? false,
-      productSelection: selection.success
-        ? {
-            ...selection.data,
-            productSlugs: relational.get(descriptor.id) ?? selection.data.productSlugs,
-          }
-        : undefined,
-      isVisible: row ? row.isVisible : descriptor.defaultVisible,
-      displayOrder: row ? row.displayOrder : descriptor.defaultOrder,
-      isDefault: !row,
-    };
-  }).sort((a, b) => a.displayOrder - b.displayOrder || a.adminLabel.localeCompare(b.adminLabel));
+  return orderMenuEntries(
+    MENU_ENTRY_DESCRIPTORS.map((descriptor) => {
+      const row = byId.get(descriptor.id);
+      const selection = MenuProductSelectionSchema.safeParse(row?.productSelection);
+      return {
+        ...descriptor,
+        label: row?.label ?? undefined,
+        href: row?.href ?? undefined,
+        linksConfigured: row?.linksConfigured ?? false,
+        productSelection: selection.success
+          ? {
+              ...selection.data,
+              productSlugs: relational.get(descriptor.id) ?? selection.data.productSlugs,
+            }
+          : undefined,
+        isVisible: row ? row.isVisible : descriptor.defaultVisible,
+        displayOrder: row ? row.displayOrder : descriptor.defaultOrder,
+        isDefault: !row,
+      };
+    })
+  );
 }
 
 /** Ids the storefront should render, in the operator's order. */
