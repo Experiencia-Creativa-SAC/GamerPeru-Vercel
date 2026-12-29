@@ -1,3 +1,5 @@
+import { BLOG_MENU_ID, TOOLS_MENU_ID } from "@/components/navigation/navigation-data";
+
 /**
  * Canonical description of every top-level storefront menu entry.
  *
@@ -21,6 +23,7 @@ export interface MenuEntryDescriptor {
   /** Entries the store does not sell yet start hidden. */
   defaultVisible: boolean;
   defaultOrder: number;
+  insertBeforeSupport?: boolean;
 }
 
 export const MENU_ENTRY_DESCRIPTORS: MenuEntryDescriptor[] = [
@@ -44,7 +47,7 @@ export const MENU_ENTRY_DESCRIPTORS: MenuEntryDescriptor[] = [
     adminLabel: "Teclados",
     description: "Teclados mecánicos y magnéticos.",
     categorySlug: "teclados",
-    defaultVisible: false,
+    defaultVisible: true,
     defaultOrder: 2,
   },
   {
@@ -52,7 +55,7 @@ export const MENU_ENTRY_DESCRIPTORS: MenuEntryDescriptor[] = [
     adminLabel: "IEM",
     description: "Audífonos in-ear y audio para gaming.",
     categorySlug: "audio",
-    defaultVisible: false,
+    defaultVisible: true,
     defaultOrder: 3,
   },
   {
@@ -62,6 +65,22 @@ export const MENU_ENTRY_DESCRIPTORS: MenuEntryDescriptor[] = [
     categorySlug: "mousepads",
     defaultVisible: true,
     defaultOrder: 4,
+  },
+  {
+    id: TOOLS_MENU_ID,
+    adminLabel: "Herramientas",
+    description: "Accesos a las herramientas interactivas de GamerPerú.",
+    defaultVisible: true,
+    defaultOrder: 100,
+    insertBeforeSupport: true,
+  },
+  {
+    id: BLOG_MENU_ID,
+    adminLabel: "Blog",
+    description: "Guías, reviews y comparativas de periféricos gaming.",
+    defaultVisible: true,
+    defaultOrder: 101,
+    insertBeforeSupport: true,
   },
   {
     id: "soporte",
@@ -85,4 +104,24 @@ export function getMenuEntryDescriptor(entryId: string): MenuEntryDescriptor | u
 
 export function isKnownMenuEntry(entryId: string): boolean {
   return MENU_ENTRY_DESCRIPTORS.some((entry) => entry.id === entryId);
+}
+
+/** Insert newly introduced entries without rewriting the order saved by existing stores.
+ *  The admin stores contiguous positions when the operator explicitly reorders the full menu.
+ */
+export function orderMenuEntries<T extends MenuEntryDescriptor & { displayOrder: number }>(
+  settings: readonly T[]
+): T[] {
+  const sorted = [...settings].sort(
+    (a, b) => a.displayOrder - b.displayOrder || a.adminLabel.localeCompare(b.adminLabel)
+  );
+  const usesNewEntryPosition = (entry: T) =>
+    entry.insertBeforeSupport && entry.displayOrder === entry.defaultOrder;
+  const existing = sorted.filter((entry) => !usesNewEntryPosition(entry));
+  const added = sorted.filter(usesNewEntryPosition);
+  const supportIndex = existing.findIndex(
+    (entry) => entry.id === "soporte" || entry.id === "software"
+  );
+  existing.splice(supportIndex < 0 ? existing.length : supportIndex, 0, ...added);
+  return existing;
 }

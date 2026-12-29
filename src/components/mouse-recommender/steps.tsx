@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { GRIP_LABELS, type MouseGrip } from "@/lib/mouse-recommender/model";
+import { GRIP_PHOTOS } from "./grip-photos";
 import styles from "./mouse-recommender.module.css";
 
 export const GRIPS = [
@@ -50,7 +51,7 @@ export function GripChoices({
               onChange={() => onChange(grip)}
             />
             <Image
-              src={`/recomendador/agarres/${grip}.webp`}
+              src={GRIP_PHOTOS[grip]}
               alt=""
               width={320}
               height={180}

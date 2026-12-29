@@ -1,3 +1,4 @@
+import { MOUSE_RECOMMENDER_PATH } from "@/lib/mouse-recommender/model";
 import type { FooterColumn, NavigationConfig, NavLink } from "./types";
 
 /**
@@ -11,6 +12,24 @@ import type { FooterColumn, NavigationConfig, NavLink } from "./types";
  *    getStorefrontNavigation() to fill them from published catalog data, so the seed never names
  *    a brand, product line or photo the store does not carry.
  */
+export const TOOLS_MENU_ID = "herramientas";
+export const BLOG_MENU_ID = "blog";
+
+const MOUSE_RECOMMENDER_LINK: NavLink = {
+  label: "Recomendador de mouses",
+  href: MOUSE_RECOMMENDER_PATH,
+  description: "Encuentra tu mouse ideal según tus preferencias, tipo de agarre y presupuesto.",
+};
+
+export function getMouseRecommenderMenuLink({
+  primaryNav,
+}: Pick<NavigationConfig, "primaryNav">): NavLink | undefined {
+  return primaryNav
+    .find((entry) => entry.id === TOOLS_MENU_ID)
+    ?.sections.flatMap((section) => section.items)
+    .find((link) => link.href === MOUSE_RECOMMENDER_PATH);
+}
+
 const PRODUCT_TYPES: NavLink[] = [
   { label: "Mouses gaming", href: "/categorias/mouses" },
   { label: "Mousepads", href: "/categorias/mousepads" },
@@ -307,6 +326,16 @@ export const NAVIGATION_CONFIG: NavigationConfig = {
         },
       ],
     },
+    // Keep new entries at the end of the seed: the admin derives stable link IDs from its indices.
+    {
+      id: TOOLS_MENU_ID,
+      label: "Herramientas",
+      href: MOUSE_RECOMMENDER_PATH,
+      menuLayout: "links",
+      showOverviewLink: false,
+      sections: [{ title: "Herramientas", items: [MOUSE_RECOMMENDER_LINK] }],
+    },
+    { id: BLOG_MENU_ID, label: "Blog", href: "/blog", sections: [] },
   ],
   productTypes: PRODUCT_TYPES,
   utilityLinks: {

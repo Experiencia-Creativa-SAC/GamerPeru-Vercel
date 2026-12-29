@@ -232,3 +232,9 @@
 .promoCard:focus-visible {
   border-radius: var(--radius-lg);
 }
+
+.contextLink {
+  width: fit-content;
+  margin-bottom: var(--space-3);
+  color: var(--color-brand-active);
+}

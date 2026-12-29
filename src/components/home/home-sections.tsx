@@ -66,13 +66,14 @@ export interface HomeSectionsProps {
   home: StorefrontHome;
   /** Wraps every section after the hero: the layer that scrolls over the pinned stage. */
   storeLayerClassName?: string;
+  storeIntro?: React.ReactNode;
 }
 
 /**
  * Renders the operator-managed home. Catalog sections only carry a source: their products,
  * prices and stock are read from the catalog here, never from the stored section.
  */
-export async function HomeSections({ home, storeLayerClassName }: HomeSectionsProps) {
+export async function HomeSections({ home, storeLayerClassName, storeIntro }: HomeSectionsProps) {
   const { sections, mediaUrls } = home;
   const [products, brands] = await Promise.all([
     Promise.all(sections.map(loadSectionProducts)),
@@ -107,6 +108,7 @@ export async function HomeSections({ home, storeLayerClassName }: HomeSectionsPr
       )}
 
       <div id={storeLayerId} className={storeLayerClassName}>
+        {storeIntro}
         {rest.map((section, index) => {
           const sectionProducts = products[index + offset] ?? [];
           // The brand strip follows the first section, right where the store begins.

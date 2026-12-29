@@ -77,6 +77,9 @@ export interface MegaMenuCategory {
   href: string;
   menuLayout?: MegaMenuLayout;
   sections: MegaMenuSection[];
+  /** Disclosures without a landing page list their child links only. */
+  showOverviewLink?: boolean;
+  contextualLinks?: NavLink[];
   series?: MegaMenuSection[];
   guide?: NavLink;
   promos?: MegaMenuPromo[];

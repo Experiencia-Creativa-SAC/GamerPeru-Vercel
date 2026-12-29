@@ -1,5 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
+import { RecommenderPromo } from "@/components/home/recommender-promo";
+import { getMouseRecommenderMenuLink } from "@/components/navigation/navigation-data";
+import { getStorefrontNavigation } from "@/lib/navigation/resolve-navigation";
 import { HomeSections } from "@/components/home/home-sections";
 import { DEFAULT_HOME_SECTIONS } from "@/lib/home/default-sections";
 import { getStorefrontHome } from "@/lib/home/read-home-sections";
@@ -30,13 +33,18 @@ const FALLBACK_HEADING =
  * Owns <main id="main-content"> (SkipLink target from GP-009).
  */
 export default async function HomePage(): Promise<React.JSX.Element> {
-  const home = await getStorefrontHome();
+  const [home, navigation] = await Promise.all([getStorefrontHome(), getStorefrontNavigation()]);
+  const recommender = getMouseRecommenderMenuLink(navigation);
   const hasHero = home.sections[0]?.type === "video_hero";
 
   return (
     <main id="main-content">
       {!hasHero && <h1 className={styles.visuallyHidden}>{FALLBACK_HEADING}</h1>}
-      <HomeSections home={home} storeLayerClassName={styles.storeLayer} />
+      <HomeSections
+        home={home}
+        storeLayerClassName={styles.storeLayer}
+        storeIntro={recommender && <RecommenderPromo link={recommender} />}
+      />
     </main>
   );
 }

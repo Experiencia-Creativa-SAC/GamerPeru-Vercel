@@ -174,6 +174,7 @@ export function DesktopNav({ items, productTypes = [], shelves, className }: Des
                 <m.div
                   id={panelId}
                   className={styles.megaMenuPanel}
+                  inert={!isExpanded}
                   role="region"
                   aria-label={`Menú desplegable ${category.label}`}
                   variants={PANEL_VARIANTS}

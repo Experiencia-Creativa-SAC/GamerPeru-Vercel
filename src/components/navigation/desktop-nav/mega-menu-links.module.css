@@ -23,3 +23,11 @@
   outline-offset: 4px;
   border-radius: var(--radius-xs);
 }
+
+.description {
+  max-width: 34ch;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
