@@ -4,11 +4,13 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { InMemoryCatalogStorageAdapter } from "@/lib/admin/catalog/media-storage";
+import { inspectProductDeletion } from "@/lib/admin/catalog/product-deletion";
 import { deleteLibraryImages } from "@/lib/admin/media/library-deletion";
 import * as mediaLibrary from "@/lib/admin/media/library-reader";
 import { assertLocalDatabaseTarget } from "@/lib/admin/test-target-guard";
 import type { PermissionName } from "@/lib/auth/rbac";
 import type { BlogDocument } from "@/lib/blog/contract";
+import { readBlogEditor, searchBlogProducts } from "@/lib/blog/admin-reader";
 import {
   archiveBlogArticle,
   publishBlogArticle,
@@ -307,6 +309,37 @@ describe("ciclo editorial del blog", () => {
       await expect(saveBlogDraft(input)).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
       expect(await readBlogDraft(input.articleId)).toBeNull();
       expect(await events(input.articleId)).toHaveLength(0);
+    }
+  });
+
+  it("conserva una referencia editorial al archivar un producto y bloquea su eliminación definitiva", async () => {
+    const product = fixture.catalog[1]!;
+    const variant = fixture.variants[1]!;
+    const input = draft("Artículo con producto relacionado", {
+      relatedProducts: [{ productId: product.id, variantId: variant.id }],
+    });
+    const saved = await saveBlogDraft(input);
+    await publishBlogArticle(command(saved.articleId, saved.version));
+    expect(await searchBlogProducts(variant.sku)).toEqual([
+      expect.objectContaining({ id: product.id, visibleInCatalog: true }),
+    ]);
+    try {
+      await sql`update products set status='ARCHIVED' where id=${product.id}`;
+      expect(await searchBlogProducts(variant.sku)).toEqual([]);
+      expect((await readBlogEditor(saved.articleId))?.products).toEqual([
+        expect.objectContaining({ id: product.id, status: "ARCHIVED", visibleInCatalog: false }),
+      ]);
+      const dependency = (await inspectProductDeletion(product)).error;
+      expect(dependency).toMatchObject({ code: "PRODUCT_DELETE_BLOCKED" });
+      expect(dependency?.message).toContain("revisión del blog");
+      await expect(sql`delete from products where id=${product.id}`).rejects.toMatchObject({
+        code: "23503",
+      });
+      expect((await readPublishedBlogArticle(input.slug))?.relatedProducts).toEqual([
+        { productId: product.id, variantId: variant.id },
+      ]);
+    } finally {
+      await sql`update products set status='PUBLISHED' where id=${product.id}`;
     }
   });
 

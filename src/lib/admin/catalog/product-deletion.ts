@@ -13,6 +13,7 @@ const blockerMessages = {
   imports: "El producto está vinculado a registros de importación.",
   editorial: "El producto está referenciado en el menú o en una sección de la tienda.",
   references: "El producto está vinculado a otra ficha de producto.",
+  blog: "El producto forma parte de una revisión del blog.",
   uploads: "Hay una carga de imágenes pendiente para este producto.",
 };
 
@@ -48,6 +49,8 @@ export async function inspectProductDeletion(
           OR EXISTS (SELECT FROM home_sections WHERE content #> '{selection,productSlugs}' ? ${product.slug})
           OR EXISTS (SELECT FROM storefront_menu_entries WHERE product_selection->'productSlugs' ? ${product.slug})
           THEN 'editorial'
+        WHEN EXISTS (SELECT FROM blog_revision_products WHERE product_id = ${product.id}::uuid)
+          THEN 'blog'
         WHEN EXISTS (
             SELECT FROM product_media
             WHERE product_id <> ${product.id}::uuid AND variant_id IN (SELECT id FROM variants)

@@ -33,6 +33,7 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       ["reviews", "/admin/resenas", "catalog:manage"],
       ["taxonomy", "/admin/taxonomia", "catalog:manage"],
       ["storefront-home", "/admin/home", "catalog:manage"],
+      ["blog", "/admin/blog", "blog:edit"],
       ["storefront-menu", "/admin/menu", "catalog:manage"],
       ["team", "/admin/equipo", "staff:manage"],
       ["ai-settings", "/admin/settings/ai", "ai:manage_credentials"],
@@ -54,6 +55,9 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
   });
 
   it("D3: returns destinations filtered by authorized staff permissions", () => {
+    expect(
+      getAdminNavigation(new Set<PermissionName>(["blog:edit"])).map(({ href }) => href)
+    ).toEqual(["/admin", "/admin/blog"]);
     const catalogPerms = new Set<PermissionName>(["catalog:manage"]);
     const navCatalog = getAdminNavigation(catalogPerms);
     expect(navCatalog.map((item) => item.href)).toEqual([
@@ -126,7 +130,7 @@ describe("Admin navigation sections", () => {
         "Catálogo",
         ["Productos", "Multimedia", "Importar con IA", "Reseñas", "Categorías y marcas"],
       ],
-      ["Tienda online", ["Página de inicio", "Menú y navegación"]],
+      ["Tienda online", ["Página de inicio", "Blog", "Menú y navegación"]],
       ["Administración", ["Equipo", "Inteligencia artificial"]],
     ]);
   });

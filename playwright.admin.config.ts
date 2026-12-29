@@ -59,6 +59,7 @@ export default defineConfig({
     "**/admin-team.spec.ts",
     "**/admin-ai-product-assistant.spec.ts",
     "**/admin-story-builder.spec.ts",
+    "**/admin-blog.spec.ts",
     "**/product-pdp-admin.spec.ts",
   ],
   fullyParallel: false,
