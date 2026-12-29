@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -43,6 +43,14 @@ beforeAll(() => {
 });
 
 describe("Video hero", () => {
+  const hero = {
+    heading: "Periféricos gaming de alto rendimiento",
+    scrollHintLabel: "Desliza para ver la tienda",
+    video: { kind: "youtube", videoId: "2gX-vyQwHsA" } as const,
+    revealTargetId: "destacado",
+  };
+  const poster = { src: "/test-hero-poster.webp", width: 1920, height: 1080 };
+
   it("embeds the background video muted, looping and chromeless on the privacy host", () => {
     const url = new URL(buildHeroEmbedSrc("2gX-vyQwHsA"));
     expect(url.host).toBe("www.youtube-nocookie.com");
@@ -87,6 +95,56 @@ describe("Video hero", () => {
     expect(screen.getByTestId("video-hero-frame").getAttribute("src")).toContain(
       "youtube-nocookie.com"
     );
+  });
+
+  it("starts loading the exact WebP from the initial HTML", () => {
+    const html = renderToStaticMarkup(<VideoHero {...hero} youtubePoster={poster} />);
+    expect(html).toContain('src="/test-hero-poster.webp"');
+    expect(html).toContain('fetchPriority="high"');
+    expect(html).not.toContain("/_next/image");
+    expect(html).not.toContain("youtube-nocookie.com");
+  });
+
+  it("keeps the poster until the embed plays and shows it again if playback fails", () => {
+    render(<VideoHero {...hero} youtubePoster={poster} />);
+    const frame = screen.getByTestId<HTMLIFrameElement>("video-hero-frame");
+    expect(new URL(frame.src).searchParams.get("enablejsapi")).toBe("1");
+
+    function send(
+      update: object,
+      origin = "https://www.youtube-nocookie.com",
+      source = frame.contentWindow
+    ) {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin,
+            source,
+            data: JSON.stringify({ id: "home-hero", ...update }),
+          })
+        );
+      });
+    }
+
+    send({ event: "onReady" });
+    send({ event: "infoDelivery", info: { playerState: 1, currentTime: 0 } });
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
+
+    send({ event: "infoDelivery", info: { currentTime: 0.8 } });
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
+
+    const progress = { event: "infoDelivery", info: { currentTime: 1.02 } };
+    send(progress, "https://example.test");
+    send(progress, "https://www.youtube-nocookie.com", window);
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
+
+    send(progress);
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(false);
+    send({ event: "infoDelivery", info: { playerState: 3 } });
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(false);
+    send({ event: "onError", info: 150 });
+    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
+    expect(screen.getByTestId("video-hero-poster")).not.toBeNull();
   });
 });
 

@@ -46,6 +46,22 @@
   pointer-events: none;
 }
 
+.video[data-poster-transition] {
+  background-color: var(--color-surface-dark-canvas);
+  transition: opacity 140ms linear;
+}
+
+.video[data-waiting-for-picture] {
+  opacity: 0;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .youtubePoster {
+    display: none;
+  }
+}
+
 .videoFile {
   position: absolute;
   inset: 0;

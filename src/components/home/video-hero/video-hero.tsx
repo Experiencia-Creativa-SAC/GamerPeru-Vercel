@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image, { type StaticImageData } from "next/image";
 import {
   m,
   useMotionValueEvent,
@@ -16,8 +17,12 @@ import styles from "./video-hero.module.css";
 import { TwitchLive } from "./twitch-live";
 import type { HomeSectionContentMap } from "@/lib/home/section-schemas";
 
+const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com";
+const HERO_PLAYER_ID = "home-hero";
+const HERO_POSTER_TIME = 1;
+
 /** Background playback: muted, looping, chromeless, and privacy-enhanced host. */
-export function buildHeroEmbedSrc(videoId: string): string {
+export function buildHeroEmbedSrc(videoId: string, observePlayback = false): string {
   const params = new URLSearchParams({
     autoplay: "1",
     mute: "1",
@@ -31,7 +36,108 @@ export function buildHeroEmbedSrc(videoId: string): string {
     iv_load_policy: "3",
     fs: "0",
   });
-  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+  if (observePlayback) params.set("enablejsapi", "1");
+  return `${YOUTUBE_ORIGIN}/embed/${videoId}?${params.toString()}`;
+}
+
+function HeroYouTubeFrame({ videoId, hasPoster }: { videoId: string; hasPoster: boolean }) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [hasPicture, setHasPicture] = useState(false);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!hasPoster || !frame) return;
+
+    let playing = false;
+    let ready = false;
+    let showingVideo = false;
+    let poll: number | undefined;
+    let timeout: number | undefined;
+    const send = (message: object) => {
+      frame.contentWindow?.postMessage(JSON.stringify(message), YOUTUBE_ORIGIN);
+    };
+    const listen = () => send({ event: "listening", id: HERO_PLAYER_ID });
+    const stopPolling = () => {
+      window.clearInterval(poll);
+      window.clearTimeout(timeout);
+    };
+    const waitForPlayer = () => {
+      if (ready) return;
+      stopPolling();
+      listen();
+      poll = window.setInterval(listen, 250);
+      timeout = window.setTimeout(stopPolling, 12_000);
+    };
+    const onMessage = (message: MessageEvent) => {
+      if (message.origin !== YOUTUBE_ORIGIN || message.source !== frame.contentWindow) return;
+      if (typeof message.data !== "string") return;
+
+      let update: {
+        event?: string;
+        id?: string;
+        info?: { playerState?: number; currentTime?: number };
+      } | null;
+      try {
+        update = JSON.parse(message.data);
+      } catch {
+        return;
+      }
+      if (update?.id !== HERO_PLAYER_ID) return;
+
+      if (update.event === "onReady") {
+        if (ready) return;
+        ready = true;
+        stopPolling();
+        for (const event of ["onError", "onAutoplayBlocked"]) {
+          send({ event: "command", func: "addEventListener", args: [event] });
+        }
+      } else if (update.event === "onError" || update.event === "onAutoplayBlocked") {
+        playing = false;
+        if (showingVideo) {
+          showingVideo = false;
+          setHasPicture(false);
+        }
+      } else if (update.event === "initialDelivery" || update.event === "infoDelivery") {
+        const progress = update.info;
+        if (!progress) return;
+        if (typeof progress.playerState === "number") playing = progress.playerState === 1;
+        // Match the approved still at 00:01 before revealing the moving picture.
+        if (
+          playing &&
+          !showingVideo &&
+          typeof progress.currentTime === "number" &&
+          progress.currentTime >= HERO_POSTER_TIME
+        ) {
+          showingVideo = true;
+          setHasPicture(true);
+        }
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    frame.addEventListener("load", waitForPlayer);
+    waitForPlayer();
+    return () => {
+      stopPolling();
+      frame.removeEventListener("load", waitForPlayer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [hasPoster, videoId]);
+
+  return (
+    <iframe
+      ref={frameRef}
+      className={styles.video}
+      data-poster-transition={hasPoster ? "" : undefined}
+      data-waiting-for-picture={hasPoster && !hasPicture ? "" : undefined}
+      src={buildHeroEmbedSrc(videoId, hasPoster)}
+      title="Video de portada de Gamer Perú"
+      allow="autoplay; encrypted-media"
+      referrerPolicy="strict-origin-when-cross-origin"
+      tabIndex={-1}
+      data-testid="video-hero-frame"
+    />
+  );
 }
 
 // Past either threshold the curtain opens instead of springing back.
@@ -50,6 +156,8 @@ export interface VideoHeroProps {
   /** Label of the control that reveals the store. */
   scrollHintLabel: string;
   video: HomeVideoSource;
+  /** A still from the configured YouTube hero, shown until playback produces a picture. */
+  youtubePoster?: StaticImageData;
   /** Element scrolled to when the hero is swiped or the chevron is used. */
   revealTargetId: string;
   twitch?: HomeSectionContentMap["video_hero"]["twitch"];
@@ -63,6 +171,7 @@ export function VideoHero({
   heading,
   scrollHintLabel,
   video,
+  youtubePoster,
   revealTargetId,
   twitch,
 }: VideoHeroProps) {
@@ -71,6 +180,7 @@ export function VideoHero({
   // preference is known, so both renders produce the same tree.
   const allowMotion = usePrefersReducedMotion() === false;
   const autoplayAllowed = useAutoplayAllowed();
+  const [posterFailed, setPosterFailed] = useState(false);
   const [twitchOnline, setTwitchOnline] = useState(false);
   // Touch screens scroll the curtain away natively: a drag gesture would fight the page scroll,
   // and a scroll-linked dim costs a paint per frame on the devices least able to afford it.
@@ -139,16 +249,28 @@ export function VideoHero({
           Reduced-motion visitors get the still stage instead of the loop.
         */}
         <div className={styles.videoFrame} aria-hidden="true">
-          {video.kind === "youtube" && allowMotion && !isCovered && (
-            <iframe
-              className={styles.video}
-              src={buildHeroEmbedSrc(video.videoId)}
-              title="Video de portada de Gamer Perú"
-              allow="autoplay; encrypted-media"
-              referrerPolicy="strict-origin-when-cross-origin"
-              tabIndex={-1}
-              data-testid="video-hero-frame"
-            />
+          {video.kind === "youtube" && !isCovered && (
+            <>
+              {youtubePoster && !posterFailed && (
+                <Image
+                  src={youtubePoster}
+                  alt=""
+                  className={`${styles.video} ${styles.youtubePoster}`}
+                  unoptimized
+                  loading="eager"
+                  fetchPriority="high"
+                  onError={() => setPosterFailed(true)}
+                  data-testid="video-hero-poster"
+                />
+              )}
+              {allowMotion && (
+                <HeroYouTubeFrame
+                  key={video.videoId}
+                  videoId={video.videoId}
+                  hasPoster={!!youtubePoster && !posterFailed}
+                />
+              )}
+            </>
           )}
           {video.kind === "upload" && (
             // The poster is the first paint; the file only plays while the stage is uncovered.
