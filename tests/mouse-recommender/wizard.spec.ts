@@ -44,7 +44,6 @@ test("guía, cuatro pasos, imágenes directas, resultados, edición y reinicio",
     }
   });
   await page.goto(wizardPath);
-  await acceptCookies(page);
 
   if (info.project.name === "mobile") {
     for (const width of [360, 390, 430]) {
@@ -170,7 +169,6 @@ test("HTML inicial, canonical, enlaces de variante y regresiones comerciales sin
     expect(await (await request.get(path)).text()).toContain('href="' + wizardPath + '"');
   }
   await page.goto("/productos/atk-a9-plus-2-0?color=blanco");
-  await acceptCookies(page);
   await expect(page.getByTestId("variant-sku")).toContainText("ATK-A9-PLUS-2.0-WHITE");
   await expect(page.getByTestId("pdp-add-to-cart-button")).toBeEnabled();
   const cart = await page.goto("/carrito");
@@ -198,7 +196,7 @@ test("HTML inicial, canonical, enlaces de variante y regresiones comerciales sin
   expect((await (await request.get("/manifest.webmanifest")).json()).display).toBe("standalone");
 });
 
-test("al entrar desde la guía, no hay valores privados en SDK, telemetría, URL ni almacenamiento", async ({
+test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría, URL ni almacenamiento", async ({
   browser,
   baseURL,
 }, info) => {
@@ -258,7 +256,7 @@ test("al entrar desde la guía, no hay valores privados en SDK, telemetría, URL
       pending = slow;
       const page = await context.newPage();
       await page.goto(liveRoot + "/categorias/mouses");
-      if (await page.getByRole("button", { name: "Aceptar todas", exact: true }).isVisible()) {
+      if (!slow) {
         await acceptCookies(page);
       }
       await expect(page.locator("#gp-ga4")).toHaveCount(1);
