@@ -36,7 +36,7 @@ export function DiscoveryToolbar({
   const router = useRouter();
 
   // Count active filters (brands, categories, price, technical fields)
-  let activeFiltersCount = 0;
+  let activeFiltersCount = filterState.inStockOnly ? 1 : 0;
   activeFiltersCount += filterState.brands.length;
   activeFiltersCount += filterState.categories.length;
   if (filterState.price.minCents !== null || filterState.price.maxCents !== null) {
@@ -85,8 +85,32 @@ export function DiscoveryToolbar({
           )}
         </DomeButton>
 
-        {/* The page header shows the count; this keeps changes announced. */}
-        <VisuallyHidden aria-live="polite">{countText}</VisuallyHidden>
+        <DomeButton
+          tone={filterState.inStockOnly ? "dark" : "light"}
+          className={styles.stockButton}
+          aria-pressed={Boolean(filterState.inStockOnly)}
+          onClick={() =>
+            router.push(
+              serializeDiscoveryUrl(
+                basePath,
+                { ...filterState, inStockOnly: !filterState.inStockOnly, page: 1 },
+                surface,
+                validatedSchema,
+                { searchQuery }
+              )
+            )
+          }
+        >
+          En stock
+        </DomeButton>
+
+        {filterState.inStockOnly && surface !== "search" ? (
+          <span className={styles.resultCount} aria-live="polite">
+            {countText}
+          </span>
+        ) : (
+          <VisuallyHidden aria-live="polite">{countText}</VisuallyHidden>
+        )}
       </div>
 
       <SortDropdown

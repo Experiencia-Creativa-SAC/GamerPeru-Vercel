@@ -1,5 +1,7 @@
 import "server-only";
-import { buildCardColors } from "./card-colors";
+import { buildCardColors, variantTitleSlug } from "./card-colors";
+import { variantIdSelection } from "./product-variant-selection";
+import { selectProducts } from "./curated-products";
 import { buildCardGallery } from "./card-gallery";
 import { buildProductCardSpecs } from "./card-specs";
 import { validateSpecificationSchema } from "@/lib/discovery-filters/schema-validation";
@@ -36,6 +38,7 @@ import type {
   PaginatedResult,
   PaginationOptions,
   ProductDiscoveryItem,
+  ShowcaseOptions,
 } from "./types";
 
 export function deriveTechnicalFacets(
@@ -127,12 +130,23 @@ export function toDiscoveryItem(row: ProductRow): ProductDiscoveryItem {
         height: row.primaryMediaHeight,
       }
     : null;
+  const images = buildCardGallery(row.gallery?.length ? null : primaryMedia, row.gallery);
+  const slug = variantTitleSlug(row.offerVariantTitle);
+  const uniqueSlug =
+    slug.length > 0 &&
+    slug.length <= 150 &&
+    row.variantColors?.filter((variant) => variantTitleSlug(variant.title) === slug).length === 1;
 
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    ...(row.hasSellableStock === null ? {} : { hasSellableStock: row.hasSellableStock }),
+    hasSellableStock: row.hasSellableStock,
+    hasStockOutsidePrice: row.hasStockOutsidePrice,
+    offerVariant: {
+      title: row.offerVariantTitle,
+      selection: uniqueSlug ? slug : variantIdSelection(row.offerVariantId),
+    },
     subtitle: row.subtitle,
     brand: {
       name: row.brandName,
@@ -142,10 +156,13 @@ export function toDiscoveryItem(row: ProductRow): ProductDiscoveryItem {
       name: row.categoryName,
       slug: row.categorySlug,
     },
-    primaryMedia,
+    primaryMedia:
+      images[0] && images[0].objectKey !== primaryMedia?.objectKey
+        ? { ...images[0], width: null, height: null }
+        : primaryMedia,
     startingPriceCents: row.startingPriceCents,
     compareAtPriceCents: row.compareAtPriceCents,
-    gallery: buildCardGallery(primaryMedia, row.gallery),
+    gallery: images,
     singleVariantId: row.singleVariantId,
     colors: buildCardColors(row.variantColors),
     specs: buildProductCardSpecs(row.specValues, row.specFieldDefinitions),
@@ -281,9 +298,19 @@ export class PostgresCatalogDiscoveryReader implements CatalogDiscoveryReader {
     };
   }
 
-  async getShowcaseProducts(limit: number): Promise<ProductDiscoveryItem[]> {
-    const rows = await buildShowcaseProductsQuery(limit);
-    return rows.map(toDiscoveryItem);
+  async getShowcaseProducts(
+    limit: number,
+    options: ShowcaseOptions = {}
+  ): Promise<ProductDiscoveryItem[]> {
+    if (limit <= 0 || options.productSlugs?.length === 0) return [];
+    const rows = await buildShowcaseProductsQuery(options.productSlugs?.length ?? limit, options);
+    const items = rows.map(toDiscoveryItem);
+    return options.productSlugs
+      ? selectProducts(items, { mode: "manual", productSlugs: [...options.productSlugs] }).slice(
+          0,
+          limit
+        )
+      : items;
   }
 
   async getPublishedProductsByBrand(

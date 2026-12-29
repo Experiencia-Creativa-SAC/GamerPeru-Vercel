@@ -19,6 +19,7 @@ import {
   SYNTHETIC_TEST_BRANDS,
   SYNTHETIC_TEST_CATEGORIES,
   filterAndSortSyntheticProducts,
+  selectSyntheticShowcase,
   type SyntheticBrandEntry,
   type SyntheticCategoryEntry,
   type SyntheticProductWithSpecs,
@@ -36,6 +37,7 @@ import type {
   PaginationOptions,
   ProductDiscoveryItem,
   ProductDetailEntity,
+  ShowcaseOptions,
 } from "./types";
 
 const PREVIEW_CATEGORIES: Record<string, SyntheticCategoryEntry> = {
@@ -299,19 +301,21 @@ export class DevCatalogPreviewReader implements CatalogDiscoveryReader, ProductD
     };
   }
 
-  async getShowcaseProducts(limit: number): Promise<ProductDiscoveryItem[]> {
-    return getAllPreviewProducts()
-      .slice(0, Math.max(0, Math.trunc(limit)))
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        slug: p.slug,
-        subtitle: p.subtitle,
-        brand: p.brand,
-        category: p.category,
-        primaryMedia: p.primaryMedia,
-        startingPriceCents: p.startingPriceCents,
-      }));
+  async getShowcaseProducts(
+    limit: number,
+    options?: ShowcaseOptions
+  ): Promise<ProductDiscoveryItem[]> {
+    return selectSyntheticShowcase(getAllPreviewProducts(), limit, options).map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      subtitle: p.subtitle,
+      brand: p.brand,
+      category: p.category,
+      primaryMedia: p.primaryMedia,
+      startingPriceCents: p.startingPriceCents,
+      hasSellableStock: p.hasSellableStock,
+    }));
   }
 
   async getPublishedProductsByBrand(

@@ -1,4 +1,5 @@
 import "server-only";
+import { buildDiscoveryProductsQuery } from "@/lib/catalog/postgres-queries";
 import { and, countDistinct, desc, eq, min, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -11,10 +12,8 @@ import {
   productVariants,
 } from "@/db/schema";
 import {
-  buildEligibleStartingPriceSql,
   buildEligibleVariantExistsClause,
   buildProductDiscoveryWhereClause,
-  buildProductSortOrderBy,
 } from "@/lib/discovery-filters/postgres-predicates";
 import type {
   DiscoveryFilterState,
@@ -319,76 +318,19 @@ export function buildFullProductResultsQuery(
   filterState?: DiscoveryFilterState,
   schema?: ValidatedSpecificationSchema | null
 ) {
-  const safePage = Math.max(1, Math.trunc(page));
-  const safePageSize = Math.max(1, Math.trunc(pageSize));
-  const offset = (safePage - 1) * safePageSize;
-
-  const candidateWhere = buildSearchCandidateWhereClause(cleanQuery);
-  const relevance = buildRelevanceScoreExpression(cleanQuery);
-
-  const state: DiscoveryFilterState = filterState ?? {
-    brands: [],
-    categories: [],
-    price: { minCents: null, maxCents: null },
-    technical: {},
-    sort: null,
-    page: safePage,
-  };
-
-  const discoveryWhere = buildProductDiscoveryWhereClause(state, {
-    validatedSchema: schema ?? null,
+  return buildDiscoveryProductsQuery({
+    scope: {},
+    surface: "search",
+    page,
+    pageSize,
+    filterState,
+    schema,
+    productWhere: buildSearchCandidateWhereClause(cleanQuery),
+    leadingOrder:
+      filterState?.sort == null ? [desc(buildRelevanceScoreExpression(cleanQuery))] : [],
+    highlightSellableStock: true,
   });
-
-  const startingPriceSql = buildEligibleStartingPriceSql(
-    state.price.minCents,
-    state.price.maxCents
-  );
-
-  const sortOrderBys = buildProductSortOrderBy(
-    state.sort,
-    "search",
-    state.price.minCents,
-    state.price.maxCents
-  );
-
-  const orderByClauses = state.sort === null ? [desc(relevance), ...sortOrderBys] : sortOrderBys;
-
-  return db
-    .select({
-      id: products.id,
-      name: products.name,
-      slug: products.slug,
-      subtitle: products.subtitle,
-      brandName: brands.name,
-      brandSlug: brands.slug,
-      categoryName: categories.name,
-      categorySlug: categories.slug,
-      primaryMediaKey: mediaAssets.objectKey,
-      primaryMediaAlt: mediaAssets.altText,
-      primaryMediaWidth: mediaAssets.width,
-      primaryMediaHeight: mediaAssets.height,
-      startingPriceCents: startingPriceSql.mapWith(Number),
-    })
-    .from(products)
-    .innerJoin(brands, and(eq(products.brandId, brands.id), eq(brands.status, "PUBLISHED")))
-    .innerJoin(
-      categories,
-      and(eq(products.categoryId, categories.id), eq(categories.status, "PUBLISHED"))
-    )
-    .leftJoin(
-      mediaAssets,
-      and(
-        eq(products.primaryMediaId, mediaAssets.id),
-        eq(mediaAssets.securityClass, "PUBLIC_MEDIA"),
-        eq(mediaAssets.mediaType, "IMAGE")
-      )
-    )
-    .where(and(discoveryWhere, candidateWhere))
-    .orderBy(...orderByClauses)
-    .limit(safePageSize)
-    .offset(offset);
 }
-
 export function buildFullMatchingBrandsQuery(cleanQuery: string, limit = 4) {
   const safeLimit = Math.max(1, Math.min(4, Math.trunc(limit)));
   const escaped = escapeLikePattern(cleanQuery);

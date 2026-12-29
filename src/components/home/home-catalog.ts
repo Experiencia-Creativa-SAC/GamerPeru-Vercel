@@ -1,7 +1,11 @@
 import "server-only";
 import { getCachedCategory } from "@/lib/catalog/cached-queries";
 import { getCatalogReader } from "@/lib/catalog/reader";
-import type { BrandDiscoveryEntity, ProductDiscoveryItem } from "@/lib/catalog/types";
+import type {
+  BrandDiscoveryEntity,
+  ProductDiscoveryItem,
+  ShowcaseOptions,
+} from "@/lib/catalog/types";
 import { logger } from "@/lib/logger";
 
 /**
@@ -28,9 +32,12 @@ export async function loadRailProducts(
 }
 
 /** Products for the showcase rail over the hero: every category, featured first. */
-export async function loadShowcaseProducts(limit = 16): Promise<ProductDiscoveryItem[]> {
+export async function loadShowcaseProducts(
+  limit = 16,
+  options?: ShowcaseOptions
+): Promise<ProductDiscoveryItem[]> {
   try {
-    return await getCatalogReader().getShowcaseProducts(limit);
+    return await getCatalogReader().getShowcaseProducts(limit, options);
   } catch {
     logger.warn({ event: "home_showcase_products_unavailable" });
     return [];

@@ -10,6 +10,10 @@ const brand = randomUUID();
 const category = randomUUID();
 const location = randomUUID();
 const secondaryLocation = randomUUID();
+const availableImage = randomUUID();
+const soldOutImage = randomUUID();
+const availableImageKey = `products/qa/${availableImage}.webp`;
+const soldOutImageKey = `products/qa/${soldOutImage}.webp`;
 const fixtures = [
   { id: randomUUID(), variant: randomUUID(), price: 15000, onHand: 6, reserved: 1, allocated: 2 },
   { id: randomUUID(), variant: randomUUID(), price: 10000, onHand: 4, reserved: 2, allocated: 2 },
@@ -31,6 +35,7 @@ afterAll(async () => {
     await sql.begin(async (tx) => {
       await tx`delete from inventory_items where location_id in ${tx([location, secondaryLocation])}`;
       await tx`delete from products where id in ${tx(ids)}`;
+      await tx`delete from media_assets where id in ${tx([availableImage, soldOutImage])}`;
       await tx`delete from inventory_locations where id in ${tx([location, secondaryLocation])}`;
       await tx`delete from brands where id=${brand}`;
       await tx`delete from categories where id=${category}`;
@@ -66,6 +71,12 @@ it("orders the complete brand and category result by matching sellable stock, th
     await tx`insert into product_variants(id,product_id,sku,title,price_cents,compare_at_price_cents)
       values (${cheap},${sellable.id},${cheap},'Otra variante agotada',5500,7900),
       (${samePriceWithoutStock},${sellable.id},${samePriceWithoutStock},'Mismo precio agotado',15000,19000)`;
+    await tx`insert into media_assets(id,object_key,mime_type,security_class,file_size_bytes)
+      values (${availableImage},${availableImageKey},'image/webp','PUBLIC_MEDIA',900),
+      (${soldOutImage},${soldOutImageKey},'image/webp','PUBLIC_MEDIA',900)`;
+    await tx`insert into product_media(id,product_id,variant_id,media_asset_id)
+      values (${randomUUID()},${sellable.id},${sellable.variant},${availableImage}),
+      (${randomUUID()},${sellable.id},${cheap},${soldOutImage})`;
   });
 
   const reader = new PostgresCatalogDiscoveryReader();
@@ -103,12 +114,45 @@ it("orders the complete brand and category result by matching sellable stock, th
     expect(affordable.items[0]).toMatchObject({
       id: sellable.id,
       hasSellableStock: false,
+      hasStockOutsidePrice: true,
       startingPriceCents: 5500,
       compareAtPriceCents: 7900,
+      gallery: [{ objectKey: soldOutImageKey }],
     });
+    const stockFilter = { ...filter, inStockOnly: true };
+    expect(await list(page, stockFilter)).toMatchObject({
+      totalItems: 1,
+      totalPages: 1,
+      items: [
+        {
+          id: sellable.id,
+          startingPriceCents: 15000,
+          gallery: [{ objectKey: availableImageKey }],
+          offerVariant: { title: "Normal", selection: "normal" },
+        },
+      ],
+    });
+    expect(
+      await list(page, { ...stockFilter, price: { minCents: null, maxCents: 6000 } })
+    ).toMatchObject({ totalItems: 0, items: [] });
   }
   expect(
     (await reader.getPublishedProductsByBrand(brand, { page: 1, pageSize: 1 })).items[0]
       ?.hasSellableStock
-  ).toBeUndefined();
+  ).toBe(false);
+
+  const stockFilter = { ...filter, inStockOnly: true, brands: [brand] };
+  const listing = () => reader.getPublishedProductsByBrand(brand, page, stockFilter);
+  await sql`update inventory_items set quantity_allocated = 5
+    where variant_id = ${sellable.variant} and location_id = ${location}`;
+  expect(await listing()).toMatchObject({ totalItems: 0, items: [] });
+  await sql`update inventory_items set quantity_on_hand = 7
+    where variant_id = ${sellable.variant} and location_id = ${location}`;
+  expect(await listing()).toMatchObject({ totalItems: 1, items: [{ id: sellable.id }] });
+  expect(
+    await reader.getShowcaseProducts(2, {
+      inStockOnly: true,
+      productSlugs: [inactiveOnly.id, sellable.id],
+    })
+  ).toMatchObject([{ id: sellable.id }]);
 });

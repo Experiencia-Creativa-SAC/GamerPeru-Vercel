@@ -17,6 +17,8 @@ import type {
   DiscoveryFilterState,
   ValidatedSpecificationSchema,
 } from "@/lib/discovery-filters/types";
+import { selectProducts } from "./curated-products";
+import type { ShowcaseOptions } from "./types";
 
 import type {
   BrandDiscoveryEntity,
@@ -482,6 +484,22 @@ export interface SyntheticProductWithSpecs extends ProductDiscoveryItem {
   updatedAt?: string;
 }
 
+export function selectSyntheticShowcase(
+  products: readonly SyntheticProductWithSpecs[],
+  limit: number,
+  options: ShowcaseOptions = {}
+): SyntheticProductWithSpecs[] {
+  const eligible = products.filter(
+    (item) =>
+      (!options.inStockOnly || item.hasSellableStock === true) &&
+      (!options.categorySlug || item.category.slug === options.categorySlug)
+  );
+  return selectProducts(
+    eligible,
+    options.productSlugs ? { mode: "manual", productSlugs: [...options.productSlugs] } : undefined
+  ).slice(0, Math.max(0, Math.trunc(limit)));
+}
+
 export function generateSyntheticProducts(
   categorySlug: string,
   categoryName: string,
@@ -588,6 +606,7 @@ export function generateSyntheticProducts(
       },
       primaryMedia: null,
       startingPriceCents: price,
+      hasSellableStock: true,
       specValues,
       createdAt: new Date(1700000000000 - idx * 100000).toISOString(),
       updatedAt: new Date(1700000000000 - idx * 100000).toISOString(),
@@ -607,6 +626,7 @@ export function filterAndSortSyntheticProducts(
   if (!filterState) return [...allProducts];
 
   let filtered = allProducts.filter((p) => {
+    if (filterState.inStockOnly && p.hasSellableStock !== true) return false;
     // Brand filter
     if (surface !== "brand" && filterState.brands.length > 0) {
       if (!filterState.brands.includes(p.brand.slug)) return false;

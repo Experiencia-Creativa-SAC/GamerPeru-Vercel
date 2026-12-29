@@ -7,6 +7,7 @@ import { Eye } from "lucide-react";
 import { DomeButton, DomeLink } from "@/components/ui";
 import { WishlistButton } from "@/components/wishlist";
 import type { ProductCardImage, ProductDiscoveryItem } from "@/lib/catalog/types";
+import { buildVariantSelectionHref } from "@/lib/catalog/product-variant-selection";
 import { formatCurrency } from "@/lib/utils/currency";
 import { CardAddToCartButton } from "./card-add-to-cart-button";
 import { ColorDots } from "./color-dots";
@@ -84,18 +85,23 @@ export function ProductCard({
   const compareAt = product.compareAtPriceCents ?? null;
   const isOnSale = compareAt !== null && compareAt > product.startingPriceCents;
   const hasSinglePrice = Boolean(product.singleVariantId);
+  const productHref =
+    href && product.offerVariant && !hasSinglePrice
+      ? buildVariantSelectionHref(href, product.offerVariant.selection)
+      : href;
+  const soldOut = product.hasSellableStock === false;
 
   const primaryAction =
-    action === "add-to-cart" && product.singleVariantId ? (
+    action === "add-to-cart" && product.singleVariantId && !soldOut ? (
       <CardAddToCartButton variantId={product.singleVariantId} productName={product.name} />
     ) : (
       <DomeLink
-        href={href ?? "#"}
+        href={productHref ?? "#"}
         tone="dark"
         className={styles.actionButton}
-        aria-label={`Elegir opciones de ${product.name}`}
+        aria-label={`${soldOut ? "Ver" : "Elegir opciones de"} ${product.name}`}
       >
-        <span data-clarity-unmask="true">Elegir opciones</span>
+        <span data-clarity-unmask="true">{soldOut ? "Ver producto" : "Elegir opciones"}</span>
       </DomeLink>
     );
 
@@ -158,7 +164,7 @@ export function ProductCard({
     >
       <ScrubGallery
         images={images}
-        href={href}
+        href={productHref}
         altFallback={altFallback}
         isActive={isActive}
         swipe={gallerySwipe && !canHover}
@@ -183,8 +189,8 @@ export function ProductCard({
         )}
 
         <h2 className={styles.title}>
-          {href ? (
-            <Link href={href} className={styles.titleLink}>
+          {productHref ? (
+            <Link href={productHref} className={styles.titleLink}>
               <SweepUnderline>
                 <span data-clarity-unmask="true">{product.name}</span>
               </SweepUnderline>
@@ -195,7 +201,7 @@ export function ProductCard({
         </h2>
 
         <div className={styles.priceBlock}>
-          {!hasSinglePrice && (
+          {!hasSinglePrice && !product.offerVariant && (
             <span className={styles.pricePrefix} data-clarity-unmask="true">
               Desde
             </span>
@@ -219,18 +225,23 @@ export function ProductCard({
             {hasSinglePrice ? "En stock" : "Variantes en stock"}
           </span>
         )}
-        {product.hasSellableStock === false && (
-          <span className={styles.availability}>Agotado a este precio</span>
+        {soldOut && (
+          <span className={styles.availability} data-testid="catalog-stock-label">
+            {product.hasStockOutsidePrice ? "Agotado a este precio" : "Agotado"}
+          </span>
+        )}
+        {!hasSinglePrice && product.offerVariant && (
+          <span className={styles.offerVariant}>{product.offerVariant.title}</span>
         )}
         {product.colors && <ColorDots colors={product.colors} href={href} />}
       </div>
 
       {product.specs && <SpecSwapBar specs={product.specs} active={isActive} />}
 
-      {href && isQuickViewOpen && (
+      {productHref && isQuickViewOpen && (
         <QuickViewDialog
           product={product}
-          href={href}
+          href={productHref}
           images={images}
           onClose={() => setIsQuickViewOpen(false)}
         />

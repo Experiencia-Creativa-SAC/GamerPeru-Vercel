@@ -1,5 +1,8 @@
 import type { HomeSection } from "./section-schemas";
 
+/** Identity of the store's availability collection, including operator-edited content. */
+export const HOME_AVAILABLE_COLLECTION_ID = "01a1c000-0000-7000-8000-000000000002";
+
 /**
  * The home as it shipped before it became administrable (ADR-012).
  *
@@ -20,7 +23,7 @@ export const DEFAULT_HOME_SECTIONS: readonly HomeSection[] = [
     },
   },
   {
-    id: "01a1c000-0000-7000-8000-000000000002",
+    id: HOME_AVAILABLE_COLLECTION_ID,
     type: "product_carousel",
     displayOrder: 1,
     isVisible: true,

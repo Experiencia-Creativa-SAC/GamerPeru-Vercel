@@ -148,7 +148,9 @@ export function QuickViewDialog({
                 {product.subtitle && <p className={styles.subtitle}>{product.subtitle}</p>}
 
                 <div className={styles.priceBlock}>
-                  {!product.singleVariantId && <span className={styles.pricePrefix}>Desde</span>}
+                  {!product.singleVariantId && !product.offerVariant && (
+                    <span className={styles.pricePrefix}>Desde</span>
+                  )}
                   <span className={isOnSale ? `${styles.price} ${styles.priceSale}` : styles.price}>
                     {formatCurrency(product.startingPriceCents)}
                   </span>
@@ -159,6 +161,12 @@ export function QuickViewDialog({
                     </s>
                   )}
                 </div>
+                {product.offerVariant && !product.singleVariantId && (
+                  <p>{product.offerVariant.title}</p>
+                )}
+                {product.hasSellableStock === false && (
+                  <p>{product.hasStockOutsidePrice ? "Agotado a este precio" : "Agotado"}</p>
+                )}
 
                 {product.specs && product.specs.length > 0 && (
                   <dl className={styles.specs}>
@@ -173,7 +181,7 @@ export function QuickViewDialog({
 
                 <div className={styles.actions}>
                   <div className={styles.actionRow}>
-                    {product.singleVariantId ? (
+                    {product.singleVariantId && product.hasSellableStock !== false ? (
                       <CardAddToCartButton
                         variantId={product.singleVariantId}
                         productName={product.name}
@@ -185,7 +193,7 @@ export function QuickViewDialog({
                       />
                     ) : (
                       <DomeLink href={href} tone="dark" className={styles.primaryAction}>
-                        Elegir opciones
+                        {product.hasSellableStock === false ? "Ver producto" : "Elegir opciones"}
                       </DomeLink>
                     )}
                     <WishlistButton

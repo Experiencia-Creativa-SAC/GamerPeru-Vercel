@@ -2,6 +2,7 @@ import "server-only";
 import React from "react";
 import type { ProductDiscoveryItem } from "@/lib/catalog/types";
 import type { StorefrontHome } from "@/lib/home/read-home-sections";
+import { HOME_AVAILABLE_COLLECTION_ID } from "@/lib/home/default-sections";
 import type {
   HomeImageSlot,
   HomeSection,
@@ -14,8 +15,6 @@ import { CatalogRail } from "./catalog-rail/catalog-rail";
 import { CommunityBanner } from "./community-banner/community-banner";
 import { CompareSlider } from "./compare-slider/compare-slider";
 import { FeatureVideo } from "./feature-video/feature-video";
-import { getCachedStoryRelatedProducts } from "@/lib/catalog/cached-queries";
-import { selectProducts } from "@/lib/catalog/curated-products";
 import { loadRailProducts, loadShowcaseBrands, loadShowcaseProducts } from "./home-catalog";
 import { ProductCarousel } from "./product-carousel/product-carousel";
 import { SplitShowcase } from "./split-showcase/split-showcase";
@@ -23,31 +22,23 @@ import { TrustStrip } from "./trust-strip/trust-strip";
 import { VideoHero } from "./video-hero/video-hero";
 
 async function loadSectionProducts(section: HomeSection): Promise<ProductDiscoveryItem[]> {
-  if (
-    (section.type === "product_carousel" || section.type === "catalog_rail") &&
-    section.content.selection?.mode === "manual"
-  ) {
-    const selection = section.content.selection;
-    const items = await getCachedStoryRelatedProducts(selection.productSlugs);
+  if (section.type === "product_carousel" || section.type === "catalog_rail") {
+    const { maxItems, selection } = section.content;
     const categorySlug =
       section.type === "catalog_rail"
         ? section.content.categorySlug
         : section.content.source.kind === "category"
           ? section.content.source.categorySlug
           : undefined;
-    const scoped = categorySlug
-      ? items.filter((item) => item.category.slug === categorySlug)
-      : items;
-    return selectProducts(scoped, selection).slice(0, section.content.maxItems);
-  }
-  if (section.type === "product_carousel") {
-    const { source, maxItems } = section.content;
-    return source.kind === "showcase"
-      ? loadShowcaseProducts(maxItems)
-      : loadRailProducts(source.categorySlug, maxItems);
-  }
-  if (section.type === "catalog_rail") {
-    return loadRailProducts(section.content.categorySlug, section.content.maxItems);
+    const inStockOnly = section.id === HOME_AVAILABLE_COLLECTION_ID;
+    if (inStockOnly || selection?.mode === "manual") {
+      return loadShowcaseProducts(maxItems, {
+        inStockOnly,
+        categorySlug,
+        productSlugs: selection?.mode === "manual" ? selection.productSlugs : undefined,
+      });
+    }
+    return categorySlug ? loadRailProducts(categorySlug, maxItems) : loadShowcaseProducts(maxItems);
   }
   return [];
 }
@@ -155,6 +146,11 @@ export async function HomeSections({ home, storeLayerClassName, storeIntro }: Ho
             eyebrow={section.content.eyebrow}
             title={section.content.title}
             products={sectionProducts}
+            emptyMessage={
+              section.id === HOME_AVAILABLE_COLLECTION_ID
+                ? "Por ahora no hay productos disponibles en esta colección."
+                : undefined
+            }
           />
         );
       case "feature_video":

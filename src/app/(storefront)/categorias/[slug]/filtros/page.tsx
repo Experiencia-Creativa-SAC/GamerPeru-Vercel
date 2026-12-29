@@ -68,6 +68,7 @@ export async function generateMetadata({
   const canonicalUrl = `https://gamerperu.com${canonicalPath}`;
 
   const isFilteredOrSorted =
+    filterState.inStockOnly ||
     filterState.brands.length > 0 ||
     filterState.price.minCents !== null ||
     filterState.price.maxCents !== null ||
@@ -173,6 +174,7 @@ export default async function CategoryPage({
   }
 
   const isFiltered =
+    filterState.inStockOnly ||
     filterState.brands.length > 0 ||
     filterState.price.minCents !== null ||
     filterState.price.maxCents !== null ||

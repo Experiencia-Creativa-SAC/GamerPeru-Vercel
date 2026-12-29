@@ -188,3 +188,8 @@
     display: none;
   }
 }
+.empty {
+  color: var(--color-text-secondary);
+  padding-block: var(--space-5);
+  text-align: center;
+}

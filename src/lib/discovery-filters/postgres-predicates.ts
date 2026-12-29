@@ -15,10 +15,12 @@ import type {
   ValidatedSpecificationField,
   ValidatedSpecificationSchema,
 } from "./types";
+import { sellableVariantUnits } from "@/lib/catalog/postgres-product-detail-queries";
 
 export function eligibleProductVariantConditions(
   minPriceCents: number | null,
-  maxPriceCents: number | null
+  maxPriceCents: number | null,
+  inStockOnly = false
 ): SQL[] {
   const conditions: SQL[] = [
     sql`${productVariants.productId} = ${products.id}`,
@@ -31,6 +33,7 @@ export function eligibleProductVariantConditions(
   if (maxPriceCents !== null) {
     conditions.push(sql`${productVariants.priceCents} <= ${maxPriceCents}`);
   }
+  if (inStockOnly) conditions.push(sql`${sellableVariantUnits} > 0`);
 
   return conditions;
 }
@@ -48,12 +51,13 @@ export function buildEligibleStartingPriceSql(
 
 export function buildEligibleVariantExistsClause(
   minPriceCents: number | null,
-  maxPriceCents: number | null
+  maxPriceCents: number | null,
+  inStockOnly = false
 ): SQL<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1
     FROM ${productVariants}
-    WHERE ${and(...eligibleProductVariantConditions(minPriceCents, maxPriceCents))}
+    WHERE ${and(...eligibleProductVariantConditions(minPriceCents, maxPriceCents, inStockOnly))}
   )`;
 }
 
@@ -165,14 +169,23 @@ export function buildProductDiscoveryWhereClause(
     brandId?: string;
     productIds?: readonly string[];
     validatedSchema?: ValidatedSpecificationSchema | null;
+    hasMatchingVariantJoin?: boolean;
   }
 ): SQL {
   const conditions: SQL[] = [
     eq(products.status, "PUBLISHED"),
     eq(brands.status, "PUBLISHED"),
     eq(categories.status, "PUBLISHED"),
-    buildEligibleVariantExistsClause(filterState.price.minCents, filterState.price.maxCents),
   ];
+  if (!options?.hasMatchingVariantJoin) {
+    conditions.push(
+      buildEligibleVariantExistsClause(
+        filterState.price.minCents,
+        filterState.price.maxCents,
+        filterState.inStockOnly
+      )
+    );
+  }
 
   if (options?.categoryId) {
     conditions.push(eq(products.categoryId, options.categoryId));

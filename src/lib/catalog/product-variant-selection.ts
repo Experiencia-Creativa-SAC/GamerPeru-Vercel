@@ -4,6 +4,11 @@ import type { ProductVariantDetail } from "@/lib/catalog/product-detail-types";
 /** Query parameter that names the selected variant: /productos/atk-a9?color=blanco */
 export const VARIANT_URL_PARAM = "color";
 
+/** Exact selection for historical variants whose normalized titles collide. */
+export function variantIdSelection(id: string): string {
+  return `id-${id}`;
+}
+
 /** "Negro / Dorado" -> "negro-dorado": accents stripped, anything else collapsed to dashes. */
 export function variantUrlSlug(variant: Pick<ProductVariantDetail, "title">): string {
   return variantTitleSlug(variant.title);
@@ -23,7 +28,11 @@ export function findProductVariant(
 ): ProductVariantDetail | null {
   if (!wanted) return null;
   const slug = wanted.trim().toLowerCase();
-  return variants.find((variant) => variantUrlSlug(variant) === slug) ?? null;
+  return (
+    variants.find((variant) => variantUrlSlug(variant) === slug) ??
+    variants.find((variant) => variantIdSelection(variant.id) === slug) ??
+    null
+  );
 }
 
 /** Same path with the variant's parameter set, keeping any other query and the hash. */
@@ -31,8 +40,12 @@ export function buildVariantHref(
   currentHref: string,
   variant: Pick<ProductVariantDetail, "title">
 ): string {
-  const url = new URL(currentHref);
-  url.searchParams.set(VARIANT_URL_PARAM, variantUrlSlug(variant));
+  return buildVariantSelectionHref(currentHref, variantUrlSlug(variant));
+}
+
+export function buildVariantSelectionHref(currentHref: string, selection: string): string {
+  const url = new URL(currentHref, "https://gamerperu.com");
+  url.searchParams.set(VARIANT_URL_PARAM, selection);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

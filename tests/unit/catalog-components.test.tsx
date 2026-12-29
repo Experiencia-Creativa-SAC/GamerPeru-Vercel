@@ -72,12 +72,17 @@ describe("Catalog Components (Server Markup)", () => {
       const unavailable = renderToStaticMarkup(
         <ProductCard product={{ ...MOCK_PRODUCT, hasSellableStock: false }} />
       );
+      const unavailableAtThisPrice = renderToStaticMarkup(
+        <ProductCard
+          product={{ ...MOCK_PRODUCT, hasSellableStock: false, hasStockOutsidePrice: true }}
+        />
+      );
 
       expect(available).toContain("S/ 149.90");
       expect(available).toContain("Variantes en stock");
       expect(unavailable).toContain("S/ 149.90");
-      expect(unavailable).toContain("Agotado a este precio");
-      expect(unavailable).not.toContain("catalog-stock-label");
+      expect(unavailable).toContain(">Agotado<");
+      expect(unavailableAtThisPrice).toContain("Agotado a este precio");
     });
   });
 
