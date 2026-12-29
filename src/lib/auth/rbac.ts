@@ -32,7 +32,7 @@ export const CANONICAL_STAFF_ROLES: RoleName[] = [
 ];
 
 /**
- * Canonical Gamer Perú Permissions (v1.1 — includes inventory:manage from GP-022)
+ * Canonical Gamer Perú Permissions
  */
 export const CANONICAL_PERMISSIONS = [
   "staff:manage",
@@ -46,6 +46,8 @@ export const CANONICAL_PERMISSIONS = [
   "support:manage",
   "support:review_rma",
   "inventory:manage",
+  "blog:edit",
+  "blog:publish",
 ] as const;
 
 export type PermissionName = (typeof CANONICAL_PERMISSIONS)[number];

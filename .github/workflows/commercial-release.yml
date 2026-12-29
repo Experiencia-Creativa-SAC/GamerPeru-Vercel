@@ -85,7 +85,7 @@ jobs:
             --env CI=true node:24-bookworm sh -ec '
               corepack enable pnpm
               pnpm db:migrate
-              pnpm test:admin:live tests/admin-integration/media-library-deletion.test.ts tests/admin-integration/google-merchant-catalog.test.ts tests/admin-integration/commercial-seo-stock.test.ts
+              pnpm test:admin:live tests/admin-integration/blog-editorial.test.ts tests/admin-integration/media-library-deletion.test.ts tests/admin-integration/google-merchant-catalog.test.ts tests/admin-integration/commercial-seo-stock.test.ts
               pnpm build
             '
 

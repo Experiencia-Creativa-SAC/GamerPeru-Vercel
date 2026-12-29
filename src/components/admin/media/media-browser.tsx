@@ -55,7 +55,8 @@ function Thumbnail({ image }: { image: MediaLibraryImage }) {
   );
 }
 
-function usageLink(item: MediaUsage): string {
+function usageLink(item: MediaUsage): string | null {
+  if (item.placement === "BLOG") return null;
   if (item.placement === "HOME") return "/admin/home#home-section-" + item.ownerId;
   if (item.placement === "BRAND") return "/admin/taxonomia";
   return (
@@ -73,6 +74,8 @@ function usageLabel(item: MediaUsage): string {
       return "Historia";
     case "STORY_HISTORY":
       return "Historial de la historia";
+    case "BLOG":
+      return "Artículo del blog";
     case "HOME":
       return item.sectionVisible === false
         ? "Página de inicio · sección oculta"
@@ -93,12 +96,15 @@ function usageLabel(item: MediaUsage): string {
 function UsageItems({ items }: { items: MediaUsage[] }) {
   return (
     <ul>
-      {items.map((item) => (
-        <li key={item.ownerId + "-" + item.placement + "-" + item.variantId}>
-          <Link href={usageLink(item)}>{item.name}</Link>
-          <span>{usageLabel(item)}</span>
-        </li>
-      ))}
+      {items.map((item) => {
+        const href = usageLink(item);
+        return (
+          <li key={item.ownerId + "-" + item.placement + "-" + item.variantId}>
+            {href ? <Link href={href}>{item.name}</Link> : <span>{item.name}</span>}
+            <span>{usageLabel(item)}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -73,6 +73,7 @@ export interface MediaUsage {
     | "GALLERY"
     | "STORY"
     | "STORY_HISTORY"
+    | "BLOG"
     | "PRIMARY"
     | "HOME"
     | "BRAND"
