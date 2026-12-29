@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/utils/currency";
 import {
   MOUSE_CATALOG_ENDPOINT,
   MOUSE_CATALOG_MAX_AGE_SECONDS,
+  MOUSE_CATALOG_REFRESH_RETRY_SECONDS,
   SHAPE_LABELS,
   isFreshMouseSnapshot,
   type MouseAnswers,
@@ -88,6 +89,38 @@ const stepTitle = [
   "Tus resultados",
 ] as const;
 
+async function fetchCatalog(signal: AbortSignal): Promise<Response> {
+  const options: RequestInit = {
+    signal,
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  };
+  const response = await fetch(MOUSE_CATALOG_ENDPOINT, options);
+  if (
+    response.status !== 503 ||
+    response.headers.get("Retry-After") !== String(MOUSE_CATALOG_REFRESH_RETRY_SECONDS)
+  ) {
+    return response;
+  }
+
+  void response.body?.cancel().catch(() => {});
+  signal.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, MOUSE_CATALOG_REFRESH_RETRY_SECONDS * 1000);
+    function abort() {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  });
+  return fetch(MOUSE_CATALOG_ENDPOINT, options);
+}
+
 export function MouseRecommenderWizard() {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(initial);
@@ -164,13 +197,7 @@ export function MouseRecommenderWizard() {
     setSnapshot(null);
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
     try {
-      const response = await fetch(MOUSE_CATALOG_ENDPOINT, {
-        signal: controller.signal,
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        referrerPolicy: "no-referrer",
-      });
+      const response = await fetchCatalog(controller.signal);
       if (!response.ok) throw new Error("Catalog unavailable");
       const next = (await response.json()) as MouseCatalogSnapshot;
       if (!Array.isArray(next.offers) || !isFreshMouseSnapshot(next.readAt)) {
