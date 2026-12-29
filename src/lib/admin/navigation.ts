@@ -27,6 +27,15 @@ export const CANONICAL_ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Resumen de la tienda",
   },
   {
+    id: "complaints-book",
+    label: "Libro de Reclamaciones",
+    href: "/admin/libro-de-reclamaciones",
+    group: "operations",
+    iconName: "FileText",
+    requiredPermission: "complaints:manage",
+    description: "Reclamos, quejas y plazos de atención",
+  },
+  {
     id: "orders",
     label: "Pedidos",
     href: "/admin/orders",

@@ -45,6 +45,8 @@ export const CANONICAL_PERMISSIONS = [
   "orders:verify",
   "support:manage",
   "support:review_rma",
+  "complaints:manage",
+  "complaints:export",
   "inventory:manage",
   "blog:edit",
   "blog:publish",
