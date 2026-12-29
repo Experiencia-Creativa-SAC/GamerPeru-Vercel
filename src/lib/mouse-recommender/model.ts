@@ -1,6 +1,7 @@
 export const MOUSE_RECOMMENDER_PATH = "/herramientas/recomendador-de-mouses";
 export const MOUSE_CATALOG_ENDPOINT = "/api/herramientas/mouses";
 export const MOUSE_CATALOG_MAX_AGE_SECONDS = 300;
+export const MOUSE_CATALOG_REFRESH_RETRY_SECONDS = 2;
 
 export type MouseGrip = "palm" | "claw" | "fingertip";
 export type MouseHand = "left" | "right";

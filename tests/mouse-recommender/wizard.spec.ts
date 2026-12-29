@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
   MOUSE_CATALOG_ENDPOINT as catalogPath,
+  MOUSE_CATALOG_REFRESH_RETRY_SECONDS,
   MOUSE_RECOMMENDER_PATH as wizardPath,
 } from "../../src/lib/mouse-recommender/model";
 
@@ -205,6 +206,43 @@ test("HTML inicial, canonical, enlaces de variante y regresiones comerciales sin
   expect(await merchant.text()).toContain("195.00 PEN");
   expect((await (await request.get("/manifest.webmanifest")).json()).display).toBe("standalone");
 });
+
+for (const failures of [1, 2]) {
+  test(`recupera el catálogo después de ${failures} respuestas de actualización`, async ({
+    page,
+  }) => {
+    let requests = 0;
+    await page.route(`**${catalogPath}`, (route) => {
+      requests += 1;
+      if (requests > failures) return route.continue();
+      return route.fulfill({
+        status: 503,
+        headers: { "Retry-After": String(MOUSE_CATALOG_REFRESH_RETRY_SECONDS) },
+        json: { error: "La disponibilidad no se pudo comprobar." },
+      });
+    });
+    await page.goto(wizardPath);
+    await fillAnswers(page);
+    await page.getByLabel("Presupuesto máximo (opcional)").fill("400");
+    await page.getByRole("button", { name: "Ver resultados" }).click();
+
+    const tool = page.getByTestId("mouse-recommender");
+    const retry = tool.getByRole("button", { name: "Reintentar", exact: true });
+    const results = tool.getByRole("link", { name: /^Ver producto / });
+    if (failures === 1) {
+      await expect(tool.getByText("Consultando precios y disponibilidad…")).toBeVisible();
+      await expect(retry).toHaveCount(0);
+    } else {
+      await expect(retry).toBeVisible();
+      await expect(results).toHaveCount(0);
+      expect(requests).toBe(2);
+      await retry.click();
+    }
+    await expect(results).toHaveCount(3);
+    await expect(retry).toHaveCount(0);
+    expect(requests).toBe(failures + 1);
+  });
+}
 
 test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría, URL ni almacenamiento", async ({
   browser,
