@@ -401,6 +401,7 @@ export async function readPublishedBlogArticle(rawSlug: string) {
       seoTitle: blogArticleRevisions.seoTitle,
       seoDescription: blogArticleRevisions.seoDescription,
       blocks: blogArticleRevisions.blocks,
+      revisionId: blogArticleRevisions.id,
       relatedProducts: sql<{ productId: string; variantId: string | null }[]>`(
       SELECT COALESCE(jsonb_agg(jsonb_build_object('productId', ref.product_id, 'variantId', ref.variant_id)
         ORDER BY ref.position), '[]'::jsonb)

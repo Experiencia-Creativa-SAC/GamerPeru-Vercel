@@ -10,6 +10,7 @@ import { BUYING_GUIDES } from "@/content/guides";
 import { SOFTWARE_KIND_PAGES } from "@/content/software/kinds";
 import { db } from "@/db";
 import { brands, categories, products } from "@/db/schema";
+import { readBlogSitemap } from "@/lib/blog/sitemap";
 import { cacheCatalogQuery } from "@/lib/catalog/catalog-cache";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { buyingGuidePath } from "@/lib/guides/guide-seo";
@@ -92,17 +93,21 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (resolveCatalogReaderMode() === "e2e-fixture") return staticEntries;
 
-  try {
-    const rows = await readCatalogSitemapRows();
-    return [
-      ...staticEntries,
-      ...toEntries("/categorias", rows.categories),
-      ...toEntries("/marcas", rows.brands),
-      ...toEntries("/productos", rows.products),
-    ];
-  } catch {
-    return staticEntries;
-  }
+  const [rows, articles] = await Promise.all([
+    readCatalogSitemapRows().catch(() => null),
+    readBlogSitemap(),
+  ]);
+  return [
+    ...staticEntries,
+    ...(rows
+      ? [
+          ...toEntries("/categorias", rows.categories),
+          ...toEntries("/marcas", rows.brands),
+          ...toEntries("/productos", rows.products),
+        ]
+      : []),
+    ...toEntries("/blog", articles),
+  ];
 }
 
 /** Private, transactional and API paths crawlers should not index. */

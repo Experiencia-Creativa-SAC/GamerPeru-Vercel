@@ -1,6 +1,6 @@
 # Blog GamerPerú · Persistencia y seguridad
 
-La fase 2.1 incorpora el modelo editorial, los permisos y la protección de referencias. La fase 2.2 añade el flujo administrativo. Las rutas públicas, la navegación de la tienda y el sitemap se prepararán en su fase correspondiente. La migración 0032 crea tablas vacías. Los artículos usados para verificarla pertenecen a las pruebas aisladas.
+La fase 2.1 incorpora el modelo editorial, los permisos y la protección de referencias. La fase 2.2 añade el flujo administrativo y la 2.3 añade las rutas públicas y el sitemap. La migración 0032 crea tablas vacías. Los artículos usados en las validaciones pertenecen a las pruebas aisladas.
 
 ## Fase 2.2 · Administración
 
@@ -17,7 +17,7 @@ La comprobación de preintegración del PR #30 confirmó en modo de lectura que 
 - `blog_articles` conserva el slug y los punteros de borrador y publicación. `blog_article_revisions` almacena el contenido, sus datos SEO y la firma pública del autor. Cada guardado añade una revisión. La fecha pública de actualización cambia al publicar una revisión.
 - `blog:edit` habilita el guardado y la lectura editorial. `blog:publish` habilita publicar y archivar. La migración asigna edición a `ADMIN_CATALOG` y ambos permisos a `SUPER_ADMIN` a través de RBAC. Las cuatro tablas tienen RLS y quedan fuera de la Data API.
 - Para crear, generar un UUID de artículo y usar `expectedVersion: 0`. Cada intento conserva su `requestId` hasta resolverlo. Un guardado posterior pasa la versión recibida. El bloqueo de la fila serializa las operaciones y la auditoría guarda el resultado sin el cuerpo del artículo. Reusar un identificador con otra solicitud produce un conflicto.
-- El slug es editable antes de publicar. Archivar corta la lectura pública y conserva las revisiones. Los productos relacionados y las comparativas almacenan IDs, con la variante ligada a su producto. La fase pública resolverá en lote los datos del catálogo vigente.
+- El slug es editable antes de publicar. Archivar corta la lectura pública y conserva las revisiones. Los productos relacionados y las comparativas almacenan IDs, con la variante ligada a su producto. La presentación pública resuelve esos datos en un solo lote con el lector de comparativas del catálogo.
 
 ## Multimedia y rollback
 
@@ -25,8 +25,12 @@ La portada y las imágenes de los bloques solo aceptan imágenes públicas reuti
 
 Aplicar 0032 antes de habilitar un Worker que lea el blog. En un rollback de código, conservar la migración. El flujo anterior de Multimedia debe marcar el archivo como pendiente antes de enviar una eliminación a R2. El trigger de 0032 bloquea esa operación para los medios del blog, incluso cuando el Worker anterior desconoce la referencia. El bloqueo de fila también evita guardar una referencia a un archivo cuyo borrado se inició primero. El ensayo de compatibilidad debe verificar ambos órdenes y constatar cero llamadas de borrado al almacenamiento en el flujo anterior.
 
-## Contrato para las rutas públicas
+## Fase 2.3 · Experiencia pública
 
-- Las fichas y el sitemap deben leer exclusivamente revisiones publicadas. Los listados y artículos relacionados que se almacenen en caché llevarán `blog:index`. Los datos cacheados por ficha llevarán `blog:article:<slug>`. La invalidación posterior a la publicación o el archivado expira ambas etiquetas y revalida la ficha, el índice, la categoría afectada y el sitemap.
-- Cuando se creen las rutas, validar HTTP y caché del HTML y RSC con la candidata y su respaldo. Archivar una ficha precalentada debe retirarla de esas variantes de caché, del listado, de los relacionados y del sitemap. Si falla la invalidación tras guardar en la base, reintentar con el mismo `requestId` para repetir la invalidación sin duplicar la escritura ni la auditoría.
-- Mientras se carezca de publicaciones editoriales reales, el blog presentará un estado vacío, permanecerá fuera del sitemap y enviará `noindex`. La navegación principal incorporará el acceso tras la autorización de lanzamiento.
+- La portada y categorías vacías tienen `noindex`. El sitemap incorpora exclusivamente URLs de artículos publicados. El buscador conserva `noindex` con o sin resultados. Las fichas incluyen canonical, OpenGraph y un grafo JSON-LD de `BlogPosting` y `BreadcrumbList` basado en la revisión visible. La navegación principal queda sin acceso al blog hasta la autorización de lanzamiento.
+- La portada elige la publicación con menor posición destacada y, entre iguales, la más reciente. Si nadie tiene posición destacada, usa la publicación más reciente. La paginación usa enlaces rastreables con canonical individual. Las comparativas y tarjetas enlazan a las variantes seleccionadas cuando su URL identifica una sola opción.
+- La portada, los artículos, las categorías y sus páginas usan ISR de una hora. Publicar o archivar expira de inmediato las etiquetas de artículo, portada, categorías anterior y nueva y sitemap. Los artículos relacionados comparten la etiqueta de su categoría. Los precios e inventario dependen también de la etiqueta de catálogo existente. El archivado debe retirar HTML y RSC precalentados. Si falla la invalidación después de la transacción, se puede reintentar con el mismo `requestId` sin duplicar la escritura ni la auditoría.
+- El buscador acepta de 3 a 80 caracteres, consulta título y resumen de hasta 1.000 publicaciones recientes y permite hasta 20 páginas de 9 resultados. Escapa comodines y ejecuta una consulta paginada sin guardar búsquedas en la caché. Los listados editoriales admiten hasta 200 páginas; el sitemap y las URLs directas conservan acceso a los demás artículos publicados.
+- El blog usa un documento separado, sin cargas de GA4 ni Clarity, y política `no-referrer`. La tienda conserva su consentimiento e instrumentación. La vista previa sigue autenticada, sin caché pública ni indexación. Las imágenes editoriales usan URLs del CDN y no pasan por optimizadores en tiempo de solicitud.
+
+Antes de una futura publicación, aplicar primero 0032 según el procedimiento autorizado y verificar el HTML y RSC al 0 % en Cloudflare. El ensayo local no sustituye la comprobación de propagación entre puntos de presencia.
