@@ -14,6 +14,7 @@ import { readBlogSitemap } from "@/lib/blog/sitemap";
 import { cacheCatalogQuery } from "@/lib/catalog/catalog-cache";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { buyingGuidePath } from "@/lib/guides/guide-seo";
+import { MOUSE_RECOMMENDER_PATH } from "@/lib/mouse-recommender/model";
 import { logger } from "@/lib/logger";
 
 const ORIGIN = `https://${APP_CONFIG.canonicalHost}`;
@@ -23,6 +24,7 @@ export function staticSitemapPaths(): string[] {
   return [
     "/",
     "/productos",
+    MOUSE_RECOMMENDER_PATH,
     "/buscar",
     "/soporte",
     "/soporte/preguntas-frecuentes",
