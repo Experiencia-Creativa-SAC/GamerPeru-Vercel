@@ -1,0 +1,239 @@
+{
+  "checks": 28,
+  "widths": [
+    360,
+    390,
+    430,
+    768,
+    1024,
+    1440,
+    1920
+  ],
+  "normalizedDifferences": 0,
+  "results": [
+    {
+      "width": 360,
+      "state": "hero",
+      "rawDifferentPixels": 58,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 360,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 360,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 360,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 390,
+      "state": "hero",
+      "rawDifferentPixels": 66,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 390,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 390,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 390,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 430,
+      "state": "hero",
+      "rawDifferentPixels": 22,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 430,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 430,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 430,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 768,
+      "state": "hero",
+      "rawDifferentPixels": 34,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 768,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 768,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 768,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1024,
+      "state": "hero",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1024,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1024,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1024,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1440,
+      "state": "hero",
+      "rawDifferentPixels": 46,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 1440,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1440,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1440,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1920,
+      "state": "hero",
+      "rawDifferentPixels": 42,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": true,
+      "identicalLayout": true
+    },
+    {
+      "width": 1920,
+      "state": "tienda",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1920,
+      "state": "video",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    },
+    {
+      "width": 1920,
+      "state": "footer",
+      "rawDifferentPixels": 0,
+      "normalizedDifferentPixels": 0,
+      "normalizedChevron": false,
+      "identicalLayout": true
+    }
+  ]
+}
