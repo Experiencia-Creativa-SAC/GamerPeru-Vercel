@@ -1,6 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { POST as acceptDelivery } from "@/app/api/libro-de-reclamaciones/entrega/route";
+import { ResendProvider } from "@/lib/email/resend-provider";
 import { assertLocalDatabaseTarget } from "@/lib/admin/test-target-guard";
 import { registerComplaint } from "@/lib/complaints/intake";
 import {
@@ -11,6 +13,7 @@ import {
 } from "@/lib/complaints/admin-service";
 import {
   claimComplaintMail,
+  enqueueComplaintDeadlineAlerts,
   recordComplaintMailEvidence,
   sendClaimedComplaintMail,
 } from "@/lib/complaints/mail";
@@ -136,6 +139,105 @@ describe("Libro de Reclamaciones en PostgreSQL aislado", () => {
     expect(send).toHaveBeenCalledTimes(1);
     const exported = await complaintExport("2020-01-01", "2099-01-01", actor);
     expect(exported?.some((x) => x.id === createdId)).toBe(true);
+  });
+  it("mantiene el idempotency key, concilia un rebote firmado y emite avisos sin datos del consumidor", async () => {
+    vi.stubEnv("GP_COMPLAINTS_NOTICE_EMAIL", "operator@example.test");
+    const hookKey = Buffer.alloc(32, 13);
+    vi.stubEnv("GP_COMPLAINTS_WEBHOOK_SECRET", "whsec_" + hookKey.toString("base64"));
+    const input = make("alertas");
+    const result = await registerComplaint(input);
+    if (result.status !== "registered") throw new Error("No se registró el expediente sintético");
+    const { rows } = await complaintList({ folio: result.receipt.folio, state: "", page: 1 });
+    const id = rows[0]!.id;
+    expect(rows[0]!.alert).toBe("Nueva");
+    await registerComplaint(input);
+    const [pending] = await client<{ count: number; protected: boolean }[]>`
+      SELECT count(*)::int AS count, bool_and(notice_recipient NOT LIKE '%@%') AS protected
+      FROM complaints_book.mail WHERE intake_id=${id} AND kind='aviso_nueva'`;
+    expect(pending).toEqual({ count: 1, protected: true });
+
+    const deliveredId = randomUUID();
+    const payloads: { key: string | null; body: string }[] = [];
+    const provider = new ResendProvider(
+      { apiKey: "mock", from: "Libro <from@example.test>" },
+      async (_url, options) => {
+        payloads.push({
+          key: new Headers(options.headers).get("Idempotency-Key"),
+          body: String(options.body),
+        });
+        return payloads.length === 1
+          ? Response.json({ name: "rate_limit_exceeded" }, { status: 429 })
+          : Response.json({ id: deliveredId }, { status: 201 });
+      }
+    );
+    const first = (await claimComplaintMail()).find(
+      (mail) => mail.intake_id === id && mail.kind === "aviso_nueva"
+    );
+    expect(first).toBeDefined();
+    expect(await sendClaimedComplaintMail(first!, provider)).toBe("pendiente");
+    await client`UPDATE complaints_book.mail SET resume_at=now() WHERE id=${first!.id}`;
+    const second = (await claimComplaintMail()).find((mail) => mail.id === first!.id);
+    expect(second?.attempts).toBe(2);
+    expect(await sendClaimedComplaintMail(second!, provider)).toBe("aceptado");
+    expect(await sendClaimedComplaintMail(first!, provider)).toBe("stale");
+    expect(await sendClaimedComplaintMail(second!, provider)).toBe("stale");
+    expect(payloads).toHaveLength(2);
+    expect(payloads[1]).toEqual(payloads[0]);
+    expect(JSON.parse(payloads[0]!.body).to).toEqual(["operator@example.test"]);
+    expect(payloads[0]!.body).not.toContain(input.original.consumer.email);
+    expect(payloads[0]!.body).not.toContain(input.original.detail);
+    expect(payloads[0]!.body).not.toContain(result.receipt.folio);
+
+    const eventId = "msg_" + randomUUID().replaceAll("-", "");
+    const date = new Date();
+    const body = JSON.stringify({
+      type: "email.bounced",
+      created_at: date.toISOString(),
+      data: {
+        email_id: deliveredId,
+        to: ["operator@example.test"],
+        tags: { category: "complaints_book" },
+      },
+    });
+    const timestamp = String(Math.floor(date.getTime() / 1000));
+    const signed = createHmac("sha256", hookKey)
+      .update(eventId + "." + timestamp + "." + body)
+      .digest("base64");
+    const webhook = (payload: string) =>
+      acceptDelivery(
+        new Request("https://example.test/api/libro-de-reclamaciones/entrega", {
+          method: "POST",
+          body: payload,
+          headers: {
+            "svix-id": eventId,
+            "svix-timestamp": timestamp,
+            "svix-signature": "v1," + signed,
+          },
+        })
+      );
+    expect((await webhook(body + " ")).status).toBe(403);
+    expect((await webhook(body)).status).toBe(204);
+    expect((await webhook(body)).status).toBe(204);
+    expect((await readComplaint(id))?.mail.find((mail) => mail.kind === "aviso_nueva")?.state).toBe(
+      "fallido"
+    );
+    expect((await readComplaint(id))?.state).toBe("recibida");
+    const [audit] = await client<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM audit_events WHERE target_id=${id} AND action='complaints.mail_fallido'`;
+    expect(audit?.count).toBe(1);
+
+    const dueDate = new Date(result.receipt.dueOn + "T12:00:00-05:00");
+    await Promise.all([
+      enqueueComplaintDeadlineAlerts(dueDate),
+      enqueueComplaintDeadlineAlerts(dueDate),
+    ]);
+    const [reminder] = await client<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM complaints_book.mail WHERE intake_id=${id} AND kind='aviso_vencimiento'`;
+    expect(reminder?.count).toBe(1);
+    const [responseReminder] = await client<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM complaints_book.mail WHERE intake_id=${createdId} AND kind='aviso_vencimiento'`;
+    expect(responseReminder?.count).toBe(0);
+    vi.stubEnv("GP_COMPLAINTS_NOTICE_EMAIL", "");
   });
   it("incorpora una hoja de respaldo con fecha y folio originales sin contar el plazo desde la importación", async () => {
     const input = make("back");

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditEvents } from "@/db/schema";
 import { addPeruvianBusinessDays, peruDate, retentionDate } from "./calendar";
-import { complaintHolidays } from "./config";
+import { complaintHolidays, complaintNoticeEmail } from "./config";
 import type { ComplaintOriginal, ComplaintProvider, Receipt } from "./contract";
 import { digest, seal, unseal } from "./seal";
 
@@ -70,6 +70,10 @@ export async function registerComplaint(input: {
       ),
     ]);
 
+  const noticeEmail = complaintNoticeEmail();
+  const noticeId = crypto.randomUUID();
+  const noticeRecipient = noticeEmail ? await seal(noticeEmail, noticeId) : null;
+
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(7, hashtext(${requestHash}))`);
     const [previous] = await tx.execute<IntakeRow>(sql`
@@ -124,6 +128,9 @@ export async function registerComplaint(input: {
       await tx.execute(sql`
       INSERT INTO complaints_book.mail (id,intake_id,kind) VALUES (${crypto.randomUUID()},${id},'constancia')
     `);
+    if (noticeRecipient)
+      await tx.execute(sql`INSERT INTO complaints_book.mail (id,intake_id,kind,notice_recipient)
+        VALUES (${noticeId},${id},'aviso_nueva',${noticeRecipient})`);
     await tx.insert(auditEvents).values({
       action: input.backup ? "complaints.backup_imported" : "complaints.registered",
       actorType: input.backup ? "ADMIN" : "SYSTEM",

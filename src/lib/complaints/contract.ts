@@ -77,6 +77,14 @@ export const providerSchema = z.object({
   contingency: optionalText(600),
 });
 
+export const complaintMailLabels = {
+  constancia: "Constancia",
+  respuesta: "Respuesta",
+  aviso_nueva: "Aviso de ingreso",
+  aviso_vencimiento: "Aviso de vencimiento",
+};
+export type ComplaintMailKind = keyof typeof complaintMailLabels;
+
 export type ComplaintOriginal = z.infer<typeof originalSchema>;
 export type ComplaintProvider = z.infer<typeof providerSchema>;
 export type Receipt = {

@@ -267,16 +267,20 @@ export function ComplaintForm({
         <Field label="Firma declarada (nombres y apellidos de quien presenta la hoja)">
           <input className={fields.control} name="signature" required maxLength={150} />
         </Field>
-        <label>
-          <input
-            type="checkbox"
-            name="sendCopy"
-            checked={copy}
-            onChange={(e) => setCopy(e.target.checked)}
-          />{" "}
-          Quiero recibir una copia por correo electrónico
-        </label>
-        <Field label="Confirma el correo de destino si solicitas una copia">
+        {backup ? (
+          <label>
+            <input
+              type="checkbox"
+              name="sendCopy"
+              checked={copy}
+              onChange={(e) => setCopy(e.target.checked)}
+            />{" "}
+            Enviar una copia por correo electrónico
+          </label>
+        ) : (
+          <p>Si indicas un correo electrónico, enviaremos allí una copia de la hoja.</p>
+        )}
+        <Field label="Confirma el correo de la persona que recibirá la copia">
           <input
             className={fields.control}
             name="emailConfirmation"
@@ -289,8 +293,14 @@ export function ComplaintForm({
       <p>{bookNotice}</p>
       <p>
         Experiencia Creativa SAC usa estos datos para gestionar la hoja, emitir la constancia,
-        comunicar la respuesta y atender requerimientos de fiscalización. La hoja y sus evidencias
-        se conservan durante el plazo aplicable. Consulta los destinatarios y tus derechos en la{" "}
+        comunicar la respuesta y atender requerimientos de fiscalización. Si indicas un correo, el
+        proveedor de mensajería procesa los datos necesarios para entregar la constancia o la
+        respuesta. El Libro y sus evidencias se conservan al menos dos años y pueden ponerse a
+        disposición de Indecopi cuando los solicite.
+      </p>
+      <p>
+        Puedes ejercer tus derechos de protección de datos en{" "}
+        <a href="mailto:contacto@xpcreativa.com">contacto@xpcreativa.com</a> y consultar la{" "}
         <a href={privacyUrl}>Política de privacidad</a>. Evita escribir contraseñas, datos bancarios
         u otros datos ajenos a tu solicitud.
       </p>

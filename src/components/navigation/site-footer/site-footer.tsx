@@ -84,9 +84,15 @@ export function SiteFooter({ columns = [], className }: SiteFooterProps) {
                   )}
                 </li>
               ))}
-              <li>
+              <li className={styles.bookNotice}>
                 <a href={BOOK_PATH} className={styles.legalLink}>
-                  <BookOpen size={14} aria-hidden="true" /> Libro de Reclamaciones
+                  <span>
+                    <BookOpen size={14} aria-hidden="true" /> Libro de Reclamaciones virtual
+                  </span>
+                  <span>Presenta aquí un reclamo o una queja.</span>
+                </a>
+                <a className={styles.legalLink} href="mailto:libroreclamaciones@indecopi.gob.pe">
+                  Si te niegan el acceso, escribe a Indecopi.
                 </a>
               </li>
               <CookiePreferencesButton className={styles.cookiePreferences} />

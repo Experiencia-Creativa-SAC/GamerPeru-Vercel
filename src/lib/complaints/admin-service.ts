@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { auditEvents } from "@/db/schema";
 import { addPeruvianBusinessDays, peruDate } from "./calendar";
 import { complaintHolidays } from "./config";
-import type { CaseAction, caseStates } from "./contract";
+import type { CaseAction, caseStates, ComplaintMailKind } from "./contract";
 import { folio, receiptFrom, type IntakeRow } from "./intake";
 import { seal, unseal } from "./seal";
 
@@ -24,7 +24,7 @@ type HistoryRow = {
   ciphertext: string;
 };
 type MailRow = {
-  kind: "constancia" | "respuesta";
+  kind: ComplaintMailKind;
   state: string;
   attempts: number;
   provider_id: string | null;
@@ -66,7 +66,9 @@ export async function complaintList(input: { folio: string; state: State | ""; p
             ? "Vence hoy"
             : row.due_on <= soon
               ? "Próxima a vencer"
-              : "",
+              : row.state === "recibida"
+                ? "Nueva"
+                : "",
     })),
   };
 }

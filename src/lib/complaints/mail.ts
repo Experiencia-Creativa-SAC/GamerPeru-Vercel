@@ -5,16 +5,19 @@ import { auditEvents } from "@/db/schema";
 import type { EmailProvider } from "@/lib/email/types";
 import { getEmailConfig } from "@/lib/email/config";
 import { ResendProvider } from "@/lib/email/resend-provider";
-import type { CaseAction } from "./contract";
+import { addPeruvianBusinessDays, peruDate } from "./calendar";
+import { complaintHolidays, complaintNoticeEmail, complaintsProvider } from "./config";
+import type { CaseAction, ComplaintMailKind } from "./contract";
+import { BOOK_ADMIN_PATH } from "./paths";
 import { receiptFrom, type IntakeRow } from "./intake";
 import { escapeHtml, receiptText } from "./receipt";
-import { unseal } from "./seal";
+import { seal, unseal } from "./seal";
 
 type Claim = {
   id: string;
   intake_id: string;
   history_id: string | null;
-  kind: "constancia" | "respuesta";
+  kind: ComplaintMailKind;
   attempts: number;
 };
 type Evidence = {
@@ -25,6 +28,32 @@ type Evidence = {
 };
 type Recipient = { email: string; body: string; subject: string; replyTo: string };
 
+export async function enqueueComplaintDeadlineAlerts(now = new Date()) {
+  const recipient = complaintNoticeEmail();
+  if (!recipient) return;
+  const lastDay = addPeruvianBusinessDays(peruDate(now), 2, complaintHolidays());
+  const due = await db.execute<{ id: string }>(sql`
+    SELECT i.id FROM complaints_book.intakes i
+    JOIN complaints_book.cases c ON c.intake_id=i.id
+    WHERE c.notified_at IS NULL AND i.due_on<=${lastDay}::date
+      AND NOT EXISTS (SELECT 1 FROM complaints_book.mail m
+        WHERE m.intake_id=i.id AND m.kind='aviso_vencimiento')
+    ORDER BY i.due_on,i.id LIMIT 25`);
+  if (!due.length) return;
+  const values = await Promise.all(
+    due.map(async ({ id }) => {
+      const mailId = crypto.randomUUID();
+      const encrypted = await seal(recipient, mailId);
+      return sql`(${mailId}::uuid,${id}::uuid,${encrypted}::text)`;
+    })
+  );
+  await db.execute(sql`INSERT INTO complaints_book.mail (id,intake_id,kind,notice_recipient)
+    SELECT v.id,v.intake,'aviso_vencimiento',v.encrypted
+    FROM (VALUES ${sql.join(values, sql`,`)}) AS v(id,intake,encrypted)
+    JOIN complaints_book.cases c ON c.intake_id=v.intake AND c.notified_at IS NULL
+    ON CONFLICT (intake_id,kind) WHERE kind<>'respuesta' DO NOTHING`);
+}
+
 export async function claimComplaintMail() {
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -33,6 +62,9 @@ export async function claimComplaintMail() {
     await tx.execute(
       sql`DELETE FROM complaints_book.mail_signals WHERE received_at < clock_timestamp()-interval '7 days'`
     );
+    await tx.execute(sql`UPDATE complaints_book.mail m SET state='omitido'
+      FROM complaints_book.cases c WHERE m.intake_id=c.intake_id AND c.notified_at IS NOT NULL
+        AND m.kind='aviso_vencimiento' AND m.state='pendiente' AND m.attempts=0`);
     await tx.execute(sql`UPDATE complaints_book.mail SET state='revision'
       WHERE state IN ('enviando','pendiente') AND resume_at<=clock_timestamp()
         AND first_attempt_at <= clock_timestamp()-interval '23 hours'`);
@@ -47,6 +79,25 @@ export async function claimComplaintMail() {
 }
 
 async function messageFor(mail: Claim): Promise<Recipient> {
+  if (mail.kind === "aviso_nueva" || mail.kind === "aviso_vencimiento") {
+    const [row] = await db.execute<{ notice_recipient: string }>(sql`
+      SELECT notice_recipient FROM complaints_book.mail WHERE id=${mail.id} AND kind=${mail.kind}`);
+    if (!row?.notice_recipient) throw new Error("Aviso sin destinatario autorizado");
+    const email = await unseal<string>(row.notice_recipient, mail.id);
+    const subject =
+      mail.kind === "aviso_nueva"
+        ? "Nueva hoja de reclamación"
+        : "Plazo de una hoja de reclamación";
+    return {
+      email,
+      subject,
+      body:
+        subject +
+        ". Consulta el Libro de Reclamaciones en el panel de Gamer Perú.\nhttps://gamerperu.com" +
+        BOOK_ADMIN_PATH,
+      replyTo: complaintsProvider().email,
+    };
+  }
   const [row] = await db.execute<IntakeRow & { ciphertext: string | null }>(sql`SELECT
     i.id,i.year,i.number,i.registered_at::text,i.due_on::text,i.kind,i.original_ciphertext,h.ciphertext
     FROM complaints_book.intakes i LEFT JOIN complaints_book.history h ON h.id=${mail.history_id}
@@ -85,6 +136,12 @@ async function messageFor(mail: Claim): Promise<Recipient> {
 export async function sendClaimedComplaintMail(mail: Claim, testProvider?: EmailProvider) {
   const config = getEmailConfig();
   if (!config && !testProvider) return "no_config";
+  const [activeClaim] = await db.execute(sql`
+    SELECT id FROM complaints_book.mail WHERE id=${mail.id} AND state='enviando'
+      AND attempts=${mail.attempts} AND resume_at > clock_timestamp()
+      AND first_attempt_at > clock_timestamp()-interval '23 hours'`);
+  // A delayed Inngest continuation must not send an expired or superseded claim.
+  if (!activeClaim) return "stale";
   const data = await messageFor(mail);
   const provider =
     testProvider ??

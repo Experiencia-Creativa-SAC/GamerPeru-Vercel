@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     const parsed = intakeSchema.safeParse({
       requestKey: form.get("requestKey"),
       website: form.get("website"),
-      original: originalFromForm(form),
+      original: originalFromForm(form, true),
     });
     if (!parsed.success)
       return reply(

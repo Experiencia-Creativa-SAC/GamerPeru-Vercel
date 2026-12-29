@@ -21,6 +21,7 @@ const scopedKey = {
 };
 let auth: Server;
 let registeredFolio: string;
+const standby = process.env.GP_COMPLAINTS_TEST_STANDBY === "true";
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -115,7 +116,6 @@ async function fillSheet(page: Page, mobile: boolean) {
   await page
     .locator('[name="signature"]')
     .fill(mobile ? "Representante sintético" : "Consumidor sintético");
-  await page.locator('[name="sendCopy"]').check();
   await page
     .locator('[name="emailConfirmation"]')
     .fill(
@@ -129,6 +129,7 @@ for (const mobile of [false, true]) {
   test(
     "registra y descarga una hoja en " + (mobile ? "móvil" : "escritorio"),
     async ({ page }, info) => {
+      test.skip(standby, "Admisión virtual inactiva en el respaldo");
       await page.setViewportSize(
         mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
       );
@@ -144,15 +145,36 @@ for (const mobile of [false, true]) {
         if (!url.startsWith(address) && !url.startsWith(authAddress)) return route.abort();
         return route.continue();
       });
-      const response = await page.goto(book);
-      expect(response?.headers()["cache-control"]).toContain("no-store");
+      await page.goto("/");
+      const notice = page.locator("footer").getByRole("link", { name: "Libro de Reclamaciones" });
+      await expect(notice).toBeVisible();
+      await expect(notice).toHaveAttribute("href", book);
+      await expect(notice).toContainText("Presenta aquí un reclamo o una queja.");
+      const refusal = page.locator("footer").getByRole("link", { name: /escribe a Indecopi/i });
+      await expect(refusal).toHaveAttribute("href", "mailto:libroreclamaciones@indecopi.gob.pe");
+      await notice.locator("..").screenshot({
+        path: info.outputPath(mobile ? "aviso-movil.png" : "aviso-escritorio.png"),
+        animations: "disabled",
+      });
+      const documentResponse = page.waitForResponse(
+        (response) =>
+          response.url() === address + book && response.request().resourceType() === "document"
+      );
+      await notice.focus();
+      await expect(notice).toBeFocused();
+      await notice.press("Enter");
+      const response = await documentResponse;
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      external.length = 0;
       await expect(
         page.getByRole("heading", { name: "Libro de Reclamaciones", exact: true })
       ).toBeVisible();
       await expect(
         page.locator("footer").getByRole("link", { name: "Libro de Reclamaciones" })
       ).toHaveAttribute("href", book);
-      await expect(page.getByText("contacto@xpcreativa.com", { exact: true })).toBeVisible();
+      await expect(
+        page.locator("address").getByText("contacto@xpcreativa.com", { exact: true })
+      ).toBeVisible();
       await expect(page.getByRole("button", { name: "Registrar hoja" })).toBeEnabled();
       expect(
         (
@@ -211,6 +233,7 @@ for (const mobile of [false, true]) {
 test("rechaza el origen externo, la consulta por folio y la gestión anónima", async ({
   request,
 }) => {
+  test.skip(standby, "Admisión virtual inactiva en el respaldo");
   const api = "/api" + book;
   expect((await request.get(api + "?folio=2026-000001")).status()).toBe(405);
   for (const site of ["cross-site", "same-site"]) {
@@ -244,6 +267,7 @@ test("rechaza el origen externo, la consulta por folio y la gestión anónima", 
 test("administración con RBAC real, constancia y exportación restringida", async ({
   browser,
 }, info) => {
+  test.skip(standby, "Validación de la candidata");
   const ctx = await browser.newContext({
     baseURL: address,
     viewport: { width: 1440, height: 900 },
@@ -309,7 +333,48 @@ test("administración con RBAC real, constancia y exportación restringida", asy
   }
 });
 
+test("respaldo compatible conserva el aviso, los casos y la cola", async ({
+  browser,
+  request,
+}, info) => {
+  test.skip(!standby, "El respaldo requiere admisión virtual inactiva");
+  const [existing] = await db<{ id: string; folio: string; queued: number }[]>`
+    SELECT i.id, i.year::text || '-' || lpad(i.number::text, 6, '0') AS folio,
+      (SELECT count(*)::int FROM complaints_book.mail m WHERE m.intake_id=i.id AND m.state='pendiente') AS queued
+    FROM complaints_book.intakes i
+    WHERE EXISTS (SELECT 1 FROM complaints_book.mail m WHERE m.intake_id=i.id AND m.state='pendiente')
+    ORDER BY i.registered_at DESC LIMIT 1`;
+  expect(existing?.queued).toBeGreaterThan(0);
+  const blocked = await request.post("/api" + book, { headers: { Origin: address }, form: {} });
+  expect(blocked.status()).toBe(503);
+  const ctx = await browser.newContext({ baseURL: address, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(book);
+    await expect(page.getByText(/El registro virtual no está disponible/)).toBeVisible();
+    await expect(page.getByText(/solicita el Libro de Respaldo físico en/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Registrar hoja" })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("respaldo-movil.png"), fullPage: true });
+    await ctx.addCookies([
+      { name: "sb-127-auth-token", value: fixtureSession(owner), url: address },
+    ]);
+    const restored = await ctx.request.post("/api/admin" + book, {
+      data: { operation: "read", id: existing!.id },
+      headers: { Origin: address },
+    });
+    expect(restored.status()).toBe(200);
+    const data = await restored.json();
+    expect(data.complaint.receipt.folio).toBe(existing!.folio);
+    expect(
+      data.complaint.mail.filter((mail: { state: string }) => mail.state === "pendiente")
+    ).toHaveLength(existing!.queued);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("entrega una hoja imprimible sin JavaScript", async ({ browser }) => {
+  test.skip(standby, "Admisión virtual inactiva en el respaldo");
   const ctx = await browser.newContext({ baseURL: address, javaScriptEnabled: false });
   try {
     const page = await ctx.newPage();
@@ -318,7 +383,10 @@ test("entrega una hoja imprimible sin JavaScript", async ({ browser }) => {
     await expect(page.getByRole("button", { name: "Registrar hoja" })).toBeFocused();
     await fillSheet(page, false);
     await page.locator('[name="consumerDocumentNumber"]').fill("12345673");
-    await page.locator('[name="sendCopy"]').uncheck();
+    await page.locator('[name="channel"]').selectOption("domicilio");
+    await page.locator('[name="consumerAddress"]').fill("Domicilio sintético en Lima");
+    await page.locator('[name="consumerEmail"]').fill("");
+    await page.locator('[name="emailConfirmation"]').fill("");
     const response = page.waitForResponse((r) => r.url() === address + "/api" + book);
     await page.getByRole("button", { name: "Registrar hoja" }).press("Enter");
     const registered = await response;

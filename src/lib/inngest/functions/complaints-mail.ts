@@ -1,5 +1,9 @@
 import { getEmailConfig } from "@/lib/email/config";
-import { claimComplaintMail, sendClaimedComplaintMail } from "@/lib/complaints/mail";
+import {
+  claimComplaintMail,
+  enqueueComplaintDeadlineAlerts,
+  sendClaimedComplaintMail,
+} from "@/lib/complaints/mail";
 import { inngest } from "../client";
 
 export const complaintsMail = inngest.createFunction(
@@ -15,6 +19,9 @@ export const complaintsMail = inngest.createFunction(
     const claimed = await step.run("claim-complaints-mail", claimComplaintMail);
     for (const row of claimed)
       await step.run("send-" + row.id, () => sendClaimedComplaintMail(row));
+    await step.run("find-complaint-deadlines", async () => {
+      await enqueueComplaintDeadlineAlerts();
+    });
     return { count: claimed.length };
   }
 );

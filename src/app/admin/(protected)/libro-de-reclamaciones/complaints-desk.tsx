@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { DomeButton } from "@/components/ui";
 import { ComplaintForm } from "@/app/(private-storefront)/libro-de-reclamaciones/complaint-form";
 import type { BookCase } from "@/lib/complaints/admin-service";
-import { caseStateLabels, type CaseAction } from "@/lib/complaints/contract";
+import { caseStateLabels, complaintMailLabels, type CaseAction } from "@/lib/complaints/contract";
 import { receiptText } from "@/lib/complaints/receipt";
 import field from "@/components/support/inquiry-fields.module.css";
 import styles from "./desk.module.css";
@@ -187,7 +187,7 @@ function CasePanel({
         <ul>
           {complaint.mail.map((mail, i) => (
             <li key={i}>
-              {mail.kind} · {mail.state}
+              {complaintMailLabels[mail.kind]} · {mail.state}
               {mail.delivery_at
                 ? " · " +
                   new Date(mail.delivery_at).toLocaleString("es-PE", { timeZone: "America/Lima" })

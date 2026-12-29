@@ -194,6 +194,21 @@
   color: var(--color-text-dark-primary);
 }
 
+.bookNotice {
+  display: grid;
+  align-content: start;
+}
+
+.bookNotice .legalLink {
+  display: grid;
+  color: var(--color-text-dark-primary);
+}
+
+.bookNotice .legalLink:last-child,
+.bookNotice span:first-child {
+  text-decoration: underline;
+}
+
 .cookiePreferences {
   border: 0;
   padding: 2px 0;

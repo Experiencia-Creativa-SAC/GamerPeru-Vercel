@@ -1,4 +1,4 @@
-export function originalFromForm(data: Pick<URLSearchParams, "get">) {
+export function originalFromForm(data: Pick<URLSearchParams, "get">, online = false) {
   const value = (key: string) => data.get(key) ?? "";
   const person = (prefix: string) => ({
     name: value(prefix + "Name"),
@@ -8,12 +8,14 @@ export function originalFromForm(data: Pick<URLSearchParams, "get">) {
     phone: value(prefix + "Phone"),
     email: value(prefix + "Email"),
   });
-  const representative = person("representative");
+  const consumer = person("consumer");
+  const delegate = person("representative");
+  const representative = delegate.name || value("minor") === "on" ? delegate : null;
   return {
     kind: value("kind"),
     minor: value("minor") === "on",
-    consumer: person("consumer"),
-    representative: representative.name || value("minor") === "on" ? representative : null,
+    consumer,
+    representative,
     subjectType: value("subjectType"),
     subject: value("subject"),
     amount: value("amount"),
@@ -21,6 +23,8 @@ export function originalFromForm(data: Pick<URLSearchParams, "get">) {
     request: value("request"),
     channel: value("channel"),
     signature: value("signature"),
-    sendCopy: value("sendCopy") === "on",
+    sendCopy: online
+      ? Boolean((representative ?? consumer).email.trim())
+      : value("sendCopy") === "on",
   };
 }

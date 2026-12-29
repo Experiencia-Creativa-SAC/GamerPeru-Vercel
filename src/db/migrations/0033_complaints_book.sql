@@ -23,6 +23,8 @@ CREATE TABLE complaints_book.intakes (
 --> statement-breakpoint
 CREATE INDEX complaints_intakes_payload_idx ON complaints_book.intakes(payload_hash, registered_at DESC);
 --> statement-breakpoint
+CREATE INDEX complaints_intakes_due_idx ON complaints_book.intakes(due_on, id);
+--> statement-breakpoint
 CREATE TABLE complaints_book.cases (
   intake_id uuid PRIMARY KEY REFERENCES complaints_book.intakes(id) ON DELETE RESTRICT,
   state text NOT NULL DEFAULT 'recibida' CHECK (state IN ('recibida', 'en_atencion', 'respondida')),
@@ -45,10 +47,11 @@ CREATE INDEX complaints_history_intake_idx ON complaints_book.history(intake_id,
 CREATE TABLE complaints_book.mail (
   id uuid PRIMARY KEY,
   intake_id uuid NOT NULL REFERENCES complaints_book.intakes(id) ON DELETE RESTRICT,
-  kind text NOT NULL CHECK (kind IN ('constancia', 'respuesta')),
+  kind text NOT NULL CHECK (kind IN ('constancia', 'respuesta', 'aviso_nueva', 'aviso_vencimiento')),
+  notice_recipient text,
   history_id uuid REFERENCES complaints_book.history(id),
   state text NOT NULL DEFAULT 'pendiente' CHECK (
-    state IN ('pendiente', 'enviando', 'aceptado', 'entregado', 'demorado', 'fallido', 'revision')
+    state IN ('pendiente', 'enviando', 'aceptado', 'entregado', 'demorado', 'fallido', 'revision', 'omitido')
   ),
   attempts integer NOT NULL DEFAULT 0,
   first_attempt_at timestamptz,
@@ -58,10 +61,11 @@ CREATE TABLE complaints_book.mail (
   delivery_event_id text,
   delivery_event_at timestamptz,
   UNIQUE (history_id),
-  CHECK ((kind = 'respuesta') = (history_id IS NOT NULL))
+  CHECK ((kind = 'respuesta') = (history_id IS NOT NULL)),
+  CHECK ((kind IN ('aviso_nueva', 'aviso_vencimiento')) = (notice_recipient IS NOT NULL))
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX complaints_single_receipt_idx ON complaints_book.mail(intake_id) WHERE kind = 'constancia';
+CREATE UNIQUE INDEX complaints_single_notice_idx ON complaints_book.mail(intake_id, kind) WHERE kind <> 'respuesta';
 --> statement-breakpoint
 CREATE INDEX complaints_mail_queue_idx ON complaints_book.mail(resume_at) WHERE state IN ('pendiente', 'enviando');
 --> statement-breakpoint
