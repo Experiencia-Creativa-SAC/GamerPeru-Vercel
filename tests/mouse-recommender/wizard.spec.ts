@@ -112,6 +112,9 @@ test("guía, cuatro pasos, imágenes directas, resultados, edición y reinicio",
   await expect(tool.getByText(/Falta confirmar el ajuste con tu agarre/).first()).toBeVisible();
   for (const image of await tool.locator("img").all()) {
     expect(await image.getAttribute("src")).toMatch(/^https:\/\/cdn\.gamerperu\.com\//);
+    await expect
+      .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
   }
   await screenshot("05-resultados");
   expect(transformations).toEqual([]);
@@ -219,6 +222,9 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
   });
   const network: { path: string; from: string; leaked: boolean }[] = [];
   let pending = false;
+  let lateClarityRequest = false;
+  let releaseLateScript: (() => void) | undefined;
+  let waitForNavigation: Promise<void> | undefined;
   await context.route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -243,7 +249,10 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
     if (url.hostname === "cdn.gamerperu.com") return route.abort();
     const script = scripts.get(url.href);
     if (script) {
-      if (pending) await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (pending && url.href.includes("clarity.ms/tag/")) {
+        lateClarityRequest = true;
+        await waitForNavigation;
+      }
       return route
         .fulfill({ contentType: "text/javascript", body: await readFile(join(sdkRoot, script)) })
         .catch(() => {});
@@ -254,8 +263,12 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
   try {
     for (const slow of [false, true]) {
       pending = slow;
+      lateClarityRequest = false;
+      waitForNavigation = new Promise((resolve) => {
+        releaseLateScript = resolve;
+      });
       const page = await context.newPage();
-      await page.goto(liveRoot + "/categorias/mouses");
+      await page.goto(liveRoot + "/categorias/mouses", { waitUntil: "domcontentloaded" });
       if (!slow) {
         await acceptCookies(page);
       }
@@ -270,8 +283,10 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
           )
           .toBe(true);
       }
+      if (slow) await expect.poll(() => lateClarityRequest).toBe(true);
       await page.getByRole("link", { name: "Recomendador de mouses", exact: true }).click();
       await page.waitForURL(liveRoot + wizardPath);
+      releaseLateScript?.();
       expect(await page.evaluate(() => document.referrer)).not.toContain(privacyToken);
       await expect(page.locator("#gp-ga4, #gp-clarity")).toHaveCount(0);
       await fillAnswers(page);
@@ -307,6 +322,7 @@ test("al entrar desde el catálogo, no hay valores privados en SDK, telemetría,
       contentType: "application/json",
     });
   } finally {
+    releaseLateScript?.();
     await context.close();
   }
 });
