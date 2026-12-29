@@ -104,7 +104,7 @@ export function DiscoveryToolbar({
           En stock
         </DomeButton>
 
-        {filterState.inStockOnly && surface !== "search" ? (
+        {filterState.inStockOnly && !searchQuery ? (
           <span className={styles.resultCount} aria-live="polite">
             {countText}
           </span>

@@ -60,7 +60,12 @@ test("la colección, la tarjeta, el HTML de la ficha y el feed indican la misma 
     rail.getByTestId("catalog-stock-label").getByText("Agotado", { exact: true })
   ).toHaveCount(0);
 
-  await page.goto("/productos?marca=atk&stock=1&sort=precio-menor");
+  await page.goto("/productos?marca=atk&stock=1&precio_min=150&precio_max=300&sort=precio-menor");
+  await expect(
+    page
+      .getByRole("region", { name: "Herramientas de catálogo" })
+      .getByText("2 productos", { exact: true })
+  ).toBeVisible();
   const card = page
     .getByTestId("product-card")
     .filter({ has: page.getByRole("heading", { name: atk, exact: true }) });
