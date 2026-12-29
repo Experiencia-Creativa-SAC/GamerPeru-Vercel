@@ -21,7 +21,7 @@ export async function POST(request: Request) {
               "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
           },
         });
-  if (!bookRequestOrigin(request))
+  if (!bookRequestOrigin(request, !wantsJson))
     return reply(403, "Inicia la solicitud desde el Libro de Reclamaciones.");
   if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))
     return reply(415, "Formato de formulario inválido.");

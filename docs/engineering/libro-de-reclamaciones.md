@@ -35,3 +35,11 @@ Fuentes primarias: [Ley 32495](https://busquedas.elperuano.pe/dispositivo/NL/245
 5. Si falla la versión, priorizar una reversión a una compilación compatible que conserve el enlace legal y la atención de hojas ya recibidas. Si hay que regresar a 76eb497, preservar la migración, la clave y los datos, y habilitar el procedimiento físico con instrucciones accesibles mientras se restablece el enlace. No ejecutar una reversión que elimine hojas. Conciliar los correos en curso y retirar las reglas de la versión afectada antes de reanudar nuevas admisiones.
 
 Las pruebas locales usan exclusivamente expedientes sintéticos. El webhook, el correo y la migración de producción requieren una ventana aprobada.
+
+## Validación aislada
+
+Las pruebas de integración aplican 0033 a PostgreSQL local y comprueban la asignación simultánea de correlativos, los reintentos, la inmutabilidad y RLS, la entrega y recuperación del correo con un proveedor simulado, el ingreso del respaldo físico y la exportación. Se ejecutan como parte de Light CI.
+
+Para el recorrido con navegador, iniciar una compilación de producción de Next.js en `127.0.0.1:8439`, apuntando a una base PostgreSQL aislada migrada en `127.0.0.1:55493` y a `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54741` durante la compilación y el arranque. La base de prueba requiere las columnas `id` y `email` de `auth.users`. Configurar claves sintéticas para habilitar el formulario y mantener detenido el consumidor de la cola. No usar credenciales reales. Ejecutar `pnpm exec playwright test --config=playwright.complaints.config.ts`. El recorrido usa un emisor JWT local y aplica la lógica real de permisos de la aplicación. Las capturas se generan en `test-results/complaints-book`.
+
+El navegador comprueba registro, descarga e impresión, ausencia de solicitudes analíticas, accesibilidad automatizada del formulario, rechazo de orígenes externos, entrega de la constancia sin JavaScript y acceso administrativo según el rol. La entrega real de correo y la verificación en un Worker candidato requieren autorización de publicación.

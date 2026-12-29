@@ -7,15 +7,24 @@ export const privateBookHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export function bookRequestOrigin(request: Request) {
+export function bookRequestOrigin(request: Request, allowNativeForm = false) {
   const configured = process.env.NEXT_PUBLIC_SITE_URL;
   const own = new URL(request.url).origin;
   const expected =
     process.env.NODE_ENV === "production" && configured ? new URL(configured).origin : own;
   const origin = request.headers.get("origin");
   const isShopWww = expected === "https://gamerperu.com" && origin === "https://www.gamerperu.com";
+  const site = request.headers.get("sec-fetch-site");
+  if ((origin === expected || isShopWww) && site !== "cross-site") return true;
+
+  // The no-referrer policy sets Origin to null for a native form navigation.
+  // Only browser-provided, same-origin document navigation may use this path.
   return (
-    (origin === expected || isShopWww) && request.headers.get("sec-fetch-site") !== "cross-site"
+    allowNativeForm &&
+    origin === "null" &&
+    site === "same-origin" &&
+    request.headers.get("sec-fetch-mode") === "navigate" &&
+    request.headers.get("sec-fetch-dest") === "document"
   );
 }
 

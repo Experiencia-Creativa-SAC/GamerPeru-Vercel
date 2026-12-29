@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { generateKeyPairSync, randomInt, randomUUID, sign } from "node:crypto";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
@@ -7,6 +7,7 @@ import postgres from "postgres";
 const address = "http://127.0.0.1:8439";
 const authAddress = "http://127.0.0.1:54741";
 const book = "/libro-de-reclamaciones";
+const fixtureId = randomUUID().slice(0, 8);
 const db = postgres("postgres://postgres:postgres@127.0.0.1:55493/postgres", { max: 1 });
 const owner = randomUUID(),
   support = randomUUID(),
@@ -14,7 +15,7 @@ const owner = randomUUID(),
 const jwtKey = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const scopedKey = {
   ...jwtKey.publicKey.export({ format: "jwk" }),
-  kid: "qa-complaints",
+  kid: "qa-complaints-" + randomUUID(),
   alg: "ES256",
   use: "sig",
 };
@@ -90,15 +91,19 @@ test.afterAll(async () => {
 
 async function fillSheet(page: Page, mobile: boolean) {
   await page.locator('[name="consumerName"]').fill("Consumidor sintético");
-  await page.locator('[name="consumerDocumentNumber"]').fill(mobile ? "12345672" : "12345671");
-  await page.locator('[name="consumerEmail"]').fill("synthetic-consumer@example.test");
+  await page.locator('[name="consumerDocumentNumber"]').fill(String(randomInt(10000000, 99999999)));
+  await page
+    .locator('[name="consumerEmail"]')
+    .fill("synthetic-consumer-" + fixtureId + "@example.test");
   if (mobile) {
     await page.getByLabel("El consumidor es menor de edad").check();
     await page.locator('[name="representativeName"]').fill("Representante sintético");
-    await page.locator('[name="representativeDocumentNumber"]').fill("87654321");
+    await page
+      .locator('[name="representativeDocumentNumber"]')
+      .fill(String(randomInt(10000000, 99999999)));
     await page
       .locator('[name="representativeEmail"]')
-      .fill("synthetic-representative@example.test");
+      .fill("synthetic-representative-" + fixtureId + "@example.test");
   }
   await page.locator('[name="subject"]').fill("Periférico ficticio");
   await page.locator('[name="amount"]').fill("27.50");
@@ -113,7 +118,11 @@ async function fillSheet(page: Page, mobile: boolean) {
   await page.locator('[name="sendCopy"]').check();
   await page
     .locator('[name="emailConfirmation"]')
-    .fill(mobile ? "synthetic-representative@example.test" : "synthetic-consumer@example.test");
+    .fill(
+      mobile
+        ? "synthetic-representative-" + fixtureId + "@example.test"
+        : "synthetic-consumer-" + fixtureId + "@example.test"
+    );
 }
 
 for (const mobile of [false, true]) {
@@ -204,6 +213,21 @@ test("rechaza el origen externo, la consulta por folio y la gestión anónima", 
 }) => {
   const api = "/api" + book;
   expect((await request.get(api + "?folio=2026-000001")).status()).toBe(405);
+  for (const site of ["cross-site", "same-site"]) {
+    expect(
+      (
+        await request.post(api, {
+          form: {},
+          headers: {
+            Origin: "null",
+            "Sec-Fetch-Site": site,
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Dest": "document",
+          },
+        })
+      ).status()
+    ).toBe(403);
+  }
   expect(
     (await request.post(api, { form: {}, headers: { Origin: "https://example.test" } })).status()
   ).toBe(403);
@@ -250,10 +274,10 @@ test("administración con RBAC real, constancia y exportación restringida", asy
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.getByRole("button", { name: "Hoja " + registeredFolio }).click();
     await expect(page.getByRole("heading", { name: "Hoja " + registeredFolio })).toBeVisible();
-    await page.getByLabel("Estado", { exact: true }).last().selectOption("en_atencion");
+    await page.locator("select[name=state]").last().selectOption("en_atencion");
     await page.getByRole("button", { name: "Guardar gestión" }).click();
     await expect(page.getByText("Cambio guardado.", { exact: true })).toBeVisible();
-    await page.getByText("Consultar hoja original", { exact: true }).click();
+    await page.locator("summary").filter({ hasText: "Consultar hoja original" }).click();
     await expect(page.locator("pre")).toContainText("Periférico ficticio");
     await page.screenshot({
       path: info.outputPath("administracion-escritorio.png"),
@@ -280,6 +304,40 @@ test("administración con RBAC real, constancia y exportación restringida", asy
         (item: { receipt: { folio: string } }) => item.receipt.folio === registeredFolio
       )
     ).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("entrega una hoja imprimible sin JavaScript", async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: address, javaScriptEnabled: false });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(book);
+    await page.getByRole("button", { name: "Registrar hoja" }).focus();
+    await expect(page.getByRole("button", { name: "Registrar hoja" })).toBeFocused();
+    await fillSheet(page, false);
+    await page.locator('[name="consumerDocumentNumber"]').fill("12345673");
+    await page.locator('[name="sendCopy"]').uncheck();
+    const response = page.waitForResponse((r) => r.url() === address + "/api" + book);
+    await page.getByRole("button", { name: "Registrar hoja" }).press("Enter");
+    const registered = await response;
+    const headers = await registered.request().allHeaders();
+    expect(
+      registered.status(),
+      [
+        headers.origin,
+        headers["sec-fetch-site"],
+        headers["sec-fetch-mode"],
+        headers["sec-fetch-dest"],
+      ].join(" ")
+    ).toBe(201);
+    expect(registered.headers()["content-security-policy"]).toContain("default-src 'none'");
+    await expect(
+      page.getByRole("heading", { name: "Constancia registrada · imprime esta página" })
+    ).toBeVisible();
+    await expect(page.locator("pre")).toContainText("<script>no-ejecutar</script>");
+    expect(new URL(page.url()).search).toBe("");
   } finally {
     await ctx.close();
   }
