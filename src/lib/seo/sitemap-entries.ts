@@ -14,6 +14,7 @@ import { readBlogSitemap } from "@/lib/blog/sitemap";
 import { cacheCatalogQuery } from "@/lib/catalog/catalog-cache";
 import { resolveCatalogReaderMode } from "@/lib/catalog/resolve-reader-mode";
 import { buyingGuidePath } from "@/lib/guides/guide-seo";
+import { logger } from "@/lib/logger";
 
 const ORIGIN = `https://${APP_CONFIG.canonicalHost}`;
 
@@ -83,8 +84,8 @@ function toEntries(
 }
 
 /**
- * Static pages plus published categories, brands and products. Fail-soft: a database problem
- * yields the static pages only instead of an error page for crawlers.
+ * Static pages plus published catalog entries and articles. A reader failure only removes
+ * that reader's entries from this regeneration.
  */
 export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = staticSitemapPaths().map((path) => ({
@@ -95,7 +96,10 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [rows, articles] = await Promise.all([
     readCatalogSitemapRows().catch(() => null),
-    readBlogSitemap(),
+    readBlogSitemap().catch(() => {
+      logger.warn({ event: "blog_sitemap_reader_failed" });
+      return [];
+    }),
   ]);
   return [
     ...staticEntries,
