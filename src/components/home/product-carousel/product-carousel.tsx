@@ -14,6 +14,7 @@ export interface ProductCarouselProps {
   eyebrow: string;
   title: string;
   products: ProductDiscoveryItem[];
+  emptyMessage?: string;
 }
 
 /**
@@ -21,7 +22,13 @@ export interface ProductCarouselProps {
  * flung or stepped with the dome arrows. The section always renders, even with
  * no products, because the hero scrolls to it to reveal the store.
  */
-export function ProductCarousel({ id, eyebrow, title, products }: ProductCarouselProps) {
+export function ProductCarousel({
+  id,
+  eyebrow,
+  title,
+  products,
+  emptyMessage,
+}: ProductCarouselProps) {
   const rail = useDragRail();
 
   return (
@@ -32,6 +39,8 @@ export function ProductCarousel({ id, eyebrow, title, products }: ProductCarouse
           {title}
         </h2>
       </div>
+
+      {products.length === 0 && emptyMessage && <p className={styles.empty}>{emptyMessage}</p>}
 
       {products.length > 0 && (
         <div className={styles.stage}>

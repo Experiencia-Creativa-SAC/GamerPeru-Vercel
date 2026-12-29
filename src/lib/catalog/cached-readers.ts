@@ -39,8 +39,10 @@ export function withCatalogCache(reader: CatalogDiscoveryReader): CatalogDiscove
       (...args: Parameters<CatalogDiscoveryReader["getPublishedProductsByCategory"]>) =>
         reader.getPublishedProductsByCategory(...args)
     ),
-    getShowcaseProducts: cacheCatalogQuery("showcase-products", (limit: number) =>
-      reader.getShowcaseProducts(limit)
+    getShowcaseProducts: cacheCatalogQuery(
+      "showcase-products",
+      (...args: Parameters<CatalogDiscoveryReader["getShowcaseProducts"]>) =>
+        reader.getShowcaseProducts(...args)
     ),
     getPublishedProductsByBrand: cacheCatalogQuery(
       "products-by-brand",

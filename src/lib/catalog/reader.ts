@@ -8,6 +8,7 @@ import type {
   PaginatedResult,
   PaginationOptions,
   ProductDiscoveryItem,
+  ShowcaseOptions,
   ValidatedSpecificationSchema,
 } from "./types";
 
@@ -33,7 +34,7 @@ export interface CatalogDiscoveryReader {
     schema?: ValidatedSpecificationSchema | null
   ): Promise<PaginatedResult<ProductDiscoveryItem>>;
   /** Published products across every category, featured first; used by the home showcase. */
-  getShowcaseProducts(limit: number): Promise<ProductDiscoveryItem[]>;
+  getShowcaseProducts(limit: number, options?: ShowcaseOptions): Promise<ProductDiscoveryItem[]>;
   getPublishedProductsByBrand(
     brandId: string,
     pagination: PaginationOptions,

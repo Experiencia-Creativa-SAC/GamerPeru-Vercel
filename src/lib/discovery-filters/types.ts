@@ -19,6 +19,7 @@ export interface DiscoveryFilterState {
   brands: string[];
   categories: string[];
   price: PriceFilterState;
+  inStockOnly?: boolean;
   technical: Record<string, TechnicalFilterValue>;
   sort: DiscoverySort;
   page: number;
@@ -43,6 +44,7 @@ export const RESERVED_CORE_PARAMS = new Set([
   "categoria",
   "precio_min",
   "precio_max",
+  "stock",
   "sort",
   "page",
 ]);
@@ -124,7 +126,7 @@ export interface DiscoveryFacets {
 export interface AppliedFilterChip {
   id: string;
   label: string;
-  type: "brand" | "category" | "price" | "technical";
+  type: "brand" | "category" | "price" | "stock" | "technical";
   fieldKey?: string;
   value?: string;
   removeHref: string;

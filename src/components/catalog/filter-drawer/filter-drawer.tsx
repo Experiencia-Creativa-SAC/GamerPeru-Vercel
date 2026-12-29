@@ -86,6 +86,7 @@ export function FilterDrawer({
   const triggerRef = useRef<HTMLElement | null>(null);
 
   const [draftSort, setDraftSort] = useState<DiscoverySort>(filterState.sort);
+  const [draftInStock, setDraftInStock] = useState(Boolean(filterState.inStockOnly));
   const [isPriceOpen, setIsPriceOpen] = useState(true);
   const [draftBrands, setDraftBrands] = useState<string[]>(filterState.brands);
   const [draftCategories, setDraftCategories] = useState<string[]>(filterState.categories);
@@ -105,6 +106,7 @@ export function FilterDrawer({
   useEffect(() => {
     if (isOpen) {
       setDraftSort(filterState.sort);
+      setDraftInStock(Boolean(filterState.inStockOnly));
       setDraftBrands(filterState.brands);
       setDraftCategories(filterState.categories);
       setDraftMinPrice(
@@ -259,6 +261,7 @@ export function FilterDrawer({
     }
 
     const nextState: DiscoveryFilterState = {
+      inStockOnly: draftInStock,
       brands: draftBrands,
       categories: draftCategories,
       price: { minCents, maxCents },
@@ -277,6 +280,7 @@ export function FilterDrawer({
   };
 
   const handleClearDraft = () => {
+    setDraftInStock(false);
     setDraftBrands([]);
     setDraftCategories([]);
     setDraftMinPrice("");
@@ -357,6 +361,14 @@ export function FilterDrawer({
                   size="sm"
                   className={styles.sortChevron}
                   aria-hidden="true"
+                />
+              </m.div>
+
+              <m.div className={styles.group} variants={SECTION_VARIANTS}>
+                <ToggleSwitch
+                  label="En stock"
+                  checked={draftInStock}
+                  onChange={() => setDraftInStock((active) => !active)}
                 />
               </m.div>
 

@@ -13,6 +13,33 @@ import type {
   ValidatedSpecificationSchema,
 } from "@/lib/discovery-filters/types";
 
+it("retains the stock filter with price, brand, order and pagination", () => {
+  const params = {
+    stock: "1",
+    marca: "atk",
+    precio_max: "200",
+    sort: "precio-menor",
+    page: "2",
+  };
+  const state = parseDiscoveryUrl(params, "search");
+  expect(state).toMatchObject({
+    inStockOnly: true,
+    brands: ["atk"],
+    price: { maxCents: 20000 },
+    sort: "precio-menor",
+    page: 2,
+  });
+  const shareable = new URL(
+    serializeDiscoveryUrl("/buscar", state, "search", null, {
+      searchQuery: "mouse",
+      preservePage: true,
+    }),
+    "https://gamerperu.com"
+  );
+  expect(Object.fromEntries(shareable.searchParams)).toEqual({ ...params, q: "mouse" });
+  expect(parseDiscoveryUrl({ stock: ["1", "0"] }, "search").inStockOnly).toBeFalsy();
+});
+
 const mockMousesSchema: ValidatedSpecificationSchema = {
   id: "018f0000-0000-7000-8000-000000000s01",
   categoryId: "018f0000-0000-7000-8000-000000000001",

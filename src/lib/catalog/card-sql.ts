@@ -29,6 +29,30 @@ export const cardGallerySql = sql<ProductCardImage[] | null>`(
   ) g
 )`;
 
+/** Public images for the same variant whose price the card presents. */
+export function offerGallerySql(variantId: SQL): SQL<ProductCardImage[] | null> {
+  return sql<ProductCardImage[] | null>`(
+    SELECT jsonb_agg(jsonb_build_object('objectKey', g.object_key, 'altText', g.alt_text) ORDER BY g.rank)
+    FROM (
+      SELECT a.object_key, a.alt_text, row_number() OVER (ORDER BY
+        COALESCE(a.id::text = ${products.pdpConfig}->'variants'->(${variantId})::text->>'mediaAssetId', false) DESC,
+        (pm.variant_id IS NOT NULL) DESC,
+        COALESCE(a.id = ${products.primaryMediaId}, false) DESC,
+        pm.display_order, pm.created_at, pm.id
+      ) AS rank
+      FROM product_media pm
+      JOIN media_assets a ON a.id = pm.media_asset_id
+      WHERE pm.product_id = ${products.id}
+        AND (pm.variant_id = ${variantId} OR pm.variant_id IS NULL)
+        AND pm.placement = 'GALLERY'
+        AND a.security_class = 'PUBLIC_MEDIA' AND a.media_type = 'IMAGE'
+        AND a.deletion_requested_at IS NULL
+      ORDER BY rank
+      LIMIT ${GALLERY_FETCH_LIMIT}
+    ) g
+  )`;
+}
+
 /**
  * Compare-at price of the variant that sets the card's starting price. When several variants share
  * that price, the highest reference wins so a genuine discount is never hidden.

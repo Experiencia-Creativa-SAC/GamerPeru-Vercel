@@ -25,14 +25,20 @@
 .leftGroup {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
-.filterButton {
+.filterButton,
+.stockButton {
   --dome-height: 46px;
   --dome-radius: var(--radius-sm);
   --dome-padding: 0 21px;
   --dome-font-size: 15px;
+}
+
+.resultCount {
+  font-size: var(--font-size-sm, 14px);
 }
 
 /* Inverts with the label: currentColor follows the dome's color crossfade. */

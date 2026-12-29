@@ -1,5 +1,5 @@
 import "server-only";
-import { deriveTechnicalFacets } from "@/lib/catalog/postgres-reader";
+import { deriveTechnicalFacets, toDiscoveryItem } from "@/lib/catalog/postgres-reader";
 import type {
   BrandFacetOption,
   CategoryFacetOption,
@@ -157,29 +157,7 @@ export class PostgresCatalogSearchReader implements CatalogSearchReader {
     const totalItems = countResult[0]?.count ?? 0;
     const totalPages = Math.ceil(totalItems / safePageSize);
 
-    const items: ProductDiscoveryItem[] = rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      slug: row.slug,
-      subtitle: row.subtitle,
-      brand: {
-        name: row.brandName,
-        slug: row.brandSlug,
-      },
-      category: {
-        name: row.categoryName,
-        slug: row.categorySlug,
-      },
-      primaryMedia: row.primaryMediaKey
-        ? {
-            objectKey: row.primaryMediaKey,
-            altText: row.primaryMediaAlt,
-            width: row.primaryMediaWidth,
-            height: row.primaryMediaHeight,
-          }
-        : null,
-      startingPriceCents: row.startingPriceCents,
-    }));
+    const items = rows.map(toDiscoveryItem);
 
     return {
       items,

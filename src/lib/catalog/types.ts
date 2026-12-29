@@ -40,8 +40,11 @@ export interface ProductDiscoveryItem {
     height: number | null;
   } | null;
   startingPriceCents: number;
-  /** Whether at least one matching active variant can be sold, for brand and category cards. */
+  /** Whether the displayed offer can be sold. */
   hasSellableStock?: boolean;
+  /** A sellable sibling exists outside the selected price range. */
+  hasStockOutsidePrice?: boolean;
+  offerVariant?: { title: string; selection: string };
   /** Resolved from the product's own specification values; absent when the reader has none. */
   specs?: ProductCardSpec[];
   /** Up to three public photos for the card's hover scrub, the card image first. */
@@ -69,6 +72,12 @@ export interface PaginationOptions {
   page: number;
   pageSize: number;
   highlightSellableStock?: boolean;
+}
+
+export interface ShowcaseOptions {
+  inStockOnly?: boolean;
+  categorySlug?: string;
+  productSlugs?: readonly string[];
 }
 
 export interface PaginatedResult<T> {

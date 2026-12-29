@@ -89,6 +89,7 @@ export async function generateMetadata({ searchParams }: CatalogPageProps): Prom
   const canonicalUrl = `https://gamerperu.com${canonicalPath}`;
 
   const isFilteredOrSorted =
+    (filterState.inStockOnly ?? false) ||
     filterState.brands.length > 0 ||
     filterState.categories.length > 0 ||
     filterState.price.minCents !== null ||
@@ -145,6 +146,7 @@ export default async function CatalogPage({
   }
 
   const isFiltered =
+    (filterState.inStockOnly ?? false) ||
     filterState.brands.length > 0 ||
     filterState.categories.length > 0 ||
     filterState.price.minCents !== null ||

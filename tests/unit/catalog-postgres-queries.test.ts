@@ -109,11 +109,19 @@ describe("Production Drizzle SQL Query Builders (Catalog Contract & Security Ver
     expect(sqlObj.sql).toContain('"categories"."status" = $');
   });
 
-  it("builds category product projection with startingPriceCents subquery and no cost_cents", () => {
+  it("builds the category card from a single stock-prioritized offer without cost_cents", () => {
     const query = buildCategoryFilteredProductsQuery("018f0000-0000-7000-8000-000000000001", 2, 12);
     const sqlObj = query.toSQL();
 
-    expect(sqlObj.sql).toContain('MIN("product_variants"."price_cents")');
+    expect(sqlObj.sql).toContain("inner join lateral");
+    expect(sqlObj.sql).toContain('"matching_offer"."price_cents"');
+    expect(sqlObj.sql).toContain('"matching_offer"."compare_at_price_cents"');
+    expect(sqlObj.sql).toContain(
+      'order by "offer_in_stock" desc, "product_variants"."price_cents"'
+    );
+    expect(sqlObj.sql).toContain(
+      "ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated"
+    );
     expect(sqlObj.sql).not.toContain("cost_cents");
     expect(sqlObj.sql).toContain('"media_assets"."security_class" = $');
     expect(sqlObj.sql).toContain('"media_assets"."media_type" = $');
@@ -122,11 +130,19 @@ describe("Production Drizzle SQL Query Builders (Catalog Contract & Security Ver
     expect(sqlObj.sql).toContain("offset $");
   });
 
-  it("builds brand product projection with startingPriceCents subquery and no cost_cents", () => {
+  it("builds the brand card from a single stock-prioritized offer without cost_cents", () => {
     const query = buildBrandFilteredProductsQuery("018f0000-0000-7000-8000-000000000b01", 1, 12);
     const sqlObj = query.toSQL();
 
-    expect(sqlObj.sql).toContain('MIN("product_variants"."price_cents")');
+    expect(sqlObj.sql).toContain("inner join lateral");
+    expect(sqlObj.sql).toContain('"matching_offer"."price_cents"');
+    expect(sqlObj.sql).toContain('"matching_offer"."compare_at_price_cents"');
+    expect(sqlObj.sql).toContain(
+      'order by "offer_in_stock" desc, "product_variants"."price_cents"'
+    );
+    expect(sqlObj.sql).toContain(
+      "ii.quantity_on_hand - ii.quantity_reserved - ii.quantity_allocated"
+    );
     expect(sqlObj.sql).not.toContain("cost_cents");
     expect(sqlObj.sql).toContain('"media_assets"."security_class" = $');
     expect(sqlObj.sql).toContain('"media_assets"."media_type" = $');

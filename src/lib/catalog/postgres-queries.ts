@@ -1,5 +1,5 @@
 import "server-only";
-import { and, countDistinct, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, countDistinct, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   brands,
@@ -11,7 +11,6 @@ import {
   productVariants,
 } from "@/db/schema";
 import {
-  buildEligibleStartingPriceSql,
   buildEligibleVariantExistsClause,
   buildProductDiscoveryWhereClause,
   buildProductSortOrderBy,
@@ -22,35 +21,9 @@ import type {
   DiscoverySurface,
   ValidatedSpecificationSchema,
 } from "@/lib/discovery-filters/types";
-import {
-  cardCompareAtSql,
-  cardGallerySql,
-  cardSingleVariantSql,
-  cardVariantColorsSql,
-} from "./card-sql";
+import { offerGallerySql, cardSingleVariantSql, cardVariantColorsSql } from "./card-sql";
 import { sellableVariantUnits } from "./postgres-product-detail-queries";
-
-/**
- * Asset shown on a discovery card.
- *
- * A product can carry images without one being designated primary — the operator simply has not
- * chosen yet. Falling back to its first global image keeps a real photo on the card instead of a
- * grey placeholder, while a designated primary always wins when it exists.
- */
-const CARD_MEDIA_ASSET_ID = sql`COALESCE(
-  ${products.primaryMediaId},
-  (
-    SELECT a.id
-    FROM product_media pm
-    JOIN media_assets a ON a.id = pm.media_asset_id
-    WHERE pm.product_id = ${products.id}
-      AND pm.placement = 'GALLERY'
-      AND a.security_class = 'PUBLIC_MEDIA'
-      AND a.media_type = 'IMAGE'
-    ORDER BY (pm.variant_id IS NULL) DESC, pm.display_order ASC, pm.created_at ASC
-    LIMIT 1
-  )
-)`;
+import type { ShowcaseOptions } from "./types";
 
 export function buildPublishedCategoryBySlugQuery(slug: string) {
   return db
@@ -317,10 +290,11 @@ interface DiscoveryProductsQueryOptions {
   highlightSellableStock?: boolean;
   /** Ordering applied ahead of the requested sort. */
   leadingOrder?: SQL[];
+  productWhere?: SQL;
 }
 
 /** Card rows for a discovery surface: the shape every product card on the storefront reads. */
-function buildDiscoveryProductsQuery({
+export function buildDiscoveryProductsQuery({
   scope,
   surface,
   page,
@@ -329,6 +303,7 @@ function buildDiscoveryProductsQuery({
   schema,
   highlightSellableStock = false,
   leadingOrder = [],
+  productWhere,
 }: DiscoveryProductsQueryOptions) {
   const safePage = Math.max(1, Math.trunc(page));
   const safePageSize = Math.max(1, Math.trunc(pageSize));
@@ -339,6 +314,7 @@ function buildDiscoveryProductsQuery({
   const whereClause = buildProductDiscoveryWhereClause(state, {
     ...scope,
     validatedSchema: schema ?? null,
+    hasMatchingVariantJoin: true,
   });
 
   const { minCents, maxCents } = state.price;
@@ -346,22 +322,28 @@ function buildDiscoveryProductsQuery({
   // matching price range, then fall back to the cheapest active offer to show an out-of-stock price.
   const matchingOffer = db
     .select({
+      variantId: sql<string>`${productVariants.id}`.as("offer_variant_id"),
+      title: sql<string>`${productVariants.title}`.as("offer_variant_title"),
       priceCents: productVariants.priceCents,
       compareAtPriceCents: productVariants.compareAtPriceCents,
-      inStock: sql<boolean>`${sellableVariantUnits} > 0`.as("offer_in_stock"),
+      inStock: (state.inStockOnly
+        ? sql<boolean>`true`
+        : sql<boolean>`${sellableVariantUnits} > 0`
+      ).as("offer_in_stock"),
     })
     .from(productVariants)
-    .where(and(...eligibleProductVariantConditions(minCents, maxCents)))
+    .where(and(...eligibleProductVariantConditions(minCents, maxCents, state.inStockOnly)))
     .orderBy((offer) => [
       desc(offer.inStock),
       productVariants.priceCents,
       sql`${productVariants.compareAtPriceCents} DESC NULLS LAST`,
+      productVariants.displayOrder,
+      productVariants.id,
     ])
     .limit(1)
     .as("matching_offer");
-  const startingPriceSql = highlightSellableStock
-    ? sql<number>`${matchingOffer.priceCents}`
-    : buildEligibleStartingPriceSql(minCents, maxCents);
+  const variantId = sql`${matchingOffer.variantId}`;
+  const startingPriceSql = sql<number>`${matchingOffer.priceCents}`;
 
   const orderByClauses = buildProductSortOrderBy(
     state.sort,
@@ -370,11 +352,11 @@ function buildDiscoveryProductsQuery({
     maxCents,
     startingPriceSql
   );
-  const hasSellableStock = (
-    highlightSellableStock
-      ? sql<boolean>`coalesce(${matchingOffer.inStock}, false)`
-      : sql<null>`null`
-  ).as("has_sellable_stock");
+  const hasSellableStock = sql<boolean>`${matchingOffer.inStock}`.as("has_sellable_stock");
+  const hasStockOutsidePrice =
+    (minCents !== null || maxCents !== null) && !state.inStockOnly
+      ? sql<boolean>`CASE WHEN ${matchingOffer.inStock} THEN false ELSE ${buildEligibleVariantExistsClause(null, null, true)} END`
+      : sql<boolean>`false`;
 
   const query = db
     .select({
@@ -382,6 +364,9 @@ function buildDiscoveryProductsQuery({
       name: products.name,
       slug: products.slug,
       hasSellableStock,
+      hasStockOutsidePrice,
+      offerVariantId: matchingOffer.variantId,
+      offerVariantTitle: matchingOffer.title,
       subtitle: products.subtitle,
       brandName: brands.name,
       brandSlug: brands.slug,
@@ -392,10 +377,8 @@ function buildDiscoveryProductsQuery({
       primaryMediaWidth: mediaAssets.width,
       primaryMediaHeight: mediaAssets.height,
       startingPriceCents: startingPriceSql.mapWith(Number),
-      compareAtPriceCents: highlightSellableStock
-        ? sql<number | null>`${matchingOffer.compareAtPriceCents}`
-        : cardCompareAtSql(startingPriceSql),
-      gallery: cardGallerySql,
+      compareAtPriceCents: matchingOffer.compareAtPriceCents,
+      gallery: offerGallerySql(variantId),
       singleVariantId: cardSingleVariantSql,
       variantColors: cardVariantColorsSql,
       specValues: productSpecifications.specValues,
@@ -407,10 +390,15 @@ function buildDiscoveryProductsQuery({
       categories,
       and(eq(products.categoryId, categories.id), eq(categories.status, "PUBLISHED"))
     )
+    .innerJoinLateral(matchingOffer, sql`true`)
     .leftJoin(
       mediaAssets,
       and(
-        sql`${mediaAssets.id} = ${CARD_MEDIA_ASSET_ID}`,
+        eq(mediaAssets.id, products.primaryMediaId),
+        sql`NOT EXISTS (SELECT 1 FROM product_media sibling
+          WHERE sibling.product_id = ${products.id} AND sibling.media_asset_id = ${mediaAssets.id}
+          AND sibling.variant_id IS NOT NULL AND sibling.variant_id <> ${variantId})`,
+        sql`${mediaAssets.deletionRequestedAt} IS NULL`,
         eq(mediaAssets.securityClass, "PUBLIC_MEDIA"),
         eq(mediaAssets.mediaType, "IMAGE")
       )
@@ -424,8 +412,8 @@ function buildDiscoveryProductsQuery({
       )
     );
 
-  return (highlightSellableStock ? query.leftJoinLateral(matchingOffer, sql`true`) : query)
-    .where(whereClause)
+  return query
+    .where(and(whereClause, productWhere))
     .orderBy((row) => [
       ...leadingOrder,
       ...(highlightSellableStock && state.sort === null ? [desc(row.hasSellableStock)] : []),
@@ -487,17 +475,23 @@ export function buildCatalogProductsQuery(
     pageSize,
     filterState,
     schema,
+    highlightSellableStock: true,
   });
 }
 
 /** Published products across every category, featured ones first, then newest. */
-export function buildShowcaseProductsQuery(limit: number) {
+export function buildShowcaseProductsQuery(limit: number, options: ShowcaseOptions = {}) {
   return buildDiscoveryProductsQuery({
     scope: {},
     surface: "search",
     page: 1,
     pageSize: limit,
-    leadingOrder: [desc(products.isFeatured)],
+    filterState: { ...UNFILTERED_STATE, page: 1, inStockOnly: options.inStockOnly },
+    productWhere: and(
+      options.productSlugs ? inArray(products.slug, [...options.productSlugs]) : undefined,
+      options.categorySlug ? eq(categories.slug, options.categorySlug) : undefined
+    ),
+    leadingOrder: options.productSlugs ? [] : [desc(products.isFeatured)],
   });
 }
 

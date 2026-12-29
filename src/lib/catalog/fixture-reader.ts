@@ -21,6 +21,7 @@ import {
   buildSyntheticProductDetail,
   filterAndSortSyntheticProducts,
   generateSyntheticProducts,
+  selectSyntheticShowcase,
   type SyntheticBrandEntry,
   type SyntheticCategoryEntry,
   type SyntheticProductWithSpecs,
@@ -33,6 +34,7 @@ import type {
   PaginationOptions,
   ProductDiscoveryItem,
   ProductDetailEntity,
+  ShowcaseOptions,
 } from "./types";
 
 const ALL_FIXTURE_CATEGORIES: Record<string, SyntheticCategoryEntry> = {
@@ -332,8 +334,11 @@ export class FixtureCatalogDiscoveryReader implements CatalogDiscoveryReader, Pr
     };
   }
 
-  async getShowcaseProducts(limit: number): Promise<ProductDiscoveryItem[]> {
-    return FIXTURE_PRODUCTS.slice(0, Math.max(0, Math.trunc(limit))).map((p) => ({
+  async getShowcaseProducts(
+    limit: number,
+    options?: ShowcaseOptions
+  ): Promise<ProductDiscoveryItem[]> {
+    return selectSyntheticShowcase(FIXTURE_PRODUCTS, limit, options).map((p) => ({
       id: p.id,
       name: p.name,
       slug: p.slug,
@@ -342,6 +347,7 @@ export class FixtureCatalogDiscoveryReader implements CatalogDiscoveryReader, Pr
       category: p.category,
       primaryMedia: p.primaryMedia,
       startingPriceCents: p.startingPriceCents,
+      hasSellableStock: p.hasSellableStock,
     }));
   }
 

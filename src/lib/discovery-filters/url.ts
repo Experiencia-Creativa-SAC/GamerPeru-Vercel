@@ -265,6 +265,7 @@ export function parseDiscoveryUrl(
       maxCents: maxPriceCents,
     },
     technical,
+    ...(searchParams.stock === "1" ? { inStockOnly: true } : {}),
     sort,
     page,
   };
@@ -350,6 +351,7 @@ export function serializeDiscoveryUrl(
   if (state.price.maxCents !== null) {
     queryParams.push(["precio_max", formatCentsToPenDecimal(state.price.maxCents)]);
   }
+  if (state.inStockOnly) queryParams.push(["stock", "1"]);
 
   const isTechnicalActive =
     schema !== null &&
@@ -449,6 +451,20 @@ export function buildAppliedFilterChips(
 ): AppliedFilterChip[] {
   const chips: AppliedFilterChip[] = [];
   const searchQuery = typeof options === "string" ? options : options?.searchQuery;
+  if (state.inStockOnly) {
+    chips.push({
+      id: "stock",
+      label: "En stock",
+      type: "stock",
+      removeHref: serializeDiscoveryUrl(
+        basePath,
+        { ...state, inStockOnly: false },
+        surface,
+        facets.technicalSchema,
+        { searchQuery }
+      ),
+    });
+  }
 
   const brandNameMap = new Map<string, string>(facets.brands.map((b) => [b.slug, b.name]));
   const categoryNameMap = new Map<string, string>(facets.categories.map((c) => [c.slug, c.name]));

@@ -314,6 +314,7 @@ export default async function SearchPage({
   const hasEntities = entityMatches.brands.length > 0 || entityMatches.categories.length > 0;
   const isZeroState = productResults.totalItems === 0;
   const isFiltered =
+    (filterState.inStockOnly ?? false) ||
     filterState.brands.length > 0 ||
     filterState.categories.length > 0 ||
     filterState.price.minCents !== null ||
