@@ -1,3 +1,4 @@
+/// <reference types="next/image-types/global" />
 import "server-only";
 import React from "react";
 import type { ProductDiscoveryItem } from "@/lib/catalog/types";
