@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { GRIP_LABELS, type MouseGrip } from "@/lib/mouse-recommender/model";
 import styles from "./mouse-recommender.module.css";
@@ -29,14 +30,6 @@ export function HandIllustration() {
   );
 }
 
-function GripIllustration({ grip }: { grip: MouseGrip }) {
-  return (
-    <span className={styles.gripIllustration} data-grip={grip} aria-hidden="true">
-      <span />
-    </span>
-  );
-}
-
 export function GripChoices({
   value,
   onChange,
@@ -56,7 +49,14 @@ export function GripChoices({
               checked={value === grip}
               onChange={() => onChange(grip)}
             />
-            <GripIllustration grip={grip} />
+            <Image
+              src={`/recomendador/agarres/${grip}.webp`}
+              alt=""
+              width={320}
+              height={180}
+              className={styles.gripPhoto}
+              unoptimized
+            />
             <strong>{GRIP_LABELS[grip]}</strong>
             <span>{description}</span>
           </label>

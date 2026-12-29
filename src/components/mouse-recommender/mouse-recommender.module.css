@@ -174,62 +174,21 @@
 }
 .grip > input {
   position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
+  inset-block-start: 13px;
+  inset-inline-end: 13px;
 }
 .grip > span:last-child {
   font-size: 0.75rem;
   line-height: 1.3;
   color: var(--color-text-secondary);
 }
-.gripIllustration {
-  position: relative;
+.gripPhoto {
   display: block;
-  width: 60px;
-  height: 49px;
-  margin-inline: auto;
-  color: var(--color-border-strong);
-}
-.gripIllustration::before {
-  content: "";
-  position: absolute;
-  inset: 22px 4px 1px;
-  border: 1.5px solid currentColor;
-  border-radius: 52% 45% 42% 50%;
-  transform: rotate(-7deg);
-}
-.gripIllustration::after {
-  content: "";
-  position: absolute;
-  inset: 22px 16px 15px auto;
-  border-inline-end: 1px solid currentColor;
-  transform: rotate(-11deg);
-}
-.gripIllustration span {
-  position: absolute;
-  inset: 15px 3px 15px 7px;
-  z-index: 1;
-  background: var(--color-surface-secondary);
-  border: 2px solid currentColor;
-  border-radius: 80% 60% 30% 30%;
-  transform: rotate(-6deg);
-}
-.gripIllustration[data-grip="claw"] span {
-  inset-block: 5px 13px;
-  border-bottom: 0;
-  border-radius: 75% 75% 22% 22%;
-  transform: rotate(6deg);
-}
-.gripIllustration[data-grip="fingertip"] span {
-  inset: 12px 2px 28px 13px;
-  border-radius: 10px;
-  transform: rotate(11deg);
-}
-.grip:has(:checked) .gripIllustration {
-  color: var(--color-brand-active);
-}
-.grip:has(:checked) .gripIllustration span {
-  background: var(--color-brand-subtle-light);
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
 }
 .choices {
   display: flex;
@@ -549,8 +508,8 @@
     padding: 7px;
   }
   .grip > input {
-    inset-block-start: 5px;
-    inset-inline-end: 5px;
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
   }
   .steps li {
     font-size: 0.7rem;
