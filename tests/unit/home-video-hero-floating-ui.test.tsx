@@ -130,10 +130,7 @@ describe("Video hero", () => {
     send({ event: "infoDelivery", info: { playerState: 1, currentTime: 0 } });
     expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
 
-    send({ event: "infoDelivery", info: { currentTime: 0.8 } });
-    expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);
-
-    const progress = { event: "infoDelivery", info: { currentTime: 1.02 } };
+    const progress = { event: "infoDelivery", info: { currentTime: 0.15 } };
     send(progress, "https://example.test");
     send(progress, "https://www.youtube-nocookie.com", window);
     expect(frame.hasAttribute("data-waiting-for-picture")).toBe(true);

@@ -19,7 +19,6 @@ import type { HomeSectionContentMap } from "@/lib/home/section-schemas";
 
 const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com";
 const HERO_PLAYER_ID = "home-hero";
-const HERO_POSTER_TIME = 1;
 
 /** Background playback: muted, looping, chromeless, and privacy-enhanced host. */
 export function buildHeroEmbedSrc(videoId: string, observePlayback = false): string {
@@ -101,12 +100,12 @@ function HeroYouTubeFrame({ videoId, hasPoster }: { videoId: string; hasPoster: 
         const progress = update.info;
         if (!progress) return;
         if (typeof progress.playerState === "number") playing = progress.playerState === 1;
-        // Match the approved still at 00:01 before revealing the moving picture.
+        // The player's ready event can precede the first moving picture.
         if (
           playing &&
           !showingVideo &&
           typeof progress.currentTime === "number" &&
-          progress.currentTime >= HERO_POSTER_TIME
+          progress.currentTime > 0
         ) {
           showingVideo = true;
           setHasPicture(true);
