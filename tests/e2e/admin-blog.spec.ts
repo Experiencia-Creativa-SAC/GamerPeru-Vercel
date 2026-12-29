@@ -177,6 +177,16 @@ test("editor privado, Multimedia, revisión publicada, responsive y archivado", 
   await expect(page.getByRole("button", { name: "Publicar revisión" })).toBeEnabled();
   if (capture) {
     await page.setViewportSize({ width: 1440, height: 1010 });
+    await expect
+      .poll(() =>
+        page.getByRole("heading", { name: "Editar artículo" }).evaluate((heading) => {
+          for (let element: Element | null = heading; element; element = element.parentElement) {
+            if (Number(getComputedStyle(element).opacity) < 1) return false;
+          }
+          return true;
+        })
+      )
+      .toBe(true);
     await page.screenshot({
       path: join(capture, "blog-editor-escritorio.png"),
       animations: "disabled",

@@ -255,9 +255,10 @@ export function BlogEditor({
       >
         <div className={styles.editorMain}>
           <section className={styles.panel}>
-            <label className={styles.field + " " + styles.titleField}>
-              Título
+            <div className={styles.field + " " + styles.titleField}>
+              <label htmlFor="blog-article-title">Título</label>
               <textarea
+                id="blog-article-title"
                 rows={1}
                 placeholder="Título del artículo"
                 maxLength={160}
@@ -268,7 +269,7 @@ export function BlogEditor({
                   if (!slugEdited && !published) setSlug(suggestedSlug(title));
                 }}
               />
-            </label>
+            </div>
             <label className={styles.field}>
               Resumen
               <textarea
