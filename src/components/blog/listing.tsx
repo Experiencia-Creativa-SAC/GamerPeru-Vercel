@@ -35,7 +35,7 @@ export function BlogSearchForm({ query }: { query?: string }) {
       role="search"
       aria-label="Blog"
     >
-      <label className="sr-only" htmlFor="blog-search">
+      <label className={styles.searchLabel} htmlFor="blog-search">
         Buscar artículos
       </label>
       <input

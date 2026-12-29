@@ -145,7 +145,7 @@ function Comparison({
   if (models.length < 2)
     return preview ? <p>La comparativa requiere dos modelos visibles en el catálogo.</p> : null;
   return (
-    <section aria-labelledby={id}>
+    <section>
       <h2 id={id}>{block.title}</h2>
       <TableViewport label={block.title}>
         <table className={styles.comparison}>
@@ -192,7 +192,7 @@ function Comparison({
               <tr>
                 <th scope="row">Nota editorial</th>
                 {models.map(({ product, variant, note }) => (
-                  <td key={product.id + ":" + variant.id}>{note || "—"}</td>
+                  <td key={product.id + ":" + variant.id}>{note ?? "—"}</td>
                 ))}
               </tr>
             )}
