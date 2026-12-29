@@ -15,6 +15,7 @@ import {
   resolveGuideCriteria,
   type ResolvedGuideCriterion,
 } from "@/lib/guides/resolve-guide-options";
+import { MOUSE_RECOMMENDER_PATH } from "@/lib/mouse-recommender/model";
 import styles from "@/components/guides/buying-guide.module.css";
 
 interface GuidePageProps {
@@ -135,6 +136,11 @@ export default async function BuyingGuidePage({ params }: GuidePageProps) {
                   {other.title}
                 </Link>
               ))}
+              {guide.slug === "mouses" && (
+                <Link href={MOUSE_RECOMMENDER_PATH} prefetch={false}>
+                  Recomendador de mouses
+                </Link>
+              )}
               <Link href="/software">Software y drivers</Link>
             </nav>
           </SupportAsideCard>

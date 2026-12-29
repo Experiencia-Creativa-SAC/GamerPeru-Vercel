@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "@/components/app-link";
+import { MOUSE_RECOMMENDER_PATH } from "@/lib/mouse-recommender/model";
 import { getCommercialBuyingGuide } from "@/content/seo/commercial-catalog";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import {
@@ -237,6 +238,11 @@ export default async function CategoryPage({
       {buyingGuide && !isFiltered && filterState.sort === null && paginated.page === 1 && (
         <nav className={styles.editorialLinks} aria-label="Guía de compra">
           <Link href={buyingGuide.href}>{buyingGuide.label}</Link>
+          {slug === "mouses" && (
+            <Link href={MOUSE_RECOMMENDER_PATH} prefetch={false}>
+              Recomendador de mouses
+            </Link>
+          )}
         </nav>
       )}
     </main>
