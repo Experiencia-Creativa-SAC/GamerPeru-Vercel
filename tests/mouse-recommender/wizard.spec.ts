@@ -11,7 +11,7 @@ const liveRoot = "https://gamerperu.com";
 const privacyToken = "18,42";
 
 async function acceptCookies(page: Page) {
-  const button = page.getByRole("button", { name: "Aceptar todas", exact: true });
+  const button = page.getByRole("button", { name: "Aceptar cookies", exact: true });
   await button.click();
   await expect(button).toBeHidden();
 }
