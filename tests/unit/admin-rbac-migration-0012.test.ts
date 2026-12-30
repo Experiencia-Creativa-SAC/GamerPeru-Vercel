@@ -56,7 +56,11 @@ describe("GP-022 — RBAC inventory:manage Data Migration 0012 Contract Tests", 
 
   it("proves CANONICAL_PERMISSIONS in code includes inventory:manage", () => {
     expect(CANONICAL_PERMISSIONS).toContain("inventory:manage");
-    expect(CANONICAL_PERMISSIONS.filter((name) => !name.startsWith("blog:"))).toHaveLength(11);
+    expect(
+      CANONICAL_PERMISSIONS.filter(
+        (name) => !name.startsWith("blog:") && !name.startsWith("complaints:")
+      )
+    ).toHaveLength(11);
   });
 
   it("proves CANONICAL_ROLES remains exactly 5 roles", () => {

@@ -79,12 +79,13 @@ export function AdminNavSections({
 
   const renderLink = (item: AdminNavItem) => {
     const isActive = item.id === activeId;
+    const NavigationLink = item.id === "complaints-book" ? "a" : Link;
     const Icon = ICONS[item.iconName];
     const count = item.badge ? (badges[item.badge] ?? 0) : 0;
     const countLabel = count > 99 ? "99+" : String(count);
     return (
       <li key={item.id} className={styles.navItem}>
-        <Link
+        <NavigationLink
           href={item.href}
           onClick={onNavigate}
           title={collapsed ? item.label : item.description}
@@ -113,7 +114,7 @@ export function AdminNavSections({
               <span className={styles.visuallyHidden}>{`, ${count} pendientes`}</span>
             </span>
           )}
-        </Link>
+        </NavigationLink>
       </li>
     );
   };

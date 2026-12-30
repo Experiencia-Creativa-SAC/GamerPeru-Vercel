@@ -77,8 +77,15 @@ describe("GP-015 AUTH8-BR1 — RBAC Server Authorization Runtime Tests", () => {
 
   it("proves CANONICAL_ROLES and CANONICAL_PERMISSIONS constants are complete", () => {
     expect(CANONICAL_ROLES.length).toBe(5);
-    expect(CANONICAL_PERMISSIONS).toHaveLength(13);
-    expect(CANONICAL_PERMISSIONS).toEqual(expect.arrayContaining(["blog:edit", "blog:publish"]));
+    expect(CANONICAL_PERMISSIONS).toHaveLength(15);
+    expect(CANONICAL_PERMISSIONS).toEqual(
+      expect.arrayContaining([
+        "blog:edit",
+        "blog:publish",
+        "complaints:manage",
+        "complaints:export",
+      ])
+    );
   });
 
   it("A: returns UNAUTHENTICATED context when user is not authenticated", async () => {

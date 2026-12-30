@@ -1,3 +1,4 @@
+import { isComplaintsPath } from "../complaints/paths";
 import type { ErrorEvent, EventHint } from "@sentry/nextjs";
 
 export const NORMALIZED_SENSITIVE_KEYS = new Set([
@@ -138,8 +139,9 @@ export function sanitizeObject<T>(obj: T): T {
  * Pure Sentry beforeSend hook ensuring all events are stripped of secrets,
  * authorization headers, cookies, credentials, PII, and sensitive payment data.
  */
+
 export function sentryBeforeSend(event: ErrorEvent, _hint?: EventHint): ErrorEvent | null {
-  if (!event) {
+  if (!event || isComplaintsPath(event.request?.url ?? event.transaction ?? "")) {
     return null;
   }
 

@@ -135,6 +135,20 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       ...[
+        "/libro-de-reclamaciones",
+        "/admin/libro-de-reclamaciones",
+        "/api/libro-de-reclamaciones/:path*",
+        "/api/admin/libro-de-reclamaciones/:path*",
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      })),
+      ...[
         "/buscar",
         "/checkout",
         "/checkout/confirmacion/:path*",

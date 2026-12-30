@@ -52,7 +52,8 @@ describe("GP-015 AUTH8-BR1 — RBAC Seed Migration Contract Tests", () => {
   it("proves migration 0006 contains all 10 canonical v1 permissions with exact naming", () => {
     const sql = fs.readFileSync(migration0006Path, "utf8");
     const v1Permissions = CANONICAL_PERMISSIONS.filter(
-      (perm) => perm !== "inventory:manage" && !perm.startsWith("blog:")
+      (perm) =>
+        perm !== "inventory:manage" && !perm.startsWith("blog:") && !perm.startsWith("complaints:")
     );
     expect(v1Permissions).toHaveLength(10);
 
@@ -78,7 +79,8 @@ describe("GP-015 AUTH8-BR1 — RBAC Seed Migration Contract Tests", () => {
   it("proves migration 0006 creates exactly 17 explicit role-permission mappings", () => {
     const sql = fs.readFileSync(migration0006Path, "utf8");
     const v1Permissions = CANONICAL_PERMISSIONS.filter(
-      (perm) => perm !== "inventory:manage" && !perm.startsWith("blog:")
+      (perm) =>
+        perm !== "inventory:manage" && !perm.startsWith("blog:") && !perm.startsWith("complaints:")
     );
     expect(v1Permissions).toHaveLength(10);
 

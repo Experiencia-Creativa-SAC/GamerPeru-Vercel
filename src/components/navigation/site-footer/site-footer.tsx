@@ -4,6 +4,8 @@ import { CookiePreferencesButton } from "@/components/support/cookie-preferences
 import { BrandGlyph, Container } from "@/components/ui";
 import { LEGAL_ENTITY_NAME, LEGAL_LINKS } from "@/config/legal-links";
 import { ACTIVE_SOCIAL_LINKS } from "@/config/social-links";
+import { BookOpen } from "lucide-react";
+import { BOOK_PATH } from "@/lib/complaints/paths";
 import { BrandMark } from "../brand-mark";
 import type { FooterColumn } from "../types";
 import styles from "./site-footer.module.css";
@@ -82,6 +84,17 @@ export function SiteFooter({ columns = [], className }: SiteFooterProps) {
                   )}
                 </li>
               ))}
+              <li className={styles.bookNotice}>
+                <a href={BOOK_PATH} className={styles.legalLink}>
+                  <span>
+                    <BookOpen size={14} aria-hidden="true" /> Libro de Reclamaciones virtual
+                  </span>
+                  <span>Presenta aquí un reclamo o una queja.</span>
+                </a>
+                <a className={styles.legalLink} href="mailto:libroreclamaciones@indecopi.gob.pe">
+                  Si te niegan el acceso, escribe a Indecopi.
+                </a>
+              </li>
               <CookiePreferencesButton className={styles.cookiePreferences} />
             </ul>
           </div>
