@@ -5,6 +5,7 @@ import { APP_CONFIG } from "@/config/app";
 import { COOKIE_POLICY } from "@/content/legal/cookies";
 import { PRIVACY_POLICY } from "@/content/legal/privacy";
 import { RETURNS_POLICY } from "@/content/legal/returns";
+import { SHIPPING_POLICY } from "@/content/legal/shipping";
 import { TERMS_OF_SERVICE } from "@/content/legal/terms";
 import type { LegalDocument } from "@/content/legal/types";
 
@@ -13,6 +14,7 @@ const DOCUMENTS: Record<string, LegalDocument> = {
   [TERMS_OF_SERVICE.slug]: TERMS_OF_SERVICE,
   [COOKIE_POLICY.slug]: COOKIE_POLICY,
   [RETURNS_POLICY.slug]: RETURNS_POLICY,
+  [SHIPPING_POLICY.slug]: SHIPPING_POLICY,
 };
 
 export const dynamicParams = false;
@@ -40,5 +42,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const document = DOCUMENTS[slug];
   if (!document) notFound();
-  return <LegalDocumentView document={document} animate={slug !== RETURNS_POLICY.slug} />;
+  return (
+    <LegalDocumentView
+      document={document}
+      animate={slug !== RETURNS_POLICY.slug && slug !== SHIPPING_POLICY.slug}
+    />
+  );
 }

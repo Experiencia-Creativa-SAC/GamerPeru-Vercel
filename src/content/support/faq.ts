@@ -1,3 +1,5 @@
+import { SHIPPING_PATH } from "@/content/legal/shipping";
+
 /**
  * Storefront FAQ. Answers describe how the store works today and make no delivery-time,
  * stock or warranty promises (see docs/design/GLOBAL_NAVIGATION_IMPLEMENTATION.md, content
@@ -8,6 +10,7 @@ export interface FaqItem {
   id: string;
   question: string;
   answer: string[];
+  link?: { href: string; label: string };
 }
 
 export interface FaqGroup {
@@ -63,6 +66,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         answer: [
           "Sí. Las opciones de entrega y su costo se muestran al finalizar la compra según tu dirección. Para un caso particular, escríbenos antes de comprar y te confirmamos las opciones.",
         ],
+        link: { href: SHIPPING_PATH, label: "Política de envíos" },
       },
       {
         id: "cuando-se-envia",

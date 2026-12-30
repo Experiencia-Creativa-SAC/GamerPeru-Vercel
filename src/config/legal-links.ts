@@ -1,4 +1,5 @@
 import { RETURNS_PATH } from "@/content/legal/returns";
+import { SHIPPING_PATH } from "@/content/legal/shipping";
 
 /**
  * Legal documents listed in the footer.
@@ -17,7 +18,7 @@ export const LEGAL_LINKS: LegalLink[] = [
   { label: "Términos de servicio", href: "/legal/terminos" },
   { label: "Política de cookies", href: "/legal/cookies" },
   { label: "Cambios y devoluciones", href: RETURNS_PATH },
-  { label: "Política de envíos", href: "" },
+  { label: "Política de envíos", href: SHIPPING_PATH },
 ];
 
 /** Legal entity that operates the store, shown in the copyright line. */

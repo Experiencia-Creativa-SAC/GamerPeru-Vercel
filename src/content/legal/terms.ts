@@ -1,5 +1,6 @@
 import { COMPANY } from "@/config/company";
 import { RETURNS_PATH } from "./returns";
+import { SHIPPING_PATH } from "./shipping";
 import type { LegalDocument } from "./types";
 
 export const TERMS_OF_SERVICE: LegalDocument = {
@@ -45,6 +46,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       paragraphs: [
         "Las opciones de entrega disponibles y su costo se muestran al finalizar la compra. El pedido se prepara una vez confirmado el pago. Puedes seguir su estado en la página del pedido.",
       ],
+      links: [{ label: "Política de envíos", href: SHIPPING_PATH }],
     },
     {
       id: "cambios-y-devoluciones",
