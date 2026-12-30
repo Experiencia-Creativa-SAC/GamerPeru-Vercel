@@ -158,7 +158,7 @@ export function CookieConsent() {
   return (
     <dialog
       ref={dialog}
-      className={styles.window}
+      className={panel === "notice" ? `${styles.window} ${styles.notice}` : styles.window}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onKeyDown={(event) => {
@@ -173,20 +173,22 @@ export function CookieConsent() {
       }}
     >
       {panel !== "closed" && (
-        <div className={styles.content}>
-          <div className={styles.header}>
-            <span className={styles.icon} aria-hidden="true">
-              <Cookie size={22} />
-            </span>
-            <button
-              type="button"
-              className={styles.close}
-              aria-label="Cerrar aviso de cookies"
-              onClick={dismiss}
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
+        <div className={panel === "notice" ? styles.noticeContent : styles.content}>
+          {panel === "preferences" && (
+            <div className={styles.header}>
+              <span className={styles.icon} aria-hidden="true">
+                <Cookie size={22} />
+              </span>
+              <button
+                type="button"
+                className={styles.close}
+                aria-label="Cerrar aviso de cookies"
+                onClick={dismiss}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <div className={styles.intro}>
             <h2 className={styles.title} ref={heading} id={titleId} tabIndex={-1}>
               {panel === "preferences" ? "Preferencias de cookies" : "Tu privacidad es importante"}
@@ -196,72 +198,81 @@ export function CookieConsent() {
                 ? "Elige qué herramientas opcionales quieres activar. La publicidad está desactivada."
                 : optionalDescription}
             </p>
+            {panel === "notice" && (
+              <Link href="/legal/cookies" className={styles.noticeLink} onClick={dismiss}>
+                Política de cookies
+              </Link>
+            )}
           </div>
           {panel === "preferences" ? (
-            <form
-              className={styles.preferences}
-              onSubmit={(event) => {
-                event.preventDefault();
-                save(allowAnalytics, allowRecording);
-              }}
-            >
-              <Preference
-                label="Cookies necesarias"
-                description="Mantienen la sesión, el carrito y la seguridad. Siempre activas."
-                checked
-              />
-              {enabled && (
-                <Preference
-                  label="Analítica web (GA4)"
-                  description="Mide las visitas y el uso de la tienda."
-                  checked={allowAnalytics}
-                  onChange={setAllowAnalytics}
-                />
-              )}
-              {recordingEnabled && (
-                <Preference
-                  label="Grabaciones y mapas de calor (Clarity)"
-                  description="Muestra cómo se usan las páginas públicas de la tienda."
-                  checked={allowRecording}
-                  onChange={setAllowRecording}
-                />
-              )}
-              <div className={styles.actions}>
-                <button type="button" className={styles.choice} onClick={cancelPreferences}>
-                  Cancelar
-                </button>
-                <button type="submit" className={styles.choice}>
-                  Guardar preferencias
-                </button>
-              </div>
-            </form>
-          ) : (
             <>
-              <div className={styles.actions}>
-                <button type="button" className={styles.choice} onClick={() => save(true, true)}>
-                  Aceptar todas
-                </button>
-                <button type="button" className={styles.choice} onClick={() => save(false, false)}>
-                  Rechazar opcionales
-                </button>
-              </div>
+              <form
+                className={styles.preferences}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save(allowAnalytics, allowRecording);
+                }}
+              >
+                <Preference
+                  label="Cookies necesarias"
+                  description="Mantienen la sesión, el carrito y la seguridad. Siempre activas."
+                  checked
+                />
+                {enabled && (
+                  <Preference
+                    label="Analítica web (GA4)"
+                    description="Mide las visitas y el uso de la tienda."
+                    checked={allowAnalytics}
+                    onChange={setAllowAnalytics}
+                  />
+                )}
+                {recordingEnabled && (
+                  <Preference
+                    label="Grabaciones y mapas de calor (Clarity)"
+                    description="Muestra cómo se usan las páginas públicas de la tienda."
+                    checked={allowRecording}
+                    onChange={setAllowRecording}
+                  />
+                )}
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={`${styles.choice} ${styles.reject}`}
+                    onClick={() => save(false, false)}
+                  >
+                    Rechazar opcionales
+                  </button>
+                  <button type="button" className={styles.choice} onClick={cancelPreferences}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className={styles.choice}>
+                    Guardar preferencias
+                  </button>
+                </div>
+              </form>
+              <Link href="/legal/cookies" className={styles.link} onClick={dismiss}>
+                Política de cookies
+              </Link>
+            </>
+          ) : (
+            <div className={styles.noticeActions}>
               <button
                 ref={personalize}
                 type="button"
-                className={styles.personalize}
+                className={styles.configure}
                 onClick={() => {
                   setAllowAnalytics(choice === "granted");
                   setAllowRecording(recordingChoice === "granted");
                   setView("preferences");
                 }}
               >
-                Personalizar preferencias
+                Configurar cookies
               </button>
-            </>
+              <button type="button" className={styles.accept} onClick={() => save(true, true)}>
+                Aceptar cookies
+              </button>
+            </div>
           )}
-          <Link href="/legal/cookies" className={styles.link} onClick={dismiss}>
-            Política de cookies
-          </Link>
         </div>
       )}
     </dialog>

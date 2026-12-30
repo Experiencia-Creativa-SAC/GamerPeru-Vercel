@@ -8,7 +8,7 @@ const id = "G-QE4QC03W0Z";
 const fixture = "/productos/mouse-cart-e2e";
 const marker = "ga4-private-fixture";
 const privateMarker = "identificador-privado-ga4";
-const personalize = "Personalizar preferencias";
+const personalize = "Configurar cookies";
 const sdk = readFileSync(process.env.GA4_SDK_PATH!);
 
 test.setTimeout(75000);

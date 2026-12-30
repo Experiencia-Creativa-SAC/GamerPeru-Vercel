@@ -237,7 +237,7 @@ test("independent consent, advertising denied, revocation and GA4 coexistence", 
 }) => {
   const wire = await capture(context);
   await openHome(page, false);
-  const personalize = page.getByRole("button", { name: "Personalizar preferencias", exact: true });
+  const personalize = page.getByRole("button", { name: "Configurar cookies", exact: true });
   await expect(personalize).toBeVisible();
   expect(wire.calls).toEqual([]);
   expect(wire.gaScripts).toEqual([]);
@@ -275,7 +275,7 @@ test("independent consent, advertising denied, revocation and GA4 coexistence", 
 });
 
 for (const width of [1440, 360]) {
-  test(`equal consent choices, rejection and joint acceptance at ${width}px`, async ({
+  test(`bottom cookie banner, rejection and joint acceptance at ${width}px`, async ({
     context,
     page,
   }, info) => {
@@ -294,39 +294,53 @@ for (const width of [1440, 360]) {
     const wire = await capture(context);
     await openHome(page, false);
     const notice = cookieDialog(page);
-    const accept = notice.getByRole("button", { name: "Aceptar todas" });
+    const accept = notice.getByRole("button", { name: "Aceptar cookies" });
+    const configure = notice.getByRole("button", { name: "Configurar cookies" });
     const reject = notice.getByRole("button", { name: "Rechazar opcionales" });
-    await expect(accept).toBeVisible();
-    await expect(reject).toBeVisible();
+    await expect(notice.getByRole("button")).toHaveText(["Configurar cookies", "Aceptar cookies"]);
     await expect(notice).toHaveAccessibleName("Tu privacidad es importante");
     await expect(notice).toHaveAccessibleDescription(
       "Utilizamos cookies necesarias y herramientas de análisis, incluidas grabaciones de navegación, para mejorar tu experiencia en GamerPerú."
     );
     await expect(notice.getByRole("heading")).toBeFocused();
     expect(await notice.evaluate((element) => element.matches(":modal"))).toBe(true);
+    await expect(notice).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(configure).toHaveCSS("border-top-color", "rgb(225, 29, 72)");
+    await expect(accept).toHaveCSS("background-color", "rgb(225, 29, 72)");
     const bounds = await notice.boundingBox();
-    expect(bounds?.width).toBe(width === 360 ? 328 : 560);
-    expect((bounds?.x ?? 0) * 2 + (bounds?.width ?? 0)).toBeCloseTo(width, 0);
-    expect((bounds?.y ?? 0) * 2 + (bounds?.height ?? 0)).toBeCloseTo(width === 360 ? 640 : 900, 0);
+    const acceptBounds = await accept.boundingBox();
+    const configureBounds = await configure.boundingBox();
+    const textBounds = await notice.getByRole("heading").boundingBox();
+    expect(bounds?.x).toBe(0);
+    expect(bounds?.width).toBe(width);
+    expect(bounds!.y + bounds!.height).toBeCloseTo(width === 360 ? 640 : 900, 0);
+    expect(await notice.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true
+    );
+    expect(
+      await notice.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)
+    ).toBe("rgba(9, 9, 11, 0.28)");
+    expect(configureBounds!.x + configureBounds!.width).toBeLessThan(acceptBounds!.x);
+    expect(acceptBounds!.height).toBeGreaterThanOrEqual(44);
+    expect(acceptBounds!.height).toBe(configureBounds!.height);
     if (width === 360) {
+      expect(textBounds!.y + textBounds!.height).toBeLessThan(configureBounds!.y);
       expect(await page.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(
         true
       );
+    } else {
+      expect(textBounds!.x + textBounds!.width).toBeLessThan(configureBounds!.x);
     }
-    expect(await accept.getAttribute("class")).toBe(await reject.getAttribute("class"));
-    const acceptBounds = await accept.boundingBox();
-    const rejectBounds = await reject.boundingBox();
-    expect(acceptBounds?.width).toBe(rejectBounds?.width);
-    expect(acceptBounds?.height).toBeGreaterThanOrEqual(44);
-    expect(acceptBounds?.height).toBe(rejectBounds?.height);
     expect(wire.calls).toHaveLength(0);
     expect(wire.gaScripts).toHaveLength(0);
     await page.screenshot({ path: info.outputPath("aviso.png"), animations: "disabled" });
-    await notice.getByRole("button", { name: "Personalizar preferencias" }).press("Enter");
+    await configure.press("Enter");
     await expect(notice.getByRole("heading")).toBeFocused();
     await page.screenshot({ path: info.outputPath("preferencias.png"), animations: "disabled" });
     await notice.getByRole("button", { name: "Cancelar" }).click();
-    await expect(notice.getByRole("button", { name: "Personalizar preferencias" })).toBeFocused();
+    await expect(configure).toBeFocused();
+    await expect(reject).toHaveCount(0);
+    await configure.click();
     await reject.click();
     await expect(notice).toBeHidden();
     await page.reload();
@@ -366,7 +380,7 @@ for (const dismissal of ["button", "Escape"] as const) {
     await openHome(page, false);
     const notice = cookieDialog(page);
     await expect(notice).toBeVisible();
-    const personalize = notice.getByRole("button", { name: "Personalizar preferencias" });
+    const personalize = notice.getByRole("button", { name: "Configurar cookies" });
     const analytics = notice.getByRole("checkbox", { name: preferenceLabels.analytics });
     const recording = notice.getByRole("checkbox", { name: preferenceLabels.recording });
     const dismiss = () =>
@@ -384,6 +398,8 @@ for (const dismissal of ["button", "Escape"] as const) {
       // Match the edge failure: Escape reaches the focused dialog without a native cancel event.
       await notice.evaluate((element) => element.setAttribute("closedby", "none"));
       await expect(notice).toHaveJSProperty("closedBy", "none");
+    } else {
+      await personalize.click();
     }
     await dismiss();
     await expect(notice).toBeHidden();
@@ -446,7 +462,7 @@ test("old GA4 consent does not grant recordings and the official replay reveals 
   await page.goto(origin + "/productos/" + slug);
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
   await expect.poll(() => wire.google).toContain("page_view");
-  await expect(page.getByRole("button", { name: "Personalizar preferencias" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Configurar cookies" })).toBeVisible();
   expect(wire.calls).toEqual([]);
   await page.evaluate((secret) => {
     const paragraph = document.createElement("p");
@@ -458,7 +474,7 @@ test("old GA4 consent does not grant recordings and the official replay reveals 
     paragraph.append(account);
     document.querySelector("main")!.prepend(paragraph);
   }, privateText);
-  await page.getByRole("button", { name: "Personalizar preferencias" }).click();
+  await page.getByRole("button", { name: "Configurar cookies" }).click();
   await expect(page.getByRole("checkbox", { name: preferenceLabels.analytics })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: preferenceLabels.recording })).not.toBeChecked();
   await savePreferences(page, { recording: true });

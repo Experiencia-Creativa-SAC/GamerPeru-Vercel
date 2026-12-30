@@ -18,8 +18,11 @@ const description =
 
 async function openHome(page: Page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const reject = page.getByRole("button", { name: "Rechazar opcionales" });
-  if (await reject.isVisible()) await reject.click();
+  const configure = page.getByRole("button", { name: "Configurar cookies" });
+  if (await configure.isVisible()) {
+    await configure.click();
+    await page.getByRole("button", { name: "Rechazar opcionales" }).click();
+  }
 }
 
 test("el menú editorial conserva el orden, el foco y la geometría en todos los anchos", async ({

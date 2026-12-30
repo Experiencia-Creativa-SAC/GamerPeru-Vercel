@@ -114,13 +114,14 @@ for (const mode of ["desktop", "mobile standalone"] as const) {
       await page.goto(
         productionOrigin + fixturePath + "?correo=" + sensitive + "@example.test#" + sensitive
       );
-      await expect(page.getByRole("button", { name: "Aceptar todas" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Aceptar cookies" })).toBeVisible();
       expect(requests).toEqual([]);
       expect(await commands(page)).toEqual([]);
 
+      await page.getByRole("button", { name: "Configurar cookies" }).click();
       await page.getByRole("button", { name: "Rechazar opcionales" }).click();
       await page.reload();
-      await expect(page.getByRole("button", { name: "Aceptar todas" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Aceptar cookies" })).toHaveCount(0);
       expect(requests).toEqual([]);
       expect(await events(page)).toEqual([]);
 
@@ -265,7 +266,8 @@ test("excludes private routes and does not count search parameters as pageviews"
   await expect.poll(async () => (await events(page)).length).toBe(1);
   if (process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID) {
     const notice = cookieDialog(page);
-    await notice.getByRole("button", { name: "Cerrar aviso de cookies" }).click();
+    await expect(notice).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(notice).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem("gp-clarity-consent-v1"))).toBeNull();
   }

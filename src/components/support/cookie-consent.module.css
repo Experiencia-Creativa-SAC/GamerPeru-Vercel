@@ -2,6 +2,7 @@
   --dialog-gutter: var(--space-4);
   --dialog-safe-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
   --dialog-safe-block: max(env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --dialog-focus: var(--color-border-dark-focus);
 
   position: fixed;
   inset: 0;
@@ -22,6 +23,74 @@
 
 .window::backdrop {
   background-color: rgb(0 0 0 / 48%);
+}
+
+.notice {
+  --dialog-focus: var(--color-border-focus);
+
+  inset: auto 0 0;
+  width: 100%;
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background-color: var(--color-surface-card);
+  color: var(--color-text-primary);
+  box-shadow: none;
+}
+
+.notice::backdrop {
+  background-color: rgb(9 9 11 / 28%);
+}
+
+.noticeContent {
+  display: grid;
+  align-items: center;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  max-width: var(--container-default);
+  margin-inline: auto;
+  padding: var(--space-4) max(var(--gutter-compact-mobile), env(safe-area-inset-right))
+    calc(var(--space-4) + env(safe-area-inset-bottom))
+    max(var(--gutter-compact-mobile), env(safe-area-inset-left));
+}
+
+.notice .title {
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+}
+
+.notice .text {
+  max-width: 68ch;
+  color: var(--color-text-secondary);
+}
+
+.noticeLink {
+  justify-self: start;
+  color: var(--color-brand-hover);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.noticeActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .noticeContent {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-6);
+    padding: var(--space-5) max(var(--gutter-desktop), env(safe-area-inset-right))
+      calc(var(--space-5) + env(safe-area-inset-bottom))
+      max(var(--gutter-desktop), env(safe-area-inset-left));
+  }
+
+  .noticeActions {
+    gap: var(--space-3);
+  }
 }
 
 .content {
@@ -50,16 +119,14 @@
   background-color: var(--color-surface-dark-secondary);
 }
 
-.close,
-.personalize {
+.close {
   border: 0;
   background: transparent;
   color: var(--color-text-dark-primary);
   cursor: pointer;
 }
 
-.close:hover,
-.personalize:hover {
+.close:hover {
   background-color: var(--color-surface-dark-secondary);
 }
 
@@ -94,7 +161,8 @@
 }
 
 .choice,
-.personalize {
+.configure,
+.accept {
   padding: var(--space-2);
   min-height: 48px;
   border-radius: var(--radius-md);
@@ -103,6 +171,33 @@
   font-weight: 650;
   line-height: 1.25;
   text-align: center;
+}
+
+.configure,
+.accept {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-brand-primary);
+  cursor: pointer;
+}
+
+.configure {
+  background-color: var(--color-surface-card);
+  color: var(--color-brand-hover);
+}
+
+.configure:hover {
+  background-color: var(--color-brand-subtle-light);
+}
+
+.accept {
+  background-color: var(--color-brand-primary);
+  color: var(--color-brand-text-on-accent);
+}
+
+.accept:hover {
+  border-color: var(--color-brand-hover);
+  background-color: var(--color-brand-hover);
 }
 
 .choice {
@@ -116,9 +211,8 @@
   border-color: var(--color-accent-red-soft);
 }
 
-.personalize {
-  min-height: 44px;
-  margin-top: calc(-1 * var(--space-2));
+.reject {
+  grid-column: 1 / -1;
 }
 
 .preferences {
@@ -159,6 +253,6 @@
 }
 
 .window :is(button, input, a):focus-visible {
-  outline: 2px solid var(--color-border-dark-focus);
+  outline: 2px solid var(--dialog-focus);
   outline-offset: 3px;
 }
