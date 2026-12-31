@@ -111,7 +111,7 @@ for (const mobile of [true, false]) {
         page.getByRole("heading", { name: "Finalizar compra", exact: true })
       ).toBeVisible();
       await expect(
-        page.getByRole("main").getByRole("link", { name: "Cambios y devoluciones" })
+        page.locator("form").getByRole("link", { name: "Cambios y devoluciones" })
       ).toHaveAttribute("href", "/legal/devoluciones");
 
       await page.goto("/carrito");
