@@ -3,6 +3,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { receive } from "@/lib/support/receipt";
 import { dispatchSupport, reconcileSupportMail } from "@/lib/support/delivery";
+import { addNote, manageInquiry, queueReply, retryJob, searchInbox } from "@/lib/support/admin";
+const access = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/rbac", () => ({ requirePermission: access }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const data = {
   name: "Prueba sintética",
   email: "qa@example.invalid",
@@ -10,15 +14,15 @@ const data = {
   topic: "Otro tema",
   message: "Mensaje sintético privado",
 } as const;
-describe.skipIf(
-  process.env.DATABASE_URL !== "postgres://postgres:synthetic-local-only@127.0.0.1:56447/supportqa"
-)("soporte en PostgreSQL aislado", () => {
+const isolated =
+  process.env.SUPPORT_INBOX_TEST_DB === "1" &&
+  [
+    "postgres://postgres:synthetic-local-only@127.0.0.1:56447/supportqa",
+    "postgres://postgres:postgres@127.0.0.1:54322/postgres",
+  ].includes(process.env.DATABASE_URL ?? "");
+describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
   beforeAll(async () => {
-    if (
-      process.env.DATABASE_URL !==
-      "postgres://postgres:synthetic-local-only@127.0.0.1:56447/supportqa"
-    )
-      throw new Error("Requiere la base aislada del módulo");
+    if (!isolated) throw new Error("Requiere la base aislada del módulo");
     vi.stubEnv("SUPPORT_DATA_KEY_V1", Buffer.alloc(32, 17).toString("base64"));
     await db.execute(
       sql`update support_desk.preferences set telegram=true,sources=array['contacto'],acknowledgement=true`
@@ -86,5 +90,91 @@ describe.skipIf(
         expect.objectContaining({ kind: "ack", status: "delivered" }),
       ])
     );
+  });
+  it("gestiona permisos, filtros, notas privadas y una respuesta explícita sin duplicar", async () => {
+    const idKey = crypto.randomUUID();
+    const [reference, other] = await Promise.all(
+      [idKey, crypto.randomUUID()].map((key) => receive("contacto", key, data, crypto.randomUUID()))
+    );
+    expect(reference).not.toBe(other);
+    const [record] = await db.execute<{ id: string }>(
+      sql`select id from support_desk.inquiries where request_key=${idKey}`
+    );
+    const id = record!.id;
+    const form = (values: Record<string, string>) => {
+      const f = new FormData();
+      for (const [key, value] of Object.entries(values)) f.set(key, value);
+      return f;
+    };
+    access.mockRejectedValueOnce(new Error("denied"));
+    await expect(searchInbox(form({ q: reference }))).rejects.toThrow("denied");
+    access.mockResolvedValue({ authUserId: crypto.randomUUID() });
+    expect(
+      (await searchInbox(form({ q: reference, source: "contacto", unread: "true" }))).rows
+    ).toHaveLength(1);
+    await manageInquiry(id, form({ status: "En atención", priority: "Alta" }));
+    expect((await searchInbox(form({ q: reference, unread: "true" }))).rows).toHaveLength(0);
+    expect((await searchInbox(form({ q: reference, priority: "Alta" }))).rows).toHaveLength(1);
+    const note = form({ key: crypto.randomUUID(), body: "Solo para el operador" });
+    await addNote(id, note);
+    await addNote(id, note);
+    const reply = form({ key: crypto.randomUUID(), body: "Respuesta aislada" });
+    vi.stubEnv("SUPPORT_EMAIL_ENABLED", "true");
+    vi.stubEnv("RESEND_API_KEY", "synthetic");
+    await Promise.all([queueReply(id, reply), queueReply(id, reply)]);
+    const [counts] = await db.execute(
+      sql`select count(*) filter(where kind='note')::int notes,count(*) filter(where kind='reply')::int replies from support_desk.entries where inquiry_id=${id}`
+    );
+    expect(counts).toMatchObject({ notes: 1, replies: 1 });
+    const [job] = await db.execute<{ id: string }>(
+      sql`update support_desk.outbox set attempts=6,status='failed' where inquiry_id=${id} and kind='reply' returning id`
+    );
+    await retryJob(job!.id);
+    await retryJob(job!.id);
+    const [retry] = await db.execute(
+      sql`select manual_retries,attempts,status from support_desk.outbox where id=${job!.id}`
+    );
+    expect(retry).toMatchObject({ manual_retries: 1, attempts: 6, status: "pending" });
+  });
+  it("recupera un arrendamiento, respeta retry_after y conserva evidencia del rebote", async () => {
+    const key = crypto.randomUUID();
+    await receive("contacto", key, data, crypto.randomUUID());
+    const [row] = await db.execute<{ id: string }>(
+      sql`select id from support_desk.inquiries where request_key=${key}`
+    );
+    const id = row!.id;
+    const [job] = await db.execute<{ id: string }>(
+      sql`update support_desk.outbox set attempts=1,status='processing',lease=gen_random_uuid(),due_at=now()-interval '1 second' where inquiry_id=${id} and kind='telegram' returning id`
+    );
+    await db.execute(
+      sql`insert into support_desk.attempts(job_id,number,outcome) values(${job!.id},1,'processing')`
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("https://api.telegram.org/"))
+          return Response.json({ ok: false, parameters: { retry_after: 600 } }, { status: 429 });
+        if (url === "https://api.resend.com/emails")
+          return Response.json({ id: "synthetic-bounce" });
+        return Response.json({ last_event: "bounced" });
+      })
+    );
+    await dispatchSupport();
+    const [retried] = await db.execute(
+      sql`select attempts,status,due_at>=now()+interval '590 seconds' as delayed from support_desk.outbox where id=${job!.id}`
+    );
+    expect(retried).toMatchObject({ attempts: 2, status: "pending", delayed: true });
+    const [expired] = await db.execute(
+      sql`select outcome from support_desk.attempts where job_id=${job!.id} and number=1`
+    );
+    expect(expired?.outcome).toBe("lease_expired");
+    await db.execute(
+      sql`update support_desk.outbox set due_at=now() where inquiry_id=${id} and kind='ack'`
+    );
+    await reconcileSupportMail();
+    const [mail] = await db.execute(
+      sql`select status from support_desk.outbox where inquiry_id=${id} and kind='ack'`
+    );
+    expect(mail?.status).toBe("bounced");
   });
 });

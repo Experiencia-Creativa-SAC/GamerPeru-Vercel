@@ -15,7 +15,12 @@ export function Reply({ id, token }: { id: string; token: string }) {
   const [text, setText] = useState(""),
     [preview, setPreview] = useState(false);
   return (
-    <form action={queueReply.bind(null, id)} onSubmit={(event) => { if (!preview) event.preventDefault(); }}>
+    <form
+      action={queueReply.bind(null, id)}
+      onSubmit={(event) => {
+        if (!preview) event.preventDefault();
+      }}
+    >
       <input type="hidden" name="key" value={token} />
       <label>
         Respuesta al consumidor

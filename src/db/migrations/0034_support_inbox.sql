@@ -70,6 +70,7 @@ CREATE TABLE support_desk.limits (bucket text PRIMARY KEY, hits int NOT NULL, ex
 CREATE INDEX ON support_desk.limits(expires_at);
 --> statement-breakpoint
 CREATE TABLE support_desk.settings_audit(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),actor uuid NOT NULL,action text NOT NULL,created_at timestamptz DEFAULT now());
+--> statement-breakpoint
 DO $$ DECLARE t text; BEGIN
  FOREACH t IN ARRAY ARRAY['inquiries','entries','preferences','outbox','attempts','limits','settings_audit'] LOOP
  EXECUTE format('ALTER TABLE support_desk.%I ENABLE ROW LEVEL SECURITY',t);

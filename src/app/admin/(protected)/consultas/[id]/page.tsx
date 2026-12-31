@@ -43,10 +43,11 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       kind: string;
       status: string;
       attempts: number;
+      can_retry: boolean;
       error_code: string | null;
       provider_id: string | null;
     }>(
-      sql`select id,kind,status,attempts,error_code,provider_id from support_desk.outbox where inquiry_id=${id} order by created_at`
+      sql`select id,kind,status,attempts,error_code,provider_id,(status='failed' and manual_retries<3 and provider_id is null and created_at>now()-interval '23 hours') as can_retry from support_desk.outbox where inquiry_id=${id} order by created_at`
     ),
   ]);
   const digits = (sender.phone ?? "").replace(/[^0-9]/g, "");
@@ -143,8 +144,28 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       <h2>Entregas</h2>
       {jobs.map((j) => (
         <div key={j.id}>
-          {j.kind} · {j.status} · Intentos {j.attempts} · {j.error_code ?? j.provider_id ?? "—"}
-          {j.status === "failed" && (
+          {
+            {
+              telegram: "Telegram",
+              test: "Prueba",
+              ack: "Constancia por correo",
+              reply: "Respuesta por correo",
+            }[j.kind]
+          }{" "}
+          ·{" "}
+          {
+            {
+              pending: "Pendiente",
+              processing: "En proceso",
+              accepted: "Aceptado por el proveedor",
+              delivered: "Entregado",
+              bounced: "Rebotado",
+              failed: "Fallido",
+              cancelled: "Cancelado",
+            }[j.status]
+          }{" "}
+          · Intentos {j.attempts} · {j.error_code ?? j.provider_id ?? "—"}
+          {j.can_retry && (
             <form action={retryJob.bind(null, j.id)}>
               <button className={s.secondary}>Reintentar</button>
             </form>

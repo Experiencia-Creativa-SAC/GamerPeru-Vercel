@@ -87,6 +87,7 @@ jobs:
             --env CI=true node:24-bookworm sh -ec '
               corepack enable pnpm
               pnpm db:migrate
+              SUPPORT_INBOX_TEST_DB=1 pnpm exec vitest run --config vitest.integration.config.ts tests/integration/support-inbox.test.ts
               pnpm test:admin:live tests/admin-integration/blog-editorial.test.ts tests/admin-integration/media-library-deletion.test.ts tests/admin-integration/google-merchant-catalog.test.ts tests/admin-integration/commercial-seo-stock.test.ts tests/admin-integration/mouse-recommender-catalog.test.ts
               pnpm build
             '
