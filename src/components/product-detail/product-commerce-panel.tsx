@@ -399,8 +399,8 @@ export function ProductCommercePanel({
         <li className={styles.assuranceItem}>
           <Icon icon={ShieldCheck} size="md" aria-hidden="true" />
           <span>
-            Pago seguro en soles con <strong>Yape</strong> o <strong>Plin</strong>, verificado
-            manualmente al coordinar tu pedido.
+            Paga en soles con <strong>Yape</strong>, <strong>Plin</strong> o transferencia. Consulta
+            en el checkout las opciones según la entrega.
           </span>
         </li>
         {pdpConfig?.support.shippingNote && (

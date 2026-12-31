@@ -111,18 +111,26 @@ export default async function CheckoutConfirmationPage({
       <Container size="default">
         <section className={styles.sectionCard}>
           <h1>
-            {whatsapp.advanceVerifiedAt ? "Pedido" : "Solicitud"} {confirmation.orderNumber}
+            {whatsapp.advanceVerifiedAt ||
+            confirmation.status === "CONFIRMED" ||
+            confirmation.status === "PROCESSING" ||
+            confirmation.status === "FULFILLED"
+              ? "Pedido"
+              : "Solicitud"}{" "}
+            {confirmation.orderNumber}
           </h1>
           {confirmation.status === "PENDING" && (
             <p>
               {cashOnDelivery
-                ? "Coordina el pago completo del delivery por WhatsApp. Confirmaremos el pedido cuando verifiquemos ese adelanto."
-                : "Tu solicitud está pendiente. Coordina la entrega y el pago por WhatsApp."}
+                ? "Coordina por WhatsApp el adelanto completo del delivery. Confirmaremos el pedido y asignaremos los productos si hay stock al verificarlo."
+                : prepaid
+                  ? "Coordina la entrega por WhatsApp y consulta aquí las instrucciones de pago. Confirmaremos el pedido si hay stock al verificar el pago completo."
+                  : "Pagarás al recoger. Confirma la disponibilidad, el punto y el horario por WhatsApp antes de acudir."}
             </p>
           )}
           {confirmation.status === "CONFIRMED" && whatsapp.advanceVerifiedAt && (
             <p>
-              Verificamos el pago del delivery y reservamos tus productos. Pagarás solo los
+              Verificamos el pago completo del delivery y asignamos tus productos. Pagarás solo los
               productos a Dinsides al recibirlos.
             </p>
           )}
@@ -182,7 +190,10 @@ export default async function CheckoutConfirmationPage({
           {payment?.success && payment.instructions.accountIdentifier && (
             <details>
               <summary>Ya coordiné por WhatsApp y quiero enviar mi comprobante</summary>
-              <p>Registra únicamente el importe acordado para esta solicitud.</p>
+              <p>
+                Registra el importe acordado para esta solicitud. El comprobante queda sujeto a
+                verificación.
+              </p>
               <ManualPaymentCard instructions={payment.instructions} />
             </details>
           )}

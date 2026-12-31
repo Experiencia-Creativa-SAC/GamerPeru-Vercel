@@ -245,8 +245,10 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
         <h1>Solicitud {placed.orderNumber}</h1>
         <p>
           {selectedPayment === "CASH_ON_DELIVERY"
-            ? "Coordina el pago del delivery por WhatsApp. Reservaremos tus productos al verificar el adelanto."
-            : "El pedido queda pendiente de coordinación y pago."}
+            ? "Coordina por WhatsApp el adelanto completo del delivery. Confirmaremos el pedido y asignaremos los productos si hay stock al verificarlo."
+            : selectedPayment === "PAY_ON_PICKUP"
+              ? "Coordina por WhatsApp la disponibilidad, el punto y el horario antes de ir a pagar y recoger."
+              : "Coordina por WhatsApp y consulta las instrucciones en tu solicitud. Confirmaremos el pedido si hay stock al verificar el pago completo."}
         </p>
         {placed.href && (
           <a href={placed.href} rel="noreferrer" data-analytics-whatsapp="checkout">
@@ -671,8 +673,10 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
             </p>
             <p className={styles.helpText}>
               {selectedPayment === "CASH_ON_DELIVERY"
-                ? "Confirmaremos el pedido y reservaremos tus productos cuando verifiquemos el pago del delivery."
-                : "Tu solicitud quedará pendiente hasta coordinar la entrega y el pago."}
+                ? "Adelanta a Gamer Perú el delivery completo. Si hay stock al verificarlo, confirmaremos el pedido. A Dinsides le pagas solo los productos al recibirlos."
+                : selectedPayment === "PAY_ON_PICKUP"
+                  ? "Coordina por WhatsApp. Confirma la disponibilidad antes de acudir al recojo y pagar."
+                  : "La solicitud queda pendiente. Si hay stock al verificar el pago completo, confirmaremos el pedido y asignaremos los productos."}
             </p>
           </section>
         </aside>

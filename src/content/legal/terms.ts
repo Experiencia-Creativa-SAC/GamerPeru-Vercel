@@ -36,15 +36,15 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "pedidos-y-pagos",
       heading: "4. Pedidos y pagos",
       paragraphs: [
-        "Al realizar un pedido reservamos los productos por un tiempo limitado mientras completas el pago con Yape o Plin y subes tu comprobante.",
-        "El pago se considera confirmado solo cuando nuestro equipo verifica que el monto llegó a nuestra cuenta. Subir un comprobante no equivale a un pago confirmado. Si el pago no puede verificarse, el pedido puede cancelarse.",
+        "El checkout muestra los medios de pago en soles según la entrega. Puedes pagar por adelantado con Yape, Plin o transferencia bancaria. Para delivery programado o urgente con tarifa calculada puedes elegir contraentrega. Si eliges recojo presencial, también puedes pagar al recoger.",
+        "El carrito y la solicitud por WhatsApp no reservan stock. Coordina por el WhatsApp oficial y consulta el estado y las instrucciones aplicables en la página de tu pedido. Para confirmar un pedido con pago por adelantado, verificamos el importe completo y asignamos las unidades si siguen disponibles. Enviar el comprobante no confirma el pago. Si el pago no puede verificarse, el pedido puede cancelarse. Si pagas al recoger, confirma la disponibilidad, el punto y el horario antes de acudir.",
       ],
     },
     {
       id: "envios",
       heading: "5. Entregas",
       paragraphs: [
-        "El checkout muestra las opciones disponibles y los importes que se pueden calcular al elegir la modalidad. En los envíos a provincias, el cargo vigente de S/5 cubre únicamente el traslado hasta la agencia. El flete provincial se cotiza por separado. Con Delivery Express, el comprador paga el transporte directamente al motorizado. El envío urgente con Dinsides es una modalidad distinta de Express. El pedido se prepara una vez confirmado el pago. Puedes seguir su estado en la página del pedido.",
+        "En contraentrega pagas a Gamer Perú el costo completo del delivery por adelantado. Cuando lo verificamos y hay stock disponible, confirmamos el pedido y asignamos los productos. Al recibirlos, pagas a Dinsides únicamente el importe de los productos. Para provincias, los S/5 vigentes cubren solo el traslado hasta la agencia. El flete provincial se cotiza por separado. En Delivery Express pagas el transporte directamente al motorizado. El delivery urgente con Dinsides es una modalidad distinta de Express.",
       ],
       links: [{ label: "Política de envíos", href: SHIPPING_PATH }],
     },

@@ -20,7 +20,7 @@ export const OFFICIAL_STORE_BENEFITS: OfficialStorePoint[] = [
   },
   {
     title: "Compra segura en gamerperu.com",
-    text: "Pagas con Yape o Plin siguiendo las instrucciones de tu pedido, y nuestro equipo verifica cada pago antes de confirmarlo.",
+    text: "El checkout muestra Yape, Plin, transferencia bancaria y, según la entrega, contraentrega o pago al recoger. Nuestro equipo verifica los pagos por adelantado.",
   },
   {
     title: "Atención directa",
@@ -34,8 +34,8 @@ export const OFFICIAL_CHANNEL_CHECKS: OfficialStorePoint[] = [
     text: "La tienda oficial es gamerperu.com. Desconfía de páginas o perfiles que usen nuestro nombre en otro dominio.",
   },
   {
-    title: "Paga solo desde tu pedido",
-    text: "Las instrucciones de pago aparecen en la página de tu pedido. Nunca te pediremos pagar por un enlace o número que no venga de ahí.",
+    title: "Consulta las instrucciones de tu pedido",
+    text: "Para pagos por adelantado, consulta la página de tu pedido y usa solo el WhatsApp oficial para coordinar. Si recibes instrucciones por otro canal, verifícalas con Gamer Perú antes de pagar.",
   },
   {
     title: "Escríbenos por los canales oficiales",
