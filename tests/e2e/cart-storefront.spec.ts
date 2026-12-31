@@ -39,6 +39,86 @@ async function addFixtureProductAndRequireSuccess(page: Page) {
   return drawer;
 }
 
+for (const mobile of [true, false]) {
+  test(`the product waits for cart hydration before accepting an add (${mobile ? "mobile" : "desktop"})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: mobile ? { width: 360, height: 680 } : { width: 1440, height: 900 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: "reduce",
+    });
+    const scripts = Promise.withResolvers<void>();
+    const productPath = "/productos/mouse-cart-e2e";
+
+    try {
+      await context.addInitScript(() => {
+        localStorage.setItem("gp-analytics-consent-v1", "denied");
+        localStorage.setItem("gp-clarity-consent-v1", "denied");
+      });
+      await context.route("**/_next/static/**", async (route) => {
+        if (route.request().resourceType() === "script") await scripts.promise;
+        await route.continue();
+      });
+      const page = await context.newPage();
+      let additions = 0;
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === productPath &&
+          request.headers()["next-action"] &&
+          request.postData()?.includes("variantId")
+        ) {
+          additions++;
+        }
+      });
+
+      await page.goto(productPath, { waitUntil: "commit" });
+      const addButton = page.getByTestId("pdp-add-to-cart-button");
+      await expect(addButton).toBeVisible();
+      await expect(addButton).toBeDisabled();
+      expect(additions).toBe(0);
+
+      scripts.resolve();
+      await expect(addButton).toBeEnabled();
+      if (mobile) await addButton.tap();
+      else await addButton.click();
+
+      const drawer = page.getByTestId("cart-drawer");
+      await expect(drawer).toBeVisible();
+      await expect(drawer.getByTestId("cart-qty-value")).toHaveText("1");
+      expect(additions).toBe(1);
+
+      await drawer.getByTestId("cart-drawer-close").click();
+      await expect(drawer).toBeHidden();
+      const launcher = page.getByTestId(mobile ? "mobile-cart-launcher" : "desktop-cart-launcher");
+      await launcher.click();
+      await expect(drawer).toBeVisible();
+
+      await drawer.getByTestId("cart-qty-increment").click();
+      await expect(drawer.getByTestId("cart-qty-value")).toHaveText("2");
+      await drawer.getByTestId("cart-qty-decrement").click();
+      await expect(drawer.getByTestId("cart-qty-value")).toHaveText("1");
+      await drawer.getByTestId("cart-drawer-checkout-button").click();
+      await expect(page).toHaveURL(/\/checkout$/);
+      await expect(
+        page.getByRole("heading", { name: "Finalizar compra", exact: true })
+      ).toBeVisible();
+
+      await page.goto("/carrito");
+      await page.getByRole("button", { name: /Quitar .* del carrito/ }).click();
+      await expect(page.getByTestId("cart-empty-state")).toBeVisible();
+    } finally {
+      scripts.resolve();
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+}
+
 test.describe("GP-017 / CART5 — Storefront Cart UI Real E2E Suite", () => {
   test.beforeEach(async ({ page }) => {
     // Clear cookies before each test for clean anonymous state
