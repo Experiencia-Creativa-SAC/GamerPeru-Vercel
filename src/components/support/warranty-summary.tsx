@@ -1,13 +1,13 @@
 import Link from "@/components/app-link";
 import { ArrowRight, CircleCheck, CircleX } from "lucide-react";
 import {
+  WARRANTY_CAUSES_TO_REVIEW,
   WARRANTY_EVALUATED,
-  WARRANTY_EXCLUDED,
   WARRANTY_STEPS,
 } from "@/content/support/official-store";
+import { RETURNS_PATH } from "@/content/legal/returns";
 import styles from "./support-hub.module.css";
 
-/** What the store evaluates as a factory defect, what it does not cover and how to ask. */
 export function WarrantySummary({ headingId }: { headingId: string }) {
   return (
     <section aria-labelledby={headingId} id="garantia">
@@ -15,12 +15,13 @@ export function WarrantySummary({ headingId }: { headingId: string }) {
         Garantía por defecto de fábrica
       </h2>
       <p className={styles.sectionLead}>
-        Si tu periférico falla por un defecto de fábrica, revisamos el caso contigo. Esto es lo que
-        evaluamos y lo que queda fuera.
+        Evaluamos el origen de la falla en cada caso. Si la ficha indica una garantía específica,
+        consulta las condiciones de ese producto. Abrir el empaque o probar el producto para
+        detectar una falla permite solicitar su revisión.
       </p>
       <div className={styles.columns}>
         <div className={styles.column}>
-          <h3 className={styles.columnTitle}>Evaluamos como defecto de fábrica</h3>
+          <h3 className={styles.columnTitle}>Fallas que evaluamos</h3>
           <ul className={styles.checklist}>
             {WARRANTY_EVALUATED.map((item) => (
               <li key={item}>
@@ -31,9 +32,9 @@ export function WarrantySummary({ headingId }: { headingId: string }) {
           </ul>
         </div>
         <div className={styles.column}>
-          <h3 className={styles.columnTitle}>No se considera defecto de fábrica</h3>
+          <h3 className={styles.columnTitle}>Otras posibles causas que revisamos</h3>
           <ul className={styles.checklist}>
-            {WARRANTY_EXCLUDED.map((item) => (
+            {WARRANTY_CAUSES_TO_REVIEW.map((item) => (
               <li key={item}>
                 <CircleX size={18} className={styles.excluded} aria-hidden="true" />
                 <span>{item}</span>
@@ -55,8 +56,8 @@ export function WarrantySummary({ headingId }: { headingId: string }) {
           Solicitar una revisión
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
-        <Link href="/soporte/preguntas-frecuentes" className={styles.inlineLink}>
-          Preguntas sobre devoluciones
+        <Link href={RETURNS_PATH} className={styles.inlineLink}>
+          Política de Cambios y Devoluciones
         </Link>
       </div>
     </section>

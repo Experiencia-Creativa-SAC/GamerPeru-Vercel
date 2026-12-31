@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { reportObsoleteServerAction } from "@/components/action-version-recovery";
 import Link from "@/components/app-link";
 import { publicEnv } from "@/config/public-env";
+import { RETURNS_PATH } from "@/content/legal/returns";
 import { SHIPPING_PATH } from "@/content/legal/shipping";
 import { useAnalyticsConsent } from "@/lib/analytics/consent";
 import { trackBeginCheckout, trackWhatsApp } from "@/lib/analytics/ga4";
@@ -352,6 +353,10 @@ export function WhatsAppCheckout({ context: initialContext }: { context: Checkou
             <p className={styles.helpText}>
               <a href={SHIPPING_PATH} style={{ textDecoration: "underline" }}>
                 Política de envíos
+              </a>
+              {" · "}
+              <a href={RETURNS_PATH} style={{ textDecoration: "underline" }}>
+                Cambios y devoluciones
               </a>
             </p>
           </Section>

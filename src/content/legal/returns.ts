@@ -8,7 +8,7 @@ export const RETURNS_POLICY: LegalDocument = {
   title: "Política de Cambios y Devoluciones",
   summary:
     "Consulta cuándo puedes solicitar un cambio o una devolución en GamerPerú, cómo comunicar un problema y quién asume el transporte.",
-  updatedAt: "2026-12-27",
+  updatedAt: "2026-12-31",
   sections: [
     {
       id: "devoluciones-voluntarias",
@@ -28,6 +28,7 @@ export const RETURNS_POLICY: LegalDocument = {
       ],
       paragraphs: [
         "Según el caso y los derechos legales del consumidor, corresponde la reparación, el reemplazo del producto o la devolución del dinero.",
+        "Una falla de fabricación puede dar lugar a una revisión de garantía. Si la ficha indica una garantía específica, consulta sus condiciones para ese producto. Se mantienen los derechos que te reconoce la ley.",
         "Aceptamos productos abiertos o probados cuando abrirlos o probarlos sea necesario para detectar un defecto.",
         "No cobramos ningún cargo por reposición.",
         "Procesamos los reembolsos aprobados en un máximo de 3 días calendario desde su aprobación, sin perjuicio de los plazos legales aplicables.",
@@ -54,6 +55,8 @@ export const RETURNS_POLICY: LegalDocument = {
       heading: "5. Cómo presentar una solicitud",
       paragraphs: [
         "Comunícate por los canales oficiales de atención de GamerPerú. Proporciona el comprobante o número de pedido y una descripción del problema.",
+        "Puedes usar el formulario de Contacto o el WhatsApp oficial que figura en esa página. Si tienes fotos o un video de la falla, puedes compartirlos por WhatsApp para facilitar la revisión.",
+        "Revisaremos el caso y te indicaremos la solución que corresponda. Si necesitamos recibir el producto para evaluarlo o procede una devolución, coordinaremos el envío contigo por el canal de atención.",
       ],
       links: [{ label: "Canales oficiales de atención", href: "/soporte/contacto" }],
     },

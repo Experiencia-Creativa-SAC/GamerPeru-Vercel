@@ -8,7 +8,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
   eyebrow: "Legal",
   title: "Términos de servicio",
   summary: `Las condiciones para comprar en ${COMPANY.tradeName}, la tienda online operada por ${COMPANY.legalName}.`,
-  updatedAt: "2026-12-27",
+  updatedAt: "2026-12-31",
   sections: [
     {
       id: "aceptacion",
@@ -38,7 +38,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       paragraphs: [
         "El checkout muestra los medios de pago en soles según la entrega. Puedes pagar por adelantado con Yape, Plin o transferencia bancaria. Para delivery programado o urgente con tarifa calculada puedes elegir contraentrega. Si eliges recojo presencial, también puedes pagar al recoger.",
         "El carrito y la solicitud por WhatsApp no reservan stock. Coordina por el WhatsApp oficial y consulta el estado y las instrucciones aplicables en la página de tu pedido. Para confirmar un pedido con pago por adelantado, verificamos el importe completo y asignamos las unidades si siguen disponibles. Enviar el comprobante no confirma el pago. Si el pago no puede verificarse, el pedido puede cancelarse. Si pagas al recoger, confirma la disponibilidad, el punto y el horario antes de acudir.",
+        "Si ya enviaste un pago y el producto figura agotado, contáctanos con el número de pedido para que revisemos el pago y la disponibilidad y te indiquemos cómo resolver el caso.",
       ],
+      links: [{ label: "Canales oficiales de atención", href: "/soporte/contacto" }],
     },
     {
       id: "envios",
@@ -50,9 +52,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
     },
     {
       id: "cambios-y-devoluciones",
-      heading: "6. Cambios, devoluciones y reclamos",
+      heading: "6. Cambios, devoluciones, garantías y reclamos",
       paragraphs: [
-        "Para solicitar un cambio o una devolución, consulta nuestra política. Para presentar un reclamo, usa los canales de atención. Atendemos estas solicitudes conforme al Código de Protección y Defensa del Consumidor (Ley N.º 29571).",
+        "Consulta nuestra política para solicitar un cambio, una devolución o una revisión por defecto. Las condiciones de garantía indicadas en la ficha se aplican al producto correspondiente, con los derechos que reconoce el Código de Protección y Defensa del Consumidor (Ley N.º 29571).",
       ],
       links: [{ label: "Política de Cambios y Devoluciones", href: RETURNS_PATH }],
     },

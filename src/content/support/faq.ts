@@ -1,3 +1,4 @@
+import { RETURNS_PATH } from "@/content/legal/returns";
 import { SHIPPING_PATH } from "@/content/legal/shipping";
 
 /**
@@ -45,6 +46,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         answer: [
           "Nuestro equipo verifica que el pago completo acordado haya llegado. En contraentrega, verificamos el adelanto completo del delivery. Si hay stock, al verificar el importe confirmamos el pedido y asignamos los productos.",
           "Agregar productos al carrito, enviar una solicitud por WhatsApp o subir un comprobante no confirma el pago ni reserva los productos.",
+          "Si ya enviaste un pago y el producto figura agotado, comunícate con el equipo con el número de pedido para que revise el caso.",
         ],
       },
       {
@@ -99,15 +101,17 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "solicitar-devolucion",
         question: "¿Cómo solicito un cambio o una devolución?",
         answer: [
-          "Escríbenos con el número de tu pedido y el motivo. Revisamos cada caso y te indicamos los pasos, conforme al Código de Protección y Defensa del Consumidor.",
+          "Escríbenos por el formulario de Contacto o el WhatsApp oficial con el comprobante o número de pedido y el motivo. Revisamos el caso y, si procede una devolución, coordinamos el envío mediante courier.",
         ],
+        link: { href: RETURNS_PATH, label: "Política de Cambios y Devoluciones" },
       },
       {
         id: "producto-defectuoso",
         question: "¿Qué hago si mi producto llegó dañado o no funciona?",
         answer: [
-          "Escríbenos lo antes posible con el número del pedido, una descripción del problema y fotos o un video. Con eso revisamos el caso contigo.",
+          "Envíanos el comprobante o número de pedido y describe el problema. Si tienes fotos o un video, pueden ayudar a evaluarlo. Si detectaste la falla al recibir el producto, te recomendamos avisar en los primeros 7 días calendario. Esta recomendación deja intactos tus derechos y las garantías aplicables.",
         ],
+        link: { href: RETURNS_PATH, label: "Plazos y garantías en la política de devoluciones" },
       },
       {
         id: "comprobante-rechazado",
