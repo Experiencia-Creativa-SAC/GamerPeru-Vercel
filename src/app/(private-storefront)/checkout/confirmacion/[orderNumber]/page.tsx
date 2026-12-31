@@ -103,6 +103,7 @@ export default async function CheckoutConfirmationPage({
   if (whatsapp) {
     const cashOnDelivery = whatsapp.payment === "CASH_ON_DELIVERY";
     const prepaid = !cashOnDelivery && whatsapp.payment !== "PAY_ON_PICKUP";
+    const verifiedPrepayment = prepaid && confirmation.paymentStatus === "PAID";
     const payment =
       prepaid && confirmation.status === "PENDING"
         ? await loadAuthorizedPaymentInstructions(orderNumber)
@@ -146,15 +147,29 @@ export default async function CheckoutConfirmationPage({
               <dd>{PAYMENT_NAMES[whatsapp.payment]}</dd>
             </div>
             <div className={styles.priceRow}>
-              <dt>{cashOnDelivery ? "Delivery a pagar por adelantado" : "Adelanto requerido"}</dt>
+              <dt>
+                {cashOnDelivery
+                  ? "Delivery a pagar por adelantado"
+                  : verifiedPrepayment
+                    ? "Importe del pago"
+                    : "Adelanto requerido"}
+              </dt>
               <dd>{formatCurrency(whatsapp.advanceCents)}</dd>
             </div>
             <div className={styles.priceRow}>
-              <dt>{cashOnDelivery ? "Adelanto del delivery verificado" : "Adelanto registrado"}</dt>
+              <dt>
+                {cashOnDelivery
+                  ? "Adelanto del delivery verificado"
+                  : verifiedPrepayment
+                    ? "Estado del pago"
+                    : "Adelanto registrado"}
+              </dt>
               <dd>
                 {cashOnDelivery && !whatsapp.advanceVerifiedAt
                   ? "Pendiente de verificación"
-                  : formatCurrency(whatsapp.advanceReceivedCents)}
+                  : verifiedPrepayment
+                    ? "Verificado"
+                    : formatCurrency(whatsapp.advanceReceivedCents)}
               </dd>
             </div>
             {cashOnDelivery && (
