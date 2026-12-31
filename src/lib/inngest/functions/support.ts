@@ -4,6 +4,10 @@ export const supportDispatcher = inngest.createFunction(
   { id: "support-inbox-delivery", concurrency: { limit: 1 }, triggers: [{ cron: "*/2 * * * *" }] },
   async ({ step }) => {
     await step.run("support-deliveries", dispatchSupport);
-    await step.run("support-delivery-status", reconcileSupportMail);
+    if (
+      process.env.SUPPORT_RESEND_STATUS_POLL === "true" &&
+      !process.env.SUPPORT_RESEND_WEBHOOK_SECRET
+    )
+      await step.run("support-delivery-status", reconcileSupportMail);
   }
 );

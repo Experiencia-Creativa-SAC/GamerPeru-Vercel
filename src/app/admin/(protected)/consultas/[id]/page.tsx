@@ -7,6 +7,7 @@ import { addNote, manageInquiry, retryJob } from "@/lib/support/admin";
 import { supportStaff } from "@/lib/support/staff";
 import { open } from "@/lib/support/private-data";
 import { states, priorities, lima } from "@/lib/support/options";
+import { mailStatus } from "@/lib/support/mail-status";
 import { mailReady } from "@/lib/support/delivery";
 import { Reply } from "./reply";
 import Link from "@/components/app-link";
@@ -47,7 +48,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       error_code: string | null;
       provider_id: string | null;
     }>(
-      sql`select id,kind,status,attempts,error_code,provider_id,(status='failed' and manual_retries<3 and provider_id is null and created_at>now()-interval '23 hours') as can_retry from support_desk.outbox where inquiry_id=${id} order by created_at`
+      sql`select id,kind,${mailStatus} as status,attempts,error_code,provider_id,(status='failed' and manual_retries<3 and provider_id is null and created_at>now()-interval '23 hours') as can_retry from support_desk.outbox o where inquiry_id=${id} order by created_at`
     ),
   ]);
   const digits = (sender.phone ?? "").replace(/[^0-9]/g, "");
@@ -163,6 +164,9 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             {
               pending: "Pendiente",
               processing: "En proceso",
+              sent: "Enviado",
+              delivery_delayed: "Entrega retrasada",
+              complained: "Queja de spam",
               accepted: "Aceptado por el proveedor",
               delivered: "Entregado",
               bounced: "Rebotado",

@@ -239,6 +239,13 @@
       "when": 1798741413381,
       "tag": "0034_support_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798741513381,
+      "tag": "0035_support_mail_events",
+      "breakpoints": true
     }
   ]
 }

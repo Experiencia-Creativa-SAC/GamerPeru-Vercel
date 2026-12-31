@@ -27,6 +27,8 @@ export const NORMALIZED_SENSITIVE_KEYS = new Set([
   "telegrambottoken",
   "telegramchatid",
   "supportdatakeyv1",
+  "supportresendwebhooksecret",
+  "svixsignature",
   "r2accesskeyid",
   "r2secretaccesskey",
   "inngesteventkey",
@@ -144,7 +146,7 @@ export function sanitizeObject<T>(obj: T): T {
 export function sentryBeforeSend(event: ErrorEvent, _hint?: EventHint): ErrorEvent | null {
   if (
     !event ||
-    /\/(?:soporte\/|admin\/consultas|api\/inngest)/.test(
+    /\/(?:soporte\/|admin\/consultas|api\/support\/resend|api\/inngest)/.test(
       (event.request?.url ?? "") + " " + (event.transaction ?? "")
     ) ||
     JSON.stringify(event).includes("api.telegram.org/bot")

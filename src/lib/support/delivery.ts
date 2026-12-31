@@ -103,6 +103,7 @@ async function send(job: Job): Promise<Result> {
   const result = await provider.send({
     to: email,
     ...content,
+    tags: { module: "support" },
     idempotencyKey: "support/" + job.id,
   });
   return result.ok

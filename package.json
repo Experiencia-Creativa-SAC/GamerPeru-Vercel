@@ -37,7 +37,7 @@
     "test:admin:e2e": "playwright test --config=playwright.admin.config.ts",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/support/prepare-migration-order.mjs && drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "supabase": "supabase",
     "supabase:start": "supabase start",

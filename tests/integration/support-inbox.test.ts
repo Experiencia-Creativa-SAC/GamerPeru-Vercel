@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { recordMailEvent } from "@/lib/support/resend-events";
+import { mailStatus } from "@/lib/support/mail-status";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { receive } from "@/lib/support/receipt";
@@ -27,7 +29,7 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
     const [target] = await db.execute(sql`select current_database() as name`);
     if (target?.name === "support_inbox_test") {
       await db.execute(
-        sql`truncate support_desk.attempts, support_desk.outbox, support_desk.entries, support_desk.inquiries, support_desk.limits`
+        sql`truncate support_desk.mail_events, support_desk.attempts, support_desk.outbox, support_desk.entries, support_desk.inquiries, support_desk.limits`
       );
     } else {
       const [existing] = await db.execute(
@@ -165,11 +167,13 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
     );
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         if (url.startsWith("https://api.telegram.org/"))
           return Response.json({ ok: false, parameters: { retry_after: 600 } }, { status: 429 });
         if (url === "https://api.resend.com/emails")
-          return Response.json({ id: "synthetic-bounce" });
+          return Response.json({
+            id: new Headers(init?.headers).get("Idempotency-Key")?.slice(8),
+          });
         return Response.json({ last_event: "bounced" });
       })
     );
@@ -190,5 +194,54 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
       sql`select status from support_desk.outbox where inquiry_id=${id} and kind='ack'`
     );
     expect(mail?.status).toBe("bounced");
+  });
+  it("correlaciona solo correo de soporte y conserva estados ante carreras y repeticiones", async () => {
+    const provider = crypto.randomUUID();
+    const request = (type: string) => ({
+      type: "email." + type,
+      created_at: new Date().toISOString(),
+      data: { email_id: provider, tags: { module: "support" }, to: ["private@example.invalid"] },
+    });
+    expect(await recordMailEvent("early", request("sent"))).toBe(503);
+    expect(
+      await recordMailEvent("other", { ...request("sent"), data: { email_id: provider } })
+    ).toBe(204);
+    const ref = await receive("contacto", crypto.randomUUID(), data, crypto.randomUUID());
+    const [job] = await db.execute<{ id: string }>(
+      sql`update support_desk.outbox set status='accepted',provider_id=${provider} where kind='ack' and inquiry_id=(select id from support_desk.inquiries where reference=${ref}) returning id`
+    );
+    for (const type of [
+      "sent",
+      "delivery_delayed",
+      "delivered",
+      "failed",
+      "bounced",
+      "complained",
+    ]) {
+      const event = request(type);
+      await Promise.all([recordMailEvent(type, event), recordMailEvent(type, event)]);
+      expect(
+        (
+          await db.execute(
+            sql`select ${mailStatus} as state from support_desk.outbox o where id=${job!.id}`
+          )
+        )[0]?.state
+      ).toBe(type);
+    }
+    await recordMailEvent("late", request("sent"));
+    expect(
+      (
+        await db.execute(
+          sql`select ${mailStatus} as state from support_desk.outbox o where id=${job!.id}`
+        )
+      )[0]?.state
+    ).toBe("complained");
+    expect(
+      (
+        await db.execute(
+          sql`select count(*)::int n from support_desk.mail_events where job_id=${job!.id}`
+        )
+      )[0]?.n
+    ).toBe(7);
   });
 });
