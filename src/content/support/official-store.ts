@@ -55,10 +55,10 @@ export const WARRANTY_EVALUATED: string[] = [
   "Batería que no carga con el cable original.",
 ];
 
-export const WARRANTY_EXCLUDED: string[] = [
+export const WARRANTY_CAUSES_TO_REVIEW: string[] = [
   "Golpes, caídas o daños físicos.",
   "Contacto con líquidos o humedad.",
-  "Abrir, modificar o reparar el periférico por cuenta propia.",
+  "Apertura del cuerpo del periférico, modificaciones o reparaciones por cuenta propia.",
   "Interrumpir una actualización de firmware (desconectar el cable, batería agotada o apagar el PC).",
   "Desgaste normal por uso, como skates o superficies de mousepad.",
 ];
@@ -66,14 +66,14 @@ export const WARRANTY_EXCLUDED: string[] = [
 export const WARRANTY_STEPS: OfficialStorePoint[] = [
   {
     title: "Escríbenos",
-    text: "Indica el número de tu pedido y describe el problema.",
+    text: "Indica el comprobante o número de tu pedido y describe el problema.",
   },
   {
-    title: "Envía evidencia",
-    text: "Fotos o un video corto del fallo nos ayudan a revisarlo más rápido.",
+    title: "Comparte lo que observaste",
+    text: "Si tienes fotos o un video corto del fallo, puedes compartirlos para facilitar la revisión.",
   },
   {
     title: "Revisamos el caso contigo",
-    text: "Lo evaluamos conforme al Código de Protección y Defensa del Consumidor y te indicamos los pasos a seguir.",
+    text: "Te indicamos los pasos y coordinamos el envío si necesitamos recibir el producto para evaluarlo.",
   },
 ];

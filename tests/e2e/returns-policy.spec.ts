@@ -31,6 +31,7 @@ for (const width of [375, 1440]) {
     );
     const cases = policy.locator("#casos-que-atendemos");
     await expect(cases).toContainText(/productos abiertos o probados.*detectar un defecto/);
+    await expect(cases).toContainText(/garantía específica.*condiciones para ese producto/);
     await expect(cases).toContainText("No cobramos ningún cargo por reposición.");
     await expect(cases).toContainText(
       /reembolsos aprobados en un máximo de 3 días calendario.*sin perjuicio de los plazos legales aplicables/
@@ -41,6 +42,7 @@ for (const width of [375, 1440]) {
     await expect(
       policy.getByRole("link", { name: "Canales oficiales de atención" })
     ).toHaveAttribute("href", "/soporte/contacto");
+    await expect(policy.locator("#solicitud")).toContainText(/formulario de Contacto.*WhatsApp/);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     ).toBeLessThanOrEqual(1);
@@ -59,4 +61,16 @@ test("links the returns policy from the footer, terms and sitemap", async ({ pag
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
   expect(await sitemap.text()).toContain(`<loc>${CANONICAL}</loc>`);
+});
+
+test("links to the returns policy from the warranty guidance in both support pages", async ({
+  page,
+}) => {
+  for (const path of ["/soporte", "/soporte/tienda-oficial"]) {
+    expect((await page.goto(path))?.status()).toBe(200);
+    const warranty = page.locator("main #garantia");
+    await expect(warranty.getByRole("link", { name: TITLE })).toHaveAttribute("href", POLICY_PATH);
+    await expect(warranty).toContainText(/Abrir el empaque o probar el producto/);
+    await expect(warranty).toContainText(/Si tienes fotos o un video/);
+  }
 });

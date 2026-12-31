@@ -10,6 +10,7 @@ import { DomeButton, DomeLink, Icon } from "@/components/ui";
 import { WishlistButton } from "@/components/wishlist";
 import { STOCK_INQUIRY_WHATSAPP } from "@/config/features";
 import { publicEnv } from "@/config/public-env";
+import { RETURNS_PATH } from "@/content/legal/returns";
 import type {
   DeliveryPresentationOption,
   PublicDeliveryMode,
@@ -413,7 +414,9 @@ export function ProductCommercePanel({
         )}
         <li className={styles.assuranceItem}>
           <Icon icon={Tag} size="md" aria-hidden="true" />
-          <span>Precios finales en soles (PEN).</span>
+          <span>
+            Precios finales en soles (PEN). <Link href={RETURNS_PATH}>Cambios y devoluciones</Link>
+          </span>
         </li>
       </ul>
 

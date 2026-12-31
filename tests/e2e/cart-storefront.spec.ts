@@ -80,6 +80,9 @@ for (const mobile of [true, false]) {
       const addButton = page.getByTestId("pdp-add-to-cart-button");
       await expect(addButton).toBeVisible();
       await expect(addButton).toBeDisabled();
+      await expect(
+        page.getByTestId("payment-trust-box").getByRole("link", { name: "Cambios y devoluciones" })
+      ).toHaveAttribute("href", "/legal/devoluciones");
       expect(additions).toBe(0);
 
       scripts.resolve();
@@ -107,6 +110,9 @@ for (const mobile of [true, false]) {
       await expect(
         page.getByRole("heading", { name: "Finalizar compra", exact: true })
       ).toBeVisible();
+      await expect(
+        page.getByRole("main").getByRole("link", { name: "Cambios y devoluciones" })
+      ).toHaveAttribute("href", "/legal/devoluciones");
 
       await page.goto("/carrito");
       await page.getByRole("button", { name: /Quitar .* del carrito/ }).click();
