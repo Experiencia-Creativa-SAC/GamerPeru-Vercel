@@ -62,5 +62,5 @@ export type DistributorInquiry = z.infer<typeof distributorInquirySchema>;
 
 export type InquiryFormState =
   | { status: "idle" }
-  | { status: "success" }
+  | { status: "success"; reference: string }
   | { status: "error"; message: string; fieldErrors?: Record<string, string> };

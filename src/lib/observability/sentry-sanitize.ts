@@ -139,7 +139,13 @@ export function sanitizeObject<T>(obj: T): T {
  * authorization headers, cookies, credentials, PII, and sensitive payment data.
  */
 export function sentryBeforeSend(event: ErrorEvent, _hint?: EventHint): ErrorEvent | null {
-  if (!event) {
+  if (
+    !event ||
+    /\/(?:soporte\/|admin\/consultas|api\/inngest)/.test(
+      (event.request?.url ?? "") + " " + (event.transaction ?? "")
+    ) ||
+    JSON.stringify(event).includes("api.telegram.org/bot")
+  ) {
     return null;
   }
 
