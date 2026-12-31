@@ -23,7 +23,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
   // Community group, not the store line: questions go to the floating WhatsApp button.
   {
     id: "whatsapp",
-    label: "Grupo de WhatsApp",
+    label: "Grupo comunitario de WhatsApp",
     href: "https://chat.whatsapp.com/CThB5kZALpSGxIdwJLzPAa",
   },
 ];

@@ -12,7 +12,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "responsable",
       heading: "1. Quién es responsable de tus datos",
       paragraphs: [
-        `${COMPANY.legalName} (en adelante, "${COMPANY.tradeName}") es responsable del tratamiento de los datos personales que se recogen a través de esta tienda, conforme a la Ley N.° 29733, Ley de Protección de Datos Personales, y su reglamento.`,
+        `${COMPANY.legalName} (RUC ${COMPANY.ruc}), titular de la marca comercial ${COMPANY.tradeName}, es responsable del tratamiento de los datos personales que se recogen a través de esta tienda, conforme a la Ley N.° 29733, Ley de Protección de Datos Personales, y su reglamento.`,
       ],
     },
     {

@@ -392,7 +392,9 @@ test.describe("GP-009 Global Navigation — Shell, Header, MegaMenu, Drawer & Ac
     await expect(payments.locator("li")).toHaveCount(2);
     await expect(footer.getByText("Pagos en soles")).toBeVisible();
 
-    await expect(footer.getByText("© 2026 Experiencia Creativa SAC")).toBeVisible();
+    await expect(
+      footer.getByText("© 2026 Experiencia Creativa S.A.C. · RUC 20602218725")
+    ).toBeVisible();
     await expect(footer.locator("ul[aria-label='Información legal']")).toBeVisible();
   });
 

@@ -1,3 +1,11 @@
+@media (prefers-reduced-motion: reduce) {
+  /* Framer Motion writes its initial hidden state inline, before hydration. */
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 .details {
   display: flex;
   flex-direction: column;

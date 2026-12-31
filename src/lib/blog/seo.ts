@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { APP_CONFIG } from "@/config/app";
+import { storefrontPublisher } from "@/lib/seo/organization";
 import { blogCategoryLabels, type BlogCategory } from "./categories";
 import { blogArticlePath, blogListPath } from "./paths";
 
@@ -99,7 +100,7 @@ export function blogArticleJsonLd(
           name: article.authorName,
           url: article.authorUrl ? blogAbsolute(article.authorUrl) : undefined,
         },
-        publisher: { "@type": "Organization", name: APP_CONFIG.name, url: origin },
+        publisher: storefrontPublisher,
       },
       {
         "@type": "BreadcrumbList",

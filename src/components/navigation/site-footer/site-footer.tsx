@@ -2,7 +2,8 @@ import React from "react";
 import Link from "@/components/app-link";
 import { CookiePreferencesButton } from "@/components/support/cookie-preferences-button";
 import { BrandGlyph, Container } from "@/components/ui";
-import { LEGAL_ENTITY_NAME, LEGAL_LINKS } from "@/config/legal-links";
+import { COMPANY } from "@/config/company";
+import { LEGAL_LINKS } from "@/config/legal-links";
 import { ACTIVE_SOCIAL_LINKS } from "@/config/social-links";
 import { BrandMark } from "../brand-mark";
 import type { FooterColumn } from "../types";
@@ -69,7 +70,7 @@ export function SiteFooter({ columns = [], className }: SiteFooterProps) {
 
         <div className={styles.bottomBar}>
           <div className={styles.legal}>
-            <p className={styles.copyright}>{`© 2026 ${LEGAL_ENTITY_NAME}`}</p>
+            <p className={styles.copyright}>{`© 2026 ${COMPANY.legalName} · RUC ${COMPANY.ruc}`}</p>
             <ul className={styles.legalList} aria-label="Información legal">
               {LEGAL_LINKS.map((link) => (
                 <li key={link.label}>

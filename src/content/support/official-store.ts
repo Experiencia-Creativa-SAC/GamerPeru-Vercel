@@ -31,7 +31,7 @@ export const OFFICIAL_STORE_BENEFITS: OfficialStorePoint[] = [
 export const OFFICIAL_CHANNEL_CHECKS: OfficialStorePoint[] = [
   {
     title: "Compra en nuestro dominio",
-    text: "La tienda oficial es gamerperu.com. Desconfía de páginas o perfiles que usen nuestro nombre en otro dominio.",
+    text: "Nuestra tienda en línea está en gamerperu.com. Desconfía de páginas o perfiles que usen nuestro nombre en otro dominio.",
   },
   {
     title: "Consulta las instrucciones de tu pedido",
@@ -39,7 +39,7 @@ export const OFFICIAL_CHANNEL_CHECKS: OfficialStorePoint[] = [
   },
   {
     title: "Escríbenos por los canales oficiales",
-    text: "Usa el WhatsApp y el formulario de esta página. Si alguien te ofrece nuestros productos por otro medio, consúltanos antes de pagar.",
+    text: "Usa el WhatsApp comercial o el formulario de esta página para recibir atención. El grupo de WhatsApp es comunitario. Si recibes una oferta por otro medio, consúltanos antes de pagar.",
   },
   {
     title: "Cuidado con los revendedores no verificados",

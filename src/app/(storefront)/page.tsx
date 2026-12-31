@@ -6,6 +6,8 @@ import { getStorefrontNavigation } from "@/lib/navigation/resolve-navigation";
 import { HomeSections } from "@/components/home/home-sections";
 import { DEFAULT_HOME_SECTIONS } from "@/lib/home/default-sections";
 import { getStorefrontHome } from "@/lib/home/read-home-sections";
+import { serializeJsonLd } from "@/lib/catalog/pdp-seo";
+import { buildOrganizationStructuredData } from "@/lib/seo/organization";
 import styles from "./page.module.css";
 
 // Must be a literal for static analysis; keep in step with CATALOG_REVALIDATE_SECONDS. Without it
@@ -39,6 +41,10 @@ export default async function HomePage(): Promise<React.JSX.Element> {
 
   return (
     <main id="main-content">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildOrganizationStructuredData()) }}
+      />
       {!hasHero && <h1 className={styles.visuallyHidden}>{FALLBACK_HEADING}</h1>}
       <HomeSections
         home={home}

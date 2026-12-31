@@ -68,9 +68,7 @@ export default function TiendaOficialPage() {
         </Reveal>
       </section>
 
-      <Reveal>
-        <ContactDetails />
-      </Reveal>
+      <ContactDetails />
 
       <Reveal>
         <WarrantySummary headingId="garantia-titulo" />
