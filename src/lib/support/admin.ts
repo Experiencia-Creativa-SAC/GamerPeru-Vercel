@@ -68,11 +68,8 @@ export async function manageInquiry(id: string, form: FormData) {
   await db.transaction(async (tx) => {
     if (
       assignee &&
-      !(
-        await tx.execute(
-          sql`select 1 from support_desk.assignable_staff where id=${assignee}`
-        )
-      ).length
+      !(await tx.execute(sql`select 1 from support_desk.assignable_staff where id=${assignee}`))
+        .length
     )
       throw new Error("Responsable no disponible.");
     const [prior] = await tx.execute(
