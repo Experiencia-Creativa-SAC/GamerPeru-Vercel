@@ -17,12 +17,25 @@ const data = {
 const isolated =
   process.env.SUPPORT_INBOX_TEST_DB === "1" &&
   [
-    "postgres://postgres:synthetic-local-only@127.0.0.1:56447/supportqa",
+    "postgres://postgres:synthetic-local-only@127.0.0.1:56447/support_inbox_test",
     "postgres://postgres:postgres@127.0.0.1:54322/postgres",
   ].includes(process.env.DATABASE_URL ?? "");
 describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
   beforeAll(async () => {
     if (!isolated) throw new Error("Requiere la base aislada del módulo");
+    // This database is reserved for this suite. The CI database is created per workflow run.
+    const [target] = await db.execute(sql`select current_database() as name`);
+    if (target?.name === "support_inbox_test") {
+      await db.execute(
+        sql`truncate support_desk.attempts, support_desk.outbox, support_desk.entries, support_desk.inquiries, support_desk.limits`
+      );
+    } else {
+      const [existing] = await db.execute(
+        sql`select count(*)::int as n from support_desk.inquiries`
+      );
+      if (process.env.CI !== "true" || existing?.n !== 0)
+        throw new Error("Requiere PostgreSQL efímero de CI");
+    }
     vi.stubEnv("SUPPORT_DATA_KEY_V1", Buffer.alloc(32, 17).toString("base64"));
     await db.execute(
       sql`update support_desk.preferences set telegram=true,sources=array['contacto'],acknowledgement=true`
