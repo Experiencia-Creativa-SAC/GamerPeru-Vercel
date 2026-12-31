@@ -31,7 +31,9 @@ export async function searchInbox(form: FormData, page = 1) {
   if (val("q")) {
     const q = z.string().max(160).parse(val("q"));
     filters.push(
-      sql`(reference=${q.toUpperCase()} or search_keys @> array[${searchKey(q)}]::text[])`
+      /^GP-\d{4}-\d{6,}$/i.test(q)
+        ? sql`reference=${q.toUpperCase()}`
+        : sql`search_keys @> array[${searchKey(q)}]::text[]`
     );
   }
   const rows = await db.execute<{

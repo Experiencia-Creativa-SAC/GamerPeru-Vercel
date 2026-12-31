@@ -74,8 +74,14 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           .join(" · ")}
       </p>
       {phone && (
-        <a className={s.secondary} referrerPolicy="no-referrer" href={"https://wa.me/" + phone}>
-          Abrir WhatsApp
+        <a
+          className={s.secondary}
+          referrerPolicy="no-referrer"
+          href="https://web.whatsapp.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Abrir WhatsApp Web para contactar al teléfono indicado
         </a>
       )}
       <form action={manageInquiry.bind(null, id)} className={s.filters}>
