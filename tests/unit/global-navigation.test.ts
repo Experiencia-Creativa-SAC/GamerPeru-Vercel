@@ -116,7 +116,8 @@ describe("GP-009 Global Navigation — Unit Contracts & Drift Protection", () =>
     expect(footerHtml).toContain('aria-label="Métodos de pago aceptados"');
     expect(footerHtml).toContain(">Yape<");
     expect(footerHtml).toContain(">Plin<");
-    expect(footerHtml).toContain("© 2026 Experiencia Creativa SAC");
+    expect(footerHtml).toContain("© 2026 Experiencia Creativa S.A.C. · RUC 20602218725");
+    expect(footerHtml).toMatch(/href="\/soporte\/contacto"[^>]*>Contacto<\/a>/);
   });
 
   it("ensures zero ad-hoc literal colors in navigation CSS modules", () => {

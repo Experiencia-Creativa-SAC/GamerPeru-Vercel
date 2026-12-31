@@ -7,7 +7,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
   slug: "terminos",
   eyebrow: "Legal",
   title: "Términos de servicio",
-  summary: `Las condiciones para comprar en ${COMPANY.tradeName}, la tienda online operada por ${COMPANY.legalName}.`,
+  summary: `Las condiciones para comprar en ${COMPANY.tradeName}, marca comercial de ${COMPANY.legalName} (RUC ${COMPANY.ruc}).`,
   updatedAt: "2026-12-31",
   sections: [
     {

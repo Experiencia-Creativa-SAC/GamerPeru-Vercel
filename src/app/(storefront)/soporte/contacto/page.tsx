@@ -6,14 +6,15 @@ import { FaqAccordion } from "@/components/support/faq-accordion";
 import { ContactForm } from "@/components/support/inquiry-forms";
 import { Reveal } from "@/components/support/reveal";
 import { SupportAsideCard, SupportShell } from "@/components/support/support-shell";
+import { COMPANY } from "@/config/company";
 import { FAQ_GROUPS } from "@/content/support/faq";
 import styles from "@/components/support/support-pages.module.css";
 
 export const metadata: Metadata = {
   title: "Contacto | Gamer Perú",
   description:
-    "Escríbenos sobre productos, pedidos o pagos con Yape y Plin. Te respondemos al correo que nos dejes.",
-  alternates: { canonical: "/soporte/contacto" },
+    "Contacta con Gamer Perú por WhatsApp comercial o mediante el formulario para consultas sobre productos, pedidos, pagos y recojo.",
+  alternates: { canonical: COMPANY.contactPath },
 };
 
 /** The purchase questions answer most first messages, so they sit next to the form. */

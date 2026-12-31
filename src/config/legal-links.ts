@@ -1,3 +1,4 @@
+import { COMPANY } from "@/config/company";
 import { RETURNS_PATH } from "@/content/legal/returns";
 import { SHIPPING_PATH } from "@/content/legal/shipping";
 
@@ -19,7 +20,5 @@ export const LEGAL_LINKS: LegalLink[] = [
   { label: "Política de cookies", href: "/legal/cookies" },
   { label: "Cambios y devoluciones", href: RETURNS_PATH },
   { label: "Política de envíos", href: SHIPPING_PATH },
+  { label: "Contacto", href: COMPANY.contactPath },
 ];
-
-/** Legal entity that operates the store, shown in the copyright line. */
-export const LEGAL_ENTITY_NAME = "Experiencia Creativa SAC";

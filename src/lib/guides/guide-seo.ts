@@ -1,5 +1,6 @@
 import { APP_CONFIG } from "@/config/app";
 import type { BuyingGuide } from "@/content/guides";
+import { storefrontPublisher } from "@/lib/seo/organization";
 
 const ORIGIN = `https://${APP_CONFIG.canonicalHost}`;
 
@@ -20,7 +21,7 @@ export function buildGuideStructuredData(guide: BuyingGuide): Record<string, unk
         description: guide.metaDescription,
         url,
         inLanguage: "es-PE",
-        publisher: { "@type": "Organization", name: "Gamer Perú", url: `${ORIGIN}/` },
+        publisher: storefrontPublisher,
       },
       {
         "@type": "BreadcrumbList",

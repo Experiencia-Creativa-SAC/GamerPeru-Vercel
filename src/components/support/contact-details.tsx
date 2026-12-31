@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, Mail, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
+import { Clock, Mail, MessageCircle, ShieldCheck } from "lucide-react";
 import { BrandGlyph } from "@/components/ui";
 import { COMPANY } from "@/config/company";
 import { ACTIVE_SOCIAL_LINKS } from "@/config/social-links";
@@ -14,7 +14,7 @@ export function ContactDetails() {
   const rows = [
     whatsapp && {
       icon: MessageCircle,
-      label: "WhatsApp",
+      label: "WhatsApp comercial",
       value: `+${whatsapp}`,
       href: `https://wa.me/${whatsapp}`,
     },
@@ -25,7 +25,6 @@ export function ContactDetails() {
       href: `mailto:${COMPANY.contactEmail}`,
     },
     COMPANY.serviceHours && { icon: Clock, label: "Horario", value: COMPANY.serviceHours },
-    COMPANY.address && { icon: MapPin, label: "Dirección", value: COMPANY.address },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
   return (
@@ -33,8 +32,9 @@ export function ContactDetails() {
       <div>
         <h2 className={styles.heading}>Hablemos</h2>
         <p className={styles.text}>
-          Resolvemos dudas sobre productos, pedidos y pagos. Si tu consulta es sobre un pedido,
-          incluye su número para ubicarlo más rápido.
+          Usa el WhatsApp comercial para consultas sobre productos, pedidos y pagos. Si elegiste
+          recojo, confirma por ese canal el punto y el horario antes de ir. El domicilio fiscal es
+          de uso administrativo.
         </p>
       </div>
 
@@ -86,10 +86,7 @@ export function ContactDetails() {
 
       <p className={styles.company}>
         <ShieldCheck size={16} aria-hidden="true" />
-        <span>
-          {COMPANY.tradeName} es operada por {COMPANY.legalName}
-          {COMPANY.ruc ? `, RUC ${COMPANY.ruc}` : ""}.
-        </span>
+        <span>{`${COMPANY.tradeName} es una marca comercial de ${COMPANY.legalName} (RUC ${COMPANY.ruc}).`}</span>
       </p>
     </div>
   );
