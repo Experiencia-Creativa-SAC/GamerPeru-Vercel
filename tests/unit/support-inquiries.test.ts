@@ -69,9 +69,22 @@ describe("recepción de soporte", () => {
       message: expect.stringContaining("WhatsApp"),
     });
   });
-  it("escapa HTML del correo", () => {
-    expect(buildInquiryEmail("Consulta", [{ label: "Mensaje", value: "<script>" }]).html).toContain(
-      "&lt;script&gt;"
-    );
-  });
+  it.each(["reply", "ack"] as const)(
+    "incluye referencia, firma e identidad en el correo %s",
+    (kind) => {
+      const mail = buildInquiryEmail("GP-2026-000001", kind, "Primera línea\n<script>");
+      expect(mail.html).toContain("Primera línea<br>&lt;script&gt;");
+      expect(mail.html).not.toContain("<script>");
+      for (const part of [mail.html, mail.text]) {
+        for (const expected of [
+          "GP-2026-000001",
+          "Equipo de atención de GamerPerú",
+          "20602218725",
+          "https://gamerperu.com",
+        ])
+          expect(part).toContain(expected);
+      }
+      expect(mail.subject).toContain("GP-2026-000001");
+    }
+  );
 });

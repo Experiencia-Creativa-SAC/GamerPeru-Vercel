@@ -93,17 +93,15 @@ async function send(job: Job): Promise<Result> {
     from: "GamerPerú <notificaciones@email.gamerperu.com>",
     replyTo: "contacto@xpcreativa.com",
   });
-  const subject = "GamerPerú · " + job.reference;
   const { email } = JSON.parse(open(job.sender)) as { email: string };
-  const content = buildInquiryEmail(subject, [
-    {
-      label: job.kind === "reply" ? "Respuesta" : "Consulta recibida",
-      value: job.kind === "reply" ? open(job.body) : "Nuestro equipo revisará tu consulta.",
-    },
-  ]);
+  const reply = job.kind === "reply";
+  const content = buildInquiryEmail(
+    job.reference,
+    reply ? "reply" : "ack",
+    reply ? open(job.body) : "Nuestro equipo revisará tu consulta."
+  );
   const result = await provider.send({
     to: email,
-    subject,
     ...content,
     idempotencyKey: "support/" + job.id,
   });
