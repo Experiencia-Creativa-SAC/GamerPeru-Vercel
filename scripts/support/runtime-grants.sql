@@ -12,6 +12,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT FROM pg_roles r WHERE rolname='gp_support_runtime'
+    AND r.rolconnlimit=5
     AND shobj_description(r.oid,'pg_authid')='GamerPeru dedicated support runtime'
     AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR rolinherit)
     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member=r.oid)
