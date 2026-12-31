@@ -98,6 +98,8 @@ export function ProductCommercePanel({
   const isPending = isMutating || pendingVariantIds.has(selectedVariant.id);
   const isSoldOut = selectedVariant.inStock === false;
   const isAvailable = selectedVariant.status === "ACTIVE" && !isSoldOut;
+  // The server renders this button before the cart provider can handle a click.
+  const isAddDisabled = status === "UNINITIALIZED" || !isAvailable || isPending;
   const stockUnits = selectedVariant.availableUnits;
   const maxQuantity =
     stockUnits === undefined
@@ -314,7 +316,7 @@ export function ProductCommercePanel({
                 tone="dark"
                 className={styles.primaryAction}
                 onClick={() => void handleAddToCart()}
-                disabled={!isAvailable || isPending}
+                disabled={isAddDisabled}
                 data-testid="pdp-add-to-cart-button"
               >
                 <span data-clarity-unmask="true">{addLabel}</span>
@@ -423,7 +425,7 @@ export function ProductCommercePanel({
           thumbnailKey={thumbnailKey}
           priceCents={selectedVariant.priceCents}
           label={addLabel}
-          disabled={!isAvailable || isPending}
+          disabled={isAddDisabled}
           onAdd={(button) => void handleAddToCart(button)}
         />
       )}
