@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useActionState, useEffect, useRef } from "react";
+import React, { startTransition, useActionState, useRef } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { DomeButton } from "@/components/ui";
@@ -18,13 +18,18 @@ import styles from "./inquiry-forms.module.css";
 
 const INITIAL_STATE: InquiryFormState = { status: "idle" };
 
-/** Stamps the moment the form became interactive; set after mount so SSR and client agree. */
-function useStartedAtRef() {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.value = String(Date.now());
-  }, []);
-  return ref;
+function useInquiryForm(action: typeof submitContactInquiryAction) {
+  const [state, dispatch, isPending] = useActionState(action, INITIAL_STATE);
+  const requestKey = useRef("");
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isPending) return;
+    requestKey.current ||= crypto.randomUUID();
+    const data = new FormData(event.currentTarget);
+    data.set("requestKey", requestKey.current);
+    startTransition(() => dispatch(data));
+  }
+  return { state, onSubmit, isPending };
 }
 
 function SuccessPanel({ title, text }: { title: string; text: string }) {
@@ -68,40 +73,39 @@ function fieldError(state: InquiryFormState, name: string): string | undefined {
   return state.status === "error" ? state.fieldErrors?.[name] : undefined;
 }
 
-function TrapAndTimer() {
-  const startedAtRef = useStartedAtRef();
-  return (
-    <>
-      <InquiryBotGuards />
-      <input ref={startedAtRef} type="hidden" name="startedAt" defaultValue="" />
-    </>
-  );
-}
-
 /**
  * `full` for the contact page; `compact` for side columns: name, email and message only, labels
  * carried by the placeholders, and the topic fixed to a general inquiry.
  */
-export function ContactForm({ variant = "full" }: { variant?: "full" | "compact" }) {
-  const [state, formAction, isPending] = useActionState(submitContactInquiryAction, INITIAL_STATE);
+export function ContactForm({
+  variant = "full",
+  source = "contacto",
+}: {
+  variant?: "full" | "compact";
+  source?: "contacto" | "tienda-oficial" | "preguntas-frecuentes";
+}) {
+  const { state, onSubmit, isPending } = useInquiryForm(submitContactInquiryAction);
   const isCompact = variant === "compact";
 
   if (state.status === "success") {
     return (
       <SuccessPanel
-        title="¡Mensaje enviado!"
-        text="Gracias por escribirnos. Te responderemos al correo que nos dejaste."
+        title="¡Consulta recibida!"
+        text={`Tu número de consulta es ${state.reference}. Nuestro equipo revisará tu mensaje.`}
       />
     );
   }
 
   return (
     <form
-      action={formAction}
+      method="post"
+      onSubmit={onSubmit}
+      data-clarity-mask="true"
       className={isCompact ? `${styles.form} ${styles.compact}` : styles.form}
       noValidate
     >
-      <TrapAndTimer />
+      <input type="hidden" name="source" value={source} />
+      <InquiryBotGuards />
       {isCompact ? (
         <>
           <input type="hidden" name="topic" value={CONTACT_TOPICS[CONTACT_TOPICS.length - 1]} />
@@ -187,23 +191,25 @@ export function ContactForm({ variant = "full" }: { variant?: "full" | "compact"
 }
 
 export function DistributorForm() {
-  const [state, formAction, isPending] = useActionState(
-    submitDistributorInquiryAction,
-    INITIAL_STATE
-  );
-
+  const { state, onSubmit, isPending } = useInquiryForm(submitDistributorInquiryAction);
   if (state.status === "success") {
     return (
       <SuccessPanel
         title="¡Solicitud recibida!"
-        text="Revisaremos los datos de tu negocio y te contactaremos para conversar sobre la distribución."
+        text={`Tu número de consulta es ${state.reference}. Revisaremos los datos de tu negocio.`}
       />
     );
   }
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
-      <TrapAndTimer />
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      data-clarity-mask="true"
+      className={styles.form}
+      noValidate
+    >
+      <InquiryBotGuards />
       <div className={styles.row}>
         <InquiryInput
           label="Empresa o razón social"

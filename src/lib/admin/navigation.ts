@@ -27,6 +27,16 @@ export const CANONICAL_ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Resumen de la tienda",
   },
   {
+    id: "support-inbox",
+    badge: "unreadSupport",
+    label: "Bandeja de entrada",
+    href: "/admin/consultas",
+    group: "operations",
+    iconName: "MessageSquareText",
+    requiredPermission: "support:manage",
+    description: "Atención al cliente",
+  },
+  {
     id: "orders",
     label: "Pedidos",
     href: "/admin/orders",

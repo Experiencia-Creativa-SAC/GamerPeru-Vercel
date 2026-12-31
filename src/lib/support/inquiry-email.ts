@@ -1,9 +1,6 @@
 import "server-only";
-
-export interface InquiryEmailField {
-  label: string;
-  value: string;
-}
+import { APP_CONFIG } from "@/config/app";
+import { COMPANY } from "@/config/company";
 
 function escapeHtml(value: string): string {
   return value
@@ -14,29 +11,22 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Plain-text and HTML bodies for an inquiry forwarded to the team inbox. Every value is escaped. */
-export function buildInquiryEmail(
-  title: string,
-  fields: InquiryEmailField[]
-): { html: string; text: string } {
-  const filled = fields.filter((field) => field.value.trim() !== "");
-
-  const text = [title, "", ...filled.map((field) => `${field.label}: ${field.value}`)].join("\n");
-
-  const rows = filled
-    .map(
-      (field) =>
-        `<tr><td style="padding:6px 12px 6px 0;color:#71717a;vertical-align:top;white-space:nowrap">${escapeHtml(
-          field.label
-        )}</td><td style="padding:6px 0;color:#09090b;white-space:pre-wrap">${escapeHtml(
-          field.value
-        )}</td></tr>`
-    )
-    .join("");
-
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px"><h2 style="margin:0 0 12px;font-size:18px">${escapeHtml(
-    title
-  )}</h2><table style="border-collapse:collapse">${rows}</table></div>`;
-
-  return { html, text };
+export function buildInquiryEmail(reference: string, kind: "ack" | "reply", message: string) {
+  const title = kind === "reply" ? "Respuesta a tu consulta" : "Recibimos tu consulta";
+  const subject = `${title} · ${reference} · GamerPerú`;
+  const site = `https://${APP_CONFIG.canonicalHost}`;
+  const identity = `${COMPANY.legalName} · RUC ${COMPANY.ruc}`;
+  const signature = "Equipo de atención de GamerPerú";
+  const text = [title, `Referencia: ${reference}`, message, signature, identity, site].join("\n\n");
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#fff;color:#18181b;font:16px/1.5 Arial,Helvetica,sans-serif">
+<div style="max-width:560px;margin:0 auto;padding:24px;border-top:4px solid #be123c">
+<img src="${site}/icons/pwa-192.png" width="44" height="44" alt="GamerPerú">
+<h1 style="margin:20px 0 4px;font-size:22px">${title}</h1>
+<p style="margin:0 0 20px;color:#52525b">Referencia: ${escapeHtml(reference)}</p>
+<p style="overflow-wrap:anywhere">${escapeHtml(message).replace(/\r\n?|\n/g, "<br>")}</p>
+<p style="margin:24px 0 4px"><strong>${signature}</strong></p>
+<p style="margin:0;font-size:14px;color:#52525b">${escapeHtml(identity)}<br>
+<a href="${site}" style="color:#be123c">${APP_CONFIG.canonicalHost}</a></p></div></body></html>`;
+  return { subject, html, text };
 }

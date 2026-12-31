@@ -23,6 +23,7 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       CANONICAL_ADMIN_NAV_ITEMS.map((item) => [item.id, item.href, item.requiredPermission ?? null])
     ).toEqual([
       ["overview", "/admin", null],
+      ["support-inbox", "/admin/consultas", "support:manage"],
       ["orders", "/admin/orders", "orders:manage"],
       ["payment-verification", "/admin/pagos", "orders:verify"],
       ["delivery-settings", "/admin/entregas", "staff:manage"],
@@ -125,7 +126,10 @@ describe("Admin navigation sections", () => {
 
   it("groups destinations into four sections in display order", () => {
     expect(shape()).toEqual([
-      ["Operaciones", ["Inicio", "Pedidos", "Pagos", "Entregas", "Inventario"]],
+      [
+        "Operaciones",
+        ["Inicio", "Bandeja de entrada", "Pedidos", "Pagos", "Entregas", "Inventario"],
+      ],
       [
         "Catálogo",
         ["Productos", "Multimedia", "Importar con IA", "Reseñas", "Categorías y marcas"],

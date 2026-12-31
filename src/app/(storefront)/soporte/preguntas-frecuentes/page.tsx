@@ -48,7 +48,7 @@ export default function PreguntasFrecuentesPage() {
             title="¿No encontraste tu respuesta?"
             text="Escríbenos y te respondemos al correo que nos dejes."
           >
-            <ContactForm variant="compact" />
+            <ContactForm source="preguntas-frecuentes" variant="compact" />
           </SupportAsideCard>
         </Reveal>
       }

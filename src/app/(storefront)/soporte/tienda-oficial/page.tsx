@@ -42,7 +42,7 @@ export default function TiendaOficialPage() {
             title="¿Te ofrecieron un producto por otro medio?"
             text="Consúltanos antes de pagar y te confirmamos si es un canal nuestro."
           >
-            <ContactForm variant="compact" />
+            <ContactForm source="tienda-oficial" variant="compact" />
           </SupportAsideCard>
         </Reveal>
       }
