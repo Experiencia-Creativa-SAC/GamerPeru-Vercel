@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/support/resend/route";
-vi.mock("@/db", () => ({ db: { execute: vi.fn() } }));
+vi.mock("@/lib/support/database", () => ({ supportDb: { execute: vi.fn() } }));
 
 describe("webhook de soporte con el formato firmado de Resend", () => {
   const key = randomBytes(32);

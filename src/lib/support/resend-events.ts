@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 
 const mailEvent = z.object({
   type: z.enum([

@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { digest, seal, searchKey } from "./private-data";
 import type { ContactInquiry, DistributorInquiry } from "./inquiry-schema";
 

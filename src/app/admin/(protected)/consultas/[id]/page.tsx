@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { requirePermission } from "@/lib/auth/rbac";
 import { addNote, manageInquiry, retryJob } from "@/lib/support/admin";
 import { supportStaff } from "@/lib/support/staff";

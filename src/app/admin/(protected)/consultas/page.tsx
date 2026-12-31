@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { requirePermission } from "@/lib/auth/rbac";
 import { searchInbox, notificationSettings, testTelegram } from "@/lib/support/admin";
 import { supportStaff } from "@/lib/support/staff";

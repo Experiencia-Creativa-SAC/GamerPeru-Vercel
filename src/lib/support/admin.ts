@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { requirePermission } from "@/lib/auth/rbac";
 import { seal, open, searchKey } from "./private-data";
 import { sources, states, priorities } from "./options";
@@ -70,7 +70,7 @@ export async function manageInquiry(id: string, form: FormData) {
       assignee &&
       !(
         await tx.execute(
-          sql`select 1 from user_roles u join role_permissions rp on rp.role_id=u.role_id join permissions p on p.id=rp.permission_id where u.auth_user_id=${assignee} and p.name='support:manage'`
+          sql`select 1 from support_desk.assignable_staff where id=${assignee}`
         )
       ).length
     )

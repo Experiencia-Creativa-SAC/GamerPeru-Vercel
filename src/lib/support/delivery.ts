@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { ResendProvider } from "@/lib/email/resend-provider";
 import { open } from "./private-data";
 import { buildInquiryEmail } from "./inquiry-email";

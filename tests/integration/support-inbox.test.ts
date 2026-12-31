@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { recordMailEvent } from "@/lib/support/resend-events";
 import { mailStatus } from "@/lib/support/mail-status";
@@ -38,14 +41,67 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
       if (process.env.CI !== "true" || existing?.n !== 0)
         throw new Error("Requiere PostgreSQL efímero de CI");
     }
+    const owner = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
+    try {
+      await owner.unsafe(readFileSync("scripts/support/runtime-grants.sql", "utf8")).simple();
+      const pwd = randomBytes(32).toString("hex");
+      await owner.unsafe("ALTER ROLE gp_support_runtime LOGIN PASSWORD '" + pwd + "'");
+      const url = new URL(process.env.DATABASE_URL!);
+      url.username = "gp_support_runtime";
+      url.password = pwd;
+      vi.stubEnv("SUPPORT_DATABASE_URL", url.href);
+    } finally {
+      await owner.end();
+    }
     vi.stubEnv("SUPPORT_DATA_KEY_V1", Buffer.alloc(32, 17).toString("base64"));
     await db.execute(
       sql`update support_desk.preferences set telegram=true,sources=array['contacto'],acknowledgement=true`
     );
   });
-  afterAll(() => {
+  afterAll(async () => {
+    if (isolated) await db.execute(sql`ALTER ROLE gp_support_runtime NOLOGIN PASSWORD NULL`);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+  it("aplica privilegios y RLS al usuario autenticado de soporte", async () => {
+    const { supportDb } = await import("@/lib/support/database");
+    const [permission] = await supportDb.execute(sql`select current_user as identity,
+       row_security_active('support_desk.limits') as rls,
+       has_column_privilege(current_user,'support_desk.inquiries','sender','UPDATE') as rewrite,
+       has_column_privilege(current_user,'support_desk.entries','body','UPDATE') as edit,
+       has_table_privilege(current_user,'support_desk.inquiries','DELETE') as remove,
+       has_table_privilege(current_user,'support_desk.entries','TRUNCATE') as truncate,
+       has_table_privilege(current_user,'public.customer_profiles','SELECT') as customers`);
+    expect(permission).toEqual({
+      identity: "gp_support_runtime",
+      rls: true,
+      rewrite: false,
+      edit: false,
+      remove: false,
+      truncate: false,
+      customers: false,
+    });
+    await supportDb.execute(sql`select id,label from support_desk.assignable_staff limit 1`);
+    await expect(
+      supportDb.execute(sql`delete from support_desk.inquiries where false`)
+    ).rejects.toThrow();
+    await expect(
+      supportDb.execute(sql`update support_desk.entries set body=body where false`)
+    ).rejects.toThrow();
+    const live = crypto.randomUUID(),
+      expired = crypto.randomUUID();
+    await expect(
+      supportDb.transaction(async (tx) => {
+        await tx.execute(
+          sql`insert into support_desk.limits values (${live},1,now()+interval '1 hour'),(${expired},1,now()-interval '1 hour')`
+        );
+        const removed = await tx.execute(
+          sql`delete from support_desk.limits where bucket in (${live},${expired}) returning bucket`
+        );
+        expect(Array.from(removed)).toEqual([{ bucket: expired }]);
+        throw new Error("QA_ROLLBACK");
+      })
+    ).rejects.toThrow("QA_ROLLBACK");
   });
   it("registra una sola vez bajo concurrencia y despacha únicamente datos permitidos", async () => {
     const key = crypto.randomUUID(),

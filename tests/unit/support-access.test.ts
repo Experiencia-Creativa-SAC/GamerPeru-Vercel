@@ -17,7 +17,7 @@ const { guard, execute, transaction } = vi.hoisted(() => ({
   transaction: vi.fn(),
 }));
 vi.mock("@/lib/auth/rbac", () => ({ requirePermission: guard }));
-vi.mock("@/db", () => ({ db: { execute, transaction } }));
+vi.mock("@/lib/support/database", () => ({ supportDb: { execute, transaction } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 describe("permisos del centro de atención", () => {
   beforeEach(() => {
