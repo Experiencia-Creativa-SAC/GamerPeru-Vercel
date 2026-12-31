@@ -466,7 +466,8 @@ describe("Product Detail Components & Rules (GP-014 DB3B)", () => {
       expect(html).toContain("-9%");
       expect(html).toContain("SKU: WLM-BX-BLK");
       expect(html).toContain("Peso: 39 g");
-      expect(html).toContain("Pago seguro en soles");
+      expect(html).toMatch(/Paga en soles con.*Yape.*Plin.*transferencia/);
+      expect(html).toContain("las opciones según la entrega");
     });
 
     it("omits compare-at price when compareAtPriceCents is null or <= priceCents", () => {
