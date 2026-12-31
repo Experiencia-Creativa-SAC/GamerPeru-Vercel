@@ -64,7 +64,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "envios",
         question: "¿Hacen envíos?",
         answer: [
-          "Sí. Las opciones de entrega y su costo se muestran al finalizar la compra según tu dirección. Para un caso particular, escríbenos antes de comprar y te confirmamos las opciones.",
+          "Sí. Para provincias, los S/5 vigentes cubren solo el traslado hasta la agencia. El flete provincial se cotiza por separado. Si eliges Delivery Express, pagas el transporte directamente al motorizado. El envío urgente con Dinsides es una modalidad distinta de Express. Si tienes dudas sobre la cobertura o el costo para tu dirección, escríbenos antes de comprar.",
         ],
         link: { href: SHIPPING_PATH, label: "Política de envíos" },
       },
