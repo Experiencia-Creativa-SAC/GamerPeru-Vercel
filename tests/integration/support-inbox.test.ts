@@ -93,9 +93,10 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
   });
   it("gestiona permisos, filtros, notas privadas y una respuesta explícita sin duplicar", async () => {
     const idKey = crypto.randomUUID();
-    const [reference, other] = await Promise.all(
-      [idKey, crypto.randomUUID()].map((key) => receive("contacto", key, data, crypto.randomUUID()))
-    );
+    const [reference, other] = await Promise.all([
+      receive("contacto", idKey, data, crypto.randomUUID()),
+      receive("contacto", crypto.randomUUID(), data, crypto.randomUUID()),
+    ]);
     expect(reference).not.toBe(other);
     const [record] = await db.execute<{ id: string }>(
       sql`select id from support_desk.inquiries where request_key=${idKey}`
