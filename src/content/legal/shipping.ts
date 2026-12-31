@@ -24,7 +24,7 @@ export const SHIPPING_POLICY: LegalDocument = {
       heading: "2. Delivery urgente",
       paragraphs: [
         "Gamer Perú coordina el envío urgente con Dinsides según la dirección, la disponibilidad y el horario acordado. El checkout aplica a la tarifa del destino el recargo vigente por urgencia. Confirma el horario antes de pagar.",
-        "Para los envíos programados y urgentes, el checkout indica los medios de pago disponibles. Si eliges contraentrega, pagas por adelantado el costo completo del delivery a Gamer Perú. Cuando verificamos ese pago, confirmamos el pedido. Al recibirlo, pagas a Dinsides únicamente el importe de los productos.",
+        "El checkout muestra el pago por adelantado con Yape, Plin o transferencia. Para delivery programado y urgente con tarifa calculada, también puedes elegir contraentrega y pagar por adelantado el costo completo del delivery a Gamer Perú. Al verificar el adelanto completo, confirmamos el pedido y asignamos los productos si siguen disponibles. Al recibirlos, pagas a Dinsides únicamente el importe de los productos.",
       ],
     },
     {
@@ -47,7 +47,7 @@ export const SHIPPING_POLICY: LegalDocument = {
       id: "recojo-presencial",
       heading: "5. Recojo presencial",
       paragraphs: [
-        "El recojo presencial es gratuito y lo coordina directamente Gamer Perú. Confirma el punto y el horario con nosotros antes de acudir. Si eliges pagar al recoger, abonas el importe de los productos en el punto acordado.",
+        "El recojo presencial es gratuito y lo coordina directamente Gamer Perú. Confirma la disponibilidad, el punto y el horario con nosotros antes de acudir. Si eliges pagar al recoger, abonas el importe de los productos en el punto acordado.",
       ],
     },
     {

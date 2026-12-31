@@ -28,23 +28,23 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "como-comprar",
         question: "¿Cómo hago un pedido?",
         answer: [
-          "Elige tu producto y su variante, añádelo al carrito y finaliza la compra con tus datos y tu dirección de entrega. Al terminar verás las instrucciones de pago.",
+          "Elige el producto y la variante, añádelos al carrito y registra tu solicitud en el checkout. Usa el WhatsApp oficial para coordinar la entrega y el pago. En la página de tu pedido puedes consultar el estado y, si corresponde, las instrucciones de pago y el envío del comprobante.",
         ],
       },
       {
         id: "metodos-de-pago",
         question: "¿Qué métodos de pago aceptan?",
         answer: [
-          "Aceptamos Yape y Plin. Todos los precios de la tienda están en soles (S/).",
-          "Al finalizar tu compra podrás subir la captura de tu comprobante desde la misma página.",
+          "Puedes pagar en soles por adelantado con Yape, Plin o transferencia bancaria. El checkout muestra las opciones según la entrega. Para recojo presencial también puedes elegir pagar al recoger, previa coordinación.",
+          "Para delivery programado o urgente con tarifa calculada puedes elegir contraentrega. Pagas a Gamer Perú el costo completo del delivery por adelantado y a Dinsides solo el importe de los productos al recibirlos.",
         ],
       },
       {
         id: "confirmacion-del-pago",
         question: "¿Cuándo queda confirmado mi pago?",
         answer: [
-          "Nuestro equipo revisa cada comprobante manualmente. Subir la captura no confirma el pago por sí solo: tu pedido avanza cuando verificamos que el monto llegó a nuestra cuenta.",
-          "Si dejaste tu correo, te avisamos cuando el pago queda aprobado.",
+          "Nuestro equipo verifica que el pago completo acordado haya llegado. En contraentrega, verificamos el adelanto completo del delivery. Si hay stock, al verificar el importe confirmamos el pedido y asignamos los productos.",
+          "Agregar productos al carrito, enviar una solicitud por WhatsApp o subir un comprobante no confirma el pago ni reserva los productos.",
         ],
       },
       {
@@ -72,7 +72,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "cuando-se-envia",
         question: "¿Cuándo se envía mi pedido?",
         answer: [
-          "Preparamos el pedido una vez que verificamos tu pago. A partir de ahí, su estado se actualiza en la página del pedido.",
+          "Para despachar, primero verificamos el pago completo que corresponda o el adelanto del delivery si elegiste contraentrega. Consulta el estado en la página de tu pedido. Si elegiste pagar al recoger, confirma la disponibilidad, el lugar y el horario antes de acudir.",
         ],
       },
       {

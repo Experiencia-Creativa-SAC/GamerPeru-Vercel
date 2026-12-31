@@ -8,7 +8,7 @@ import { FAQ_GROUPS } from "@/content/support/faq";
 export const metadata: Metadata = {
   title: "Preguntas frecuentes | Gamer Perú",
   description:
-    "Compras con Yape y Plin, envíos y seguimiento, cambios y devoluciones, y soporte en Gamer Perú.",
+    "Métodos de pago, verificación y reservas, envíos y seguimiento, cambios y devoluciones en Gamer Perú.",
   alternates: { canonical: "/soporte/preguntas-frecuentes" },
 };
 
