@@ -55,7 +55,7 @@ export const SHIPPING_POLICY: LegalDocument = {
       heading: "6. Seguimiento e incidencias de entrega",
       paragraphs: [
         "Consulta el estado en la página de tu pedido. Si compraste con una cuenta, puedes encontrarlo en Mis pedidos. Si coordinaste por WhatsApp o necesitas el código de seguimiento de la agencia, escríbenos con el número de pedido o la referencia de la compra.",
-        "Si el pedido se retrasa, figura como entregado y no lo recibiste, o llega dañado o incompleto, comunícate con nosotros a través del WhatsApp oficial o del formulario de Contacto. Indica el número de pedido y describe lo ocurrido. Puedes adjuntar fotos si ayudan a revisar el caso. Gamer Perú revisará la incidencia contigo y, cuando corresponda, coordinará con el operador logístico.",
+        "Si el pedido se retrasa, figura como entregado y no lo recibiste, o llega dañado o incompleto, comunícate con nosotros a través del WhatsApp oficial o del formulario de Contacto. Indica el número de pedido y describe lo ocurrido. Si tienes fotos que ayuden a revisar el caso, puedes compartirlas por WhatsApp. Gamer Perú revisará la incidencia contigo y, cuando corresponda, coordinará con el operador logístico.",
       ],
       links: [
         { label: "Canales oficiales de atención", href: "/soporte/contacto" },
