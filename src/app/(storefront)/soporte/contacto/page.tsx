@@ -40,9 +40,7 @@ export default function ContactoPage() {
         </Reveal>
       }
     >
-      <Reveal delay={0.1}>
-        <ContactDetails />
-      </Reveal>
+      <ContactDetails revealDelay={0.1} />
       {PURCHASE_FAQ && (
         <Reveal>
           <FaqAccordion group={PURCHASE_FAQ} />

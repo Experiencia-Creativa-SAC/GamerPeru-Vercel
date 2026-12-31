@@ -79,11 +79,7 @@ export default function SoportePage() {
         description:
           "Todo lo que necesitas antes y después de tu compra: respuestas rápidas, atención directa del equipo, garantía y software de tus periféricos.",
       }}
-      aside={
-        <Reveal delay={0.15}>
-          <ContactDetails />
-        </Reveal>
-      }
+      aside={<ContactDetails revealDelay={0.15} />}
     >
       <section aria-labelledby="ayuda">
         <Reveal>
