@@ -47,8 +47,18 @@ function FaqRow({ item }: { item: FaqItem }) {
             transition={OPEN_TRANSITION}
           >
             <div className={styles.answer}>
-              {item.answer.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
+              {item.answer.map((paragraph, index) => (
+                <p key={paragraph}>
+                  {paragraph}
+                  {item.link && index === item.answer.length - 1 && (
+                    <>
+                      {" "}
+                      <a href={item.link.href} style={{ textDecoration: "underline" }}>
+                        {item.link.label}
+                      </a>
+                    </>
+                  )}
+                </p>
               ))}
             </div>
           </m.div>

@@ -1,4 +1,5 @@
 import { Bike, CalendarDays, MapPin, Package } from "lucide-react";
+import { SHIPPING_PATH } from "@/content/legal/shipping";
 import type {
   DeliveryPresentationOption,
   PublicDeliveryMode,
@@ -31,7 +32,12 @@ export function PdpDeliveryOptions({
           <span>{options.find((option) => option.mode === selected)?.name}</span>
         </summary>
         <fieldset className={styles.choices}>
-          <legend>Modalidad para tu compra por WhatsApp</legend>
+          <legend>
+            Modalidad para tu compra por WhatsApp ·{" "}
+            <a href={SHIPPING_PATH} style={{ textDecoration: "underline" }}>
+              Política de envíos
+            </a>
+          </legend>
           {options.map(
             ({
               mode,

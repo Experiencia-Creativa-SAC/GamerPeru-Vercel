@@ -5,6 +5,7 @@ import { APP_CONFIG } from "@/config/app";
 import { COOKIE_POLICY } from "@/content/legal/cookies";
 import { PRIVACY_POLICY } from "@/content/legal/privacy";
 import { RETURNS_PATH } from "@/content/legal/returns";
+import { SHIPPING_PATH } from "@/content/legal/shipping";
 import { TERMS_OF_SERVICE } from "@/content/legal/terms";
 import { BUYING_GUIDES } from "@/content/guides";
 import { SOFTWARE_KIND_PAGES } from "@/content/software/kinds";
@@ -36,6 +37,7 @@ export function staticSitemapPaths(): string[] {
     ...BUYING_GUIDES.map((guide) => buyingGuidePath(guide.slug)),
     ...[PRIVACY_POLICY, TERMS_OF_SERVICE, COOKIE_POLICY].map((doc) => `/legal/${doc.slug}`),
     RETURNS_PATH,
+    SHIPPING_PATH,
   ];
 }
 

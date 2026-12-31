@@ -33,6 +33,16 @@ beforeEach(() => {
 });
 
 describe("sitemap comercial y editorial", () => {
+  it("incluye una sola URL canónica para la política de envíos", async () => {
+    mocks.readBlog.mockResolvedValueOnce([]);
+
+    const sitemap = await buildSitemap();
+
+    expect(sitemap.filter(({ url }) => url.endsWith("/legal/envios"))).toEqual([
+      { url: "https://gamerperu.com/legal/envios" },
+    ]);
+  });
+
   it("conserva todas las entradas comerciales si falla el lector editorial", async () => {
     mocks.readBlog.mockRejectedValueOnce(new Error("PostgreSQL no pudo leer el blog"));
 
