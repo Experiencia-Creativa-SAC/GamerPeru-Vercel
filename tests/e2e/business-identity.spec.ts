@@ -9,9 +9,15 @@ test.use({ javaScriptEnabled: false });
 for (const width of [390, 1440]) {
   test(`business identity and contact are present in the initial HTML at ${width}px`, async ({
     page,
+    baseURL,
   }) => {
+    if (!baseURL) throw new Error("A local storefront URL is required");
+    const origin = new URL(baseURL).origin;
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+    );
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
 
     const footer = page.getByRole("contentinfo", { name: "Pie de página" });
     await expect(footer.getByText("Experiencia Creativa S.A.C. · RUC 20602218725")).toBeVisible();
@@ -46,7 +52,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("main").locator("form")).toHaveCount(1);
 
     for (const route of [contactPath, "/soporte", "/soporte/tienda-oficial"]) {
-      if (route !== contactPath) await page.goto(route);
+      if (route !== contactPath) await page.goto(route, { waitUntil: "domcontentloaded" });
       const main = page.getByRole("main");
       await expect(main.getByText(identity, { exact: true })).toHaveCount(1);
       await expect(main.getByText("WhatsApp comercial", { exact: true })).toHaveCount(1);
@@ -65,7 +71,7 @@ for (const width of [390, 1440]) {
     }
 
     for (const route of ["/legal/terminos", "/legal/privacidad"]) {
-      await page.goto(route);
+      await page.goto(route, { waitUntil: "domcontentloaded" });
       await expect(
         page
           .getByRole("main")
