@@ -56,6 +56,10 @@
       "binding": "HYPERDRIVE",
       "id": "fb6ec363710d49b89227d30f346f1ef6",
     },
+    {
+      "binding": "SUPPORT_HYPERDRIVE",
+      "id": "ab62efdd9fd14847a320564e35a23c02",
+    },
   ],
   "observability": {
     "enabled": true,

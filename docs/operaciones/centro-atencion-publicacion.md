@@ -24,7 +24,7 @@ Asignación funcional por **permisos efectivos**, no por el nombre de un rol que
 | Gobierno de retención, exportación de derechos, purga y claves      | Sin acción ordinaria en el panel; custodio designado | No            | No            | No           | No                        |
 | Registrar desde formulario público                                  | Sí                                                   | Sí            | Sí            | Sí           | Sí, sin lectura posterior |
 
-El rol SQL de servicio requiere USAGE de esquema y secuencia, INSERT y SELECT según la tabla, UPDATE de campos de gestión y DELETE limitado a buckets vencidos. Las notas, originales y eventos son de inserción. Ejecutar como propietario `scripts/support/runtime-grants.sql` con el nombre verificado y, **como el usuario real del binding**, `scripts/support/check-runtime.sql`. Comprobar que no es propietario/superusuario ni tiene BYPASSRLS, que puede registrar y atender y que no puede editar el remitente ni eliminar expedientes. Verificar que las revocaciones de schema impiden acceso a roles cliente. Un rol superusuario en una prueba no prueba permisos de producción.
+El rol SQL de servicio requiere USAGE de esquema y secuencia, INSERT y SELECT según la tabla, UPDATE de campos de gestión y DELETE limitado a buckets vencidos. Las notas, originales y eventos son de inserción. Ejecutar como propietario `scripts/support/runtime-grants.sql` para preparar `gp_support_runtime` sin inicio de sesión y, **como el usuario real del binding**, `scripts/support/check-runtime.sql`. Comprobar que no es propietario/superusuario ni tiene BYPASSRLS, que puede registrar y atender y que no puede editar el remitente ni eliminar expedientes. Verificar que las revocaciones de schema impiden acceso a roles cliente. Un rol superusuario en una prueba no prueba permisos de producción.
 
 ## Historial de migraciones
 
@@ -56,7 +56,7 @@ Antes de autorizar ambos módulos en el mismo lanzamiento, volver a ensayar con 
 | SUPPORT_RESEND_WEBHOOK_SECRET                                             | Secreto exclusivo de validación del endpoint y del entorno; mantener en ambas versiones que reciben callbacks |
 | TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID                                     | Secreto del bot y destinatario privado; acceso exclusivo al servidor                                          |
 | Clave de archivo de respaldo                                              | Separada de V1 y del dump, custodiada fuera del Worker                                                        |
-| Credenciales existentes de PostgreSQL/Hyperdrive, Supabase Auth e Inngest | Reutilizar bindings/identidad de servidor y firma de ejecución; separar desarrollo y producción               |
+| Credenciales existentes de PostgreSQL/Hyperdrive, Supabase Auth e Inngest | Separar SUPPORT_HYPERDRIVE del binding comercial y las credenciales de cada entorno                           |
 | SUPPORT_EMAIL_ENABLED / TELEGRAM_NOTIFICATIONS_ENABLED                    | Interruptores independientes, no secretos. Además existen preferencias de acuse, orígenes y aviso Telegram    |
 | SUPPORT_RESEND_STATUS_POLL                                                | Opcional, apagado por defecto; no ampliar una clave de envío para activar el sondeo                           |
 
@@ -72,3 +72,21 @@ Antes de autorizar ambos módulos en el mismo lanzamiento, volver a ensayar con 
 ## Respuestas entrantes
 
 El Reply-To de los correos de soporte es contacto@xpcreativa.com. La bandeja conserva hoy las salidas. La atención manual en el buzón existente evita una nueva suscripción. Una integración futura por reenvío selectivo a Resend consumiría cuota de recepción y ejecución de webhooks; añade un encargado/copia y exige validar firma, deduplicar, verificar remitente y relacionar Message-ID, In-Reply-To y References. La referencia en el asunto solo orienta y no autoriza acceso. La API del buzón actual evita reenviar a otro proveedor, pero exige OAuth con alcance mínimo, renovación de suscripciones, reanudación desde cursor y atención a cuotas. Ambas requieren desarrollo, gestión de adjuntos/retención, acceso auditado y una cola de revisión para respuestas ambiguas. Comparar el volumen y contrato reales antes de presupuestar; no se ha contratado ni activado recepción. [Recepción de Resend](https://resend.com/docs/dashboard/receiving/introduction) · [Precios](https://resend.com/pricing)
+
+## Aislamiento del centro de atención
+
+El Worker requiere `SUPPORT_HYPERDRIVE`. En Node local, usar exclusivamente `SUPPORT_DATABASE_URL`. Cada transacción verifica el usuario de sesión y sus atributos antes de operar. El rol no recibe membresías ni acceso directo a los perfiles. La vista de asignación solo devuelve responsables elegibles.
+
+La tienda utiliza `gamerperu-db` con 10 conexiones configuradas. `gamerperu-support-db` utiliza 5, con caché de consultas desactivada y el rol `gp_support_runtime` a través del pool de sesión de Supabase (puerto 5432). El total configurado es 15. El rol PostgreSQL que inicia sesión tiene `CONNECTION LIMIT 5`. El código comprueba ese límite y la identidad en cada transacción. Hyperdrive puede exceder temporalmente su límite configurado. [Documentación de Cloudflare](https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/).
+
+Para volver a 10+0 antes de la publicación, conservar el Worker estable, cerrar la prueba remota y ejecutar `ALTER ROLE gp_support_runtime NOLOGIN PASSWORD NULL` como administrador. Comprobar por ID que la configuración de soporte carece de versiones o consumidores activos que la necesiten. Retirar únicamente esa configuración y su binding del borrador. Cerrar las sesiones restantes identificadas como `gp_support_runtime`, verificar su ausencia en `pg_stat_activity` y comprobar que `gamerperu-db` sigue en 10. Conservar los expedientes, las políticas y la clave V1. Una futura reactivación requiere una nueva credencial del rol.
+
+## Recuperación de la clave V1
+
+En Windows con PowerShell 7.4 o superior, preparar una carpeta de destino privada, accesible solo al custodio y SYSTEM. Verificar el SHA-256 del archivo de respaldo frente al registro operativo. Para ensayar, ejecutar en una sesión nueva:
+
+```powershell
+./scripts/support/key-custody.ps1 -Mode Verify -Directory $carpetaDelRespaldo -LocalKeyFile $destinoDPAPI
+```
+
+Introducir la contraseña independiente en el indicador oculto. El ensayo descifra el expediente sintético y compara su huella. Para recuperar la copia operativa en otro equipo Windows, repetir con `-Mode Restore` y una ruta DPAPI nueva dentro de la carpeta privada del custodio. El archivo recuperado queda vinculado al usuario Windows actual. La custodia externa se verifica desde otra ubicación con la copia cifrada y acceso independiente a la contraseña.

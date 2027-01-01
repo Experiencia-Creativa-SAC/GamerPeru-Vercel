@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { supportDb as db } from "@/lib/support/database";
 import { sql } from "drizzle-orm";
 import { adminJson, withAdminAccess } from "@/lib/admin/admin-api";
 import { buildAttentionSnapshot, fetchStoreSnapshot } from "@/lib/admin/dashboard-overview";
@@ -11,13 +11,18 @@ export function GET() {
     const snapshot = await fetchStoreSnapshot(can);
     const attention = buildAttentionSnapshot(snapshot, can, new Date());
     if (can("support:manage")) {
-      const [row] = await db.execute<{ count: number }>(
-        sql`select count(*)::int as count from support_desk.inquiries where read_at is null`
-      );
-      return adminJson({
-        ...attention,
-        badges: { ...attention.badges, unreadSupport: row?.count ?? 0 },
-      });
+      try {
+        const [row] = await db.execute<{ count: number }>(
+          sql`select count(*)::int as count from support_desk.inquiries where read_at is null`
+        );
+        return adminJson({
+          ...attention,
+          badges: { ...attention.badges, unreadSupport: row?.count ?? 0 },
+        });
+      } catch {
+        // The store counters remain available when the isolated support database is offline.
+        return adminJson(attention);
+      }
     }
     return adminJson(attention);
   });
