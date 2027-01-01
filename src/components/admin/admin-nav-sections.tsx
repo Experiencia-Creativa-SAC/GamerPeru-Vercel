@@ -40,7 +40,9 @@ const ICONS: Record<AdminNavItem["iconName"], typeof House> = {
   Cpu,
 };
 
-export type AdminNavBadges = Partial<Record<AdminNavBadgeKey, number>>;
+export type AdminNavBadges = Partial<
+  Record<Exclude<AdminNavBadgeKey, "pendingSupport">, number>
+> & { pendingSupport?: number | null };
 
 /** Longest matching nav href wins, so nested screens keep their parent active. */
 export function resolveActiveNavId(navItems: AdminNavItem[], currentPath: string): string | null {
@@ -79,16 +81,24 @@ export function AdminNavSections({
 
   const renderLink = (item: AdminNavItem) => {
     const isActive = item.id === activeId;
+    const label = item.sidebarLabel ?? item.label;
     const Icon = ICONS[item.iconName];
     const count = item.badge ? (badges[item.badge] ?? 0) : 0;
+    const crossesSupportWorker = (activeId === "support-inbox") !== (item.id === "support-inbox");
+    const NavLink = crossesSupportWorker ? "a" : Link;
     const countLabel = count > 99 ? "99+" : String(count);
     return (
       <li key={item.id} className={styles.navItem}>
-        <Link
+        <NavLink
           href={item.href}
           onClick={onNavigate}
-          title={collapsed ? item.label : item.description}
+          title={collapsed ? label : item.description}
           className={`${styles.navLink} ${isActive ? styles.navLinkActive : ""}`}
+          aria-description={
+            item.badge === "pendingSupport" && badges.pendingSupport === null
+              ? "Recuento de consultas temporalmente no disponible"
+              : undefined
+          }
           aria-current={isActive ? "page" : undefined}
         >
           {/* One shared marker glides between entries: a tween, never a bounce. */}
@@ -103,17 +113,17 @@ export function AdminNavSections({
           <span className={styles.navIconChip} aria-hidden="true">
             <Icon className={styles.navIcon} />
           </span>
-          <span className={collapsed ? styles.visuallyHidden : styles.navLabel}>{item.label}</span>
+          <span className={collapsed ? styles.visuallyHidden : styles.navLabel}>{label}</span>
           {count > 0 && (
             <span
-              className={`${styles.navBadge} ${item.badge === "outOfStock" ? styles.navBadgeWarning : ""}`}
+              className={`${styles.navBadge} ${item.badge === "outOfStock" || item.badge === "pendingSupport" ? styles.navBadgeWarning : ""}`}
               data-collapsed={collapsed || undefined}
             >
               <span aria-hidden="true">{collapsed ? "" : countLabel}</span>
               <span className={styles.visuallyHidden}>{`, ${count} pendientes`}</span>
             </span>
           )}
-        </Link>
+        </NavLink>
       </li>
     );
   };

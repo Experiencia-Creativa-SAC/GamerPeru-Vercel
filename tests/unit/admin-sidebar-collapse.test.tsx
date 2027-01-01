@@ -41,7 +41,7 @@ describe("Admin sidebar collapse", () => {
       screen.getByRole("button", { name: "Expandir menú lateral" }).getAttribute("aria-expanded")
     ).toBe("false");
     for (const item of CANONICAL_ADMIN_NAV_ITEMS) {
-      expect(screen.getByRole("link", { name: item.label })).toBeDefined();
+      expect(screen.getByRole("link", { name: item.sidebarLabel ?? item.label })).toBeDefined();
     }
     expect(
       screen.getByRole("link", { name: "Página de inicio" }).getAttribute("aria-current")
@@ -75,5 +75,33 @@ describe("Admin sidebar collapse", () => {
       />
     );
     expect(screen.getByRole("link", { name: "Pedidos, 3 pendientes" })).toBeDefined();
+  });
+  it("usa el mismo indicador de Inventario y mantiene activo el detalle de Consultas", () => {
+    const { rerender } = render(
+      <AdminSidebar
+        navItems={CANONICAL_ADMIN_NAV_ITEMS}
+        currentPath="/admin/consultas/expediente"
+        collapsed={false}
+        onToggleCollapsed={() => undefined}
+        badges={{ outOfStock: 10, pendingSupport: 100 }}
+      />
+    );
+    const support = screen.getByRole("link", { name: "Consultas, 100 pendientes" });
+    const stock = screen.getByRole("link", { name: "Inventario, 10 pendientes" });
+    expect(support.getAttribute("aria-current")).toBe("page");
+    expect(support.lastElementChild?.className).toBe(stock.lastElementChild?.className);
+    expect(support.lastElementChild?.textContent).toContain("99+");
+    rerender(
+      <AdminSidebar
+        navItems={CANONICAL_ADMIN_NAV_ITEMS}
+        currentPath="/admin"
+        collapsed={false}
+        onToggleCollapsed={() => undefined}
+        badges={{ pendingSupport: null }}
+      />
+    );
+    expect(
+      screen.getByRole("link", { name: "Consultas" }).getAttribute("aria-description")
+    ).toMatch(/no disponible/);
   });
 });
