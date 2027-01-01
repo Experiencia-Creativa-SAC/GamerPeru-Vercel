@@ -1,4 +1,3 @@
-import { supportDispatcher } from "@/lib/inngest/functions/support";
 import { mediaUploadsSweep } from "@/lib/inngest/functions/media-uploads-sweep";
 import { serve } from "inngest/next";
 import { inngest } from "@/lib/inngest/client";
@@ -16,7 +15,6 @@ import { outboxEmailDispatcher } from "@/lib/inngest/functions/outbox-dispatcher
 export const { GET, POST, PUT } = serve({
   client: inngest,
   functions: [
-    supportDispatcher,
     mediaUploadsSweep,
     inventoryReservationExpirationJob,
     aiResearchJob,

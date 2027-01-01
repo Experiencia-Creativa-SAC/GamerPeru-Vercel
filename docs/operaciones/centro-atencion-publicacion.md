@@ -2,6 +2,15 @@
 
 Aplicable al módulo de soporte del PR 47. Los pasos de producción requieren autorización independiente. Los ensayos locales usan fixtures y receptores simulados. Cero envíos reales corresponden a la fase 4.4.3.
 
+## Activación del despachador de soporte
+
+El Worker de la tienda usa `fetch_redirect_error` con la fecha de compatibilidad `2026-09-01`. Telegram mantiene `redirect: "error"`: una redirección HTTP cancela la petición antes de contactar al destino indicado. La opción se aplica al Worker entero. También permite que la ruta de fotos y el sondeo opcional de correo hagan su primera petición con ese modo. Las solicitudes con los modos predeterminado y manual conservan su comportamiento.
+
+1. En una publicación autorizada, verificar que la versión definitiva contiene el flag y el binding `SUPPORT_HYPERDRIVE`. Mantener desactivados ambos transportes mientras se prepara el registro.
+2. Configurar la clave de firma del entorno definitivo de Inngest (`INNGEST_SIGNING_KEY`) y habilitar `SUPPORT_INNGEST_ENABLED=true` en la versión autorizada. Usar la sincronización firmada en banda del SDK. Si se ha deshabilitado expresamente mediante `INNGEST_ALLOW_IN_BAND_SYNC`, resolverlo antes de sincronizar.
+3. Comprobar en Inngest que no haya un despachador de soporte activo de una versión anterior. Sincronizar `https://gamerperu.com/api/inngest/support` como app `gamer-peru-soporte`. Verificar una sola función `support-inbox-delivery` cada dos minutos y concurrencia uno. El registro comercial `gamer-peru` conserva sus seis funciones en `/api/inngest`. La activación de Telegram requiere, por separado, sus secretos, la opción de transporte y las preferencias autorizadas del panel.
+4. Para revertir, pausar el despachador o archivar exclusivamente la app de soporte, comprobar las ejecuciones en curso y desactivar `SUPPORT_INNGEST_ENABLED` y el transporte. Conservar los trabajos y sus identificadores para revisar entregas ambiguas antes de reanudar. Si también se revierte el Worker, utilizar el respaldo compatible aprobado y mantener el registro comercial existente.
+
 ## Correo y separación de eventos
 
 El emisor conserva la clave de idempotencia por trabajo y añade la etiqueta pública `module=support`. El estado `accepted` documenta la aceptación síncrona. La ruta `POST /api/support/resend` verifica los bytes originales con el secreto propio del endpoint, id, timestamp y firma v1 del protocolo Svix. Admite firmas múltiples y una ventana de cinco minutos; requiere relojes sincronizados. El cuerpo tiene límite de 128 KiB y las respuestas son vacías con no-store. La ausencia de secreto deja el receptor inoperativo. [Verificación oficial](https://resend.com/docs/webhooks/verify-webhooks-requests)
