@@ -85,7 +85,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           <small>{row.reference}</small>
           <h1>{row.topic}</h1>
           <p>
-            {sourceLabel(row.source)} Â· {lima(row.created_at)}
+            {sourceLabel(row.source)} · {lima(row.created_at)}
           </p>
         </div>
         <Badge value={row.status} />
@@ -93,7 +93,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       <div className={s.detailGrid}>
         <div className={s.stack}>
           <Card
-            title="ConversaciÃ³n"
+            title="Conversación"
             icon={MessagesSquare}
             aside={entries.length + " " + (entries.length === 1 ? "entrada" : "entradas")}
           >
@@ -102,7 +102,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
                 const original = e.kind === "original";
                 const author = original
                   ? (sender.name ?? "Contacto")
-                  : (staff.find((v) => v.id === e.actor)?.label ?? "Equipo de atenciÃ³n");
+                  : (staff.find((v) => v.id === e.actor)?.label ?? "Equipo de atención");
                 return (
                   <li key={e.id} data-kind={e.kind}>
                     <Avatar name={author} />
@@ -142,7 +142,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
                 aria-label="Nota interna"
                 required
                 maxLength={4000}
-                placeholder="Escribe una nota sobre esta consultaâ€¦"
+                placeholder="Escribe una nota sobre esta consulta…"
               />
               <button className={s.primary}>Guardar nota</button>
             </form>
@@ -156,7 +156,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
               <Reply id={id} token={crypto.randomUUID()} />
             ) : (
               <p className={s.info}>
-                <Info size={16} /> El correo de soporte aÃºn no estÃ¡ habilitado.
+                <Info size={16} /> El correo de soporte aún no está habilitado.
               </p>
             )}
           </Card>
@@ -172,13 +172,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             </div>
             <dl className={s.contact}>
               <dt>
-                <Mail size={15} /> Correo electrÃ³nico
+                <Mail size={15} /> Correo electrónico
               </dt>
               <dd>{sender.email}</dd>
               {sender.phone && (
                 <>
                   <dt>
-                    <Phone size={15} /> TelÃ©fono
+                    <Phone size={15} /> Teléfono
                   </dt>
                   <dd>{sender.phone}</dd>
                 </>
@@ -238,7 +238,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
                   ))}
                 </select>
               </label>
-              <button className={s.primary}>Guardar y marcar como leÃ­da</button>
+              <button className={s.primary}>Guardar y marcar como leída</button>
             </form>
           </Card>
           <Card title="Entregas" icon={Send}>
@@ -280,8 +280,8 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
                   </small>
                   {(Boolean(j.error_code) || Boolean(j.provider_id)) && (
                     <details>
-                      <summary>Detalles tÃ©cnicos</summary>
-                      <small>{[j.error_code, j.provider_id].filter(Boolean).join(" Â· ")}</small>
+                      <summary>Detalles técnicos</summary>
+                      <small>{[j.error_code, j.provider_id].filter(Boolean).join(" · ")}</small>
                     </details>
                   )}
                   {j.can_retry && (

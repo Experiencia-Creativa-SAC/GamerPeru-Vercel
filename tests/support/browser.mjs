@@ -94,7 +94,7 @@ try {
       .locator('[type="submit"]')
       .focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/Tu nÃºmero de consulta es GP-/)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/Tu número de consulta es GP-/)).toBeVisible({ timeout: 20000 });
     assert(!page.url().includes(marker));
   }
   if (mode !== "baseline") {
@@ -108,7 +108,7 @@ try {
         password: "local-test-fixture-password-44",
       }),
     }).then((r) => r.json());
-    assert(session.access_token, "Falta la sesiÃ³n del proveedor de identidad aislado");
+    assert(session.access_token, "Falta la sesión del proveedor de identidad aislado");
     await context.addCookies([
       {
         name: "sb-127-auth-token",
@@ -130,12 +130,12 @@ try {
       await expect(page.getByText("Mensaje aislado " + marker)).toBeVisible();
       await page.screenshot({ path: join(output, mode + "-detalle-" + width + ".png") });
       const note = page.getByLabel("Nota interna");
-      await note.fill("Nota sintÃ©tica " + width);
+      await note.fill("Nota sintética " + width);
       await page.getByRole("button", { name: "Guardar nota" }).click();
-      await expect(page.getByText("Nota sintÃ©tica " + width, { exact: true })).toBeVisible();
+      await expect(page.getByText("Nota sintética " + width, { exact: true })).toBeVisible();
       await page.locator('select[name="priority"]').selectOption("Alta");
       await page.locator('select[name="assignee"]').selectOption({ index: 1 });
-      await page.getByRole("button", { name: "Guardar y marcar como leÃ­da" }).click();
+      await page.getByRole("button", { name: "Guardar y marcar como leída" }).click();
       await expect(page.getByText("Cambio administrativo", { exact: true }).first()).toBeVisible();
     }
   }
