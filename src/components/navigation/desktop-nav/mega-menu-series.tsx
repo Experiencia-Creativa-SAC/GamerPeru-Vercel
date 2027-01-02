@@ -6,6 +6,7 @@ import { m } from "framer-motion";
 import { SweepUnderline } from "@/components/ui/sweep-underline";
 import type { MegaMenuCategory } from "../types";
 import { MegaMenuArrow, MegaMenuArrowLink } from "./mega-menu-arrow-link";
+import { ClosedMenuLinks } from "./closed-menu-links";
 import { MegaMenuImage } from "./mega-menu-image";
 import {
   RISE_FROM_BELOW,
@@ -22,6 +23,7 @@ const PROMO_VARIANTS = staggerVariants(0.12, 0.1);
 export interface MegaMenuSeriesProps {
   category: MegaMenuCategory;
   isOpen: boolean;
+  prepare?: boolean;
   onNavigate: () => void;
 }
 
@@ -29,10 +31,22 @@ export interface MegaMenuSeriesProps {
  * Series lists on the left (with a "Ver más" link to the category underneath) and large promo
  * cards on the right. Used by "Mouses", "Teclados" and "Mousepads".
  */
-export function MegaMenuSeries({ category, isOpen, onNavigate }: MegaMenuSeriesProps) {
+export function MegaMenuSeries({ category, isOpen, prepare, onNavigate }: MegaMenuSeriesProps) {
   const openCount = useOpenCount(isOpen);
   const series = category.series ?? [];
   const promos = category.promos ?? [];
+  if (!isOpen && !prepare && openCount === 0) {
+    return (
+      <ClosedMenuLinks
+        links={[
+          ...series.flatMap((group) => (group.more ? [...group.items, group.more] : group.items)),
+          ...(category.contextualLinks ?? []),
+          { href: category.href, label: "Ver todos los productos" },
+          ...promos.map((promo) => ({ href: promo.href, label: promo.title })),
+        ]}
+      />
+    );
+  }
 
   return (
     <m.div
