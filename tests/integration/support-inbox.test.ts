@@ -6,6 +6,8 @@ import { recordMailEvent } from "@/lib/support/resend-events";
 import { mailStatus } from "@/lib/support/mail-status";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { INQUIRY_NOTICE_VERSION } from "@/lib/support/inquiry-schema";
+import { open } from "@/lib/support/private-data";
 import { receive } from "@/lib/support/receipt";
 import { dispatchSupport, reconcileSupportMail } from "@/lib/support/delivery";
 import { addNote, manageInquiry, queueReply, retryJob, searchInbox } from "@/lib/support/admin";
@@ -13,6 +15,7 @@ const access = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/rbac", () => ({ requirePermission: access }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const data = {
+  privacyNotice: INQUIRY_NOTICE_VERSION,
   name: "Prueba sintética",
   email: "qa@example.invalid",
   phone: "",
@@ -119,6 +122,7 @@ describe.skipIf(!isolated)("soporte en PostgreSQL aislado", () => {
     );
     expect(r?.jobs).toBe(2);
     expect(r?.sender).not.toContain(data.email);
+    expect(JSON.parse(open(String(r?.sender))).privacyNotice).toBe(INQUIRY_NOTICE_VERSION);
     vi.stubEnv("TELEGRAM_NOTIFICATIONS_ENABLED", "true");
     vi.stubEnv("TELEGRAM_CHAT_ID", "123");
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "synthetic");

@@ -4,6 +4,7 @@ import {
   submitDistributorInquiryAction,
 } from "@/lib/support/inquiry-actions";
 import { buildInquiryEmail } from "@/lib/support/inquiry-email";
+import { INQUIRY_NOTICE_VERSION } from "@/lib/support/inquiry-schema";
 const receive = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/support/receipt", () => ({ receive }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -11,6 +12,7 @@ function form(extra: Record<string, string> = {}) {
   const f = new FormData();
   for (const [k, v] of Object.entries({
     source: "contacto",
+    privacyNotice: INQUIRY_NOTICE_VERSION,
     requestKey: crypto.randomUUID(),
     topic: "Otro tema",
     name: "Prueba QA",
@@ -51,6 +53,8 @@ describe("recepción de soporte", () => {
     ).toBe("success");
   });
   it.each([
+    { privacyNotice: "" },
+    { privacyNotice: "anterior" },
     { website: "trampa" },
     { email: "inválido" },
     { requestKey: "inválida" },

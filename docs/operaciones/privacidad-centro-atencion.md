@@ -2,6 +2,10 @@
 
 Borrador interno. Responsable identificado en la tienda: Experiencia Creativa S.A.C., RUC 20602218725, marca GamerPerú. El alcance es atención y distribución comercial. El Libro de Reclamaciones tiene un expediente independiente. No se ha solicitado una inscripción ni se ha publicado un aviso mediante este PR.
 
+## Decisión operativa para los formularios públicos · 2 de enero de 2027
+
+La inscripción ante la ANPD sigue pendiente y queda a cargo del titular. Para estas cuatro fuentes, el titular aprobó un máximo de 12 meses desde el cierre y designó a Roberto Lopez para suprimir los datos al vencimiento. Archivar no los elimina. La baja corresponde al custodio autorizado y comprende los datos derivados y la aplicación de las bajas al restaurar, sin ampliar los permisos ordinarios. El domicilio autorizado para el aviso es Av. Aramburú 1160. La propuesta histórica que sigue no sustituye estas decisiones.
+
 ## Marco comprobado
 
 La Ley 29733 exige finalidad determinada, proporcionalidad, calidad, seguridad, confidencialidad e información previa al titular. El consentimiento debe cumplir los requisitos legales salvo que aplique una excepción específica. Antes de recoger datos hay que informar, entre otros puntos, sobre el responsable y su dirección, finalidad, destinatarios, banco, campos obligatorios/facultativos, consecuencias, transferencias, conservación y ejercicio de derechos. Una respuesta solicitada por una persona no constituye autorización para marketing. El responsable debe comprobar si concurre una excepción del artículo 14 para actuaciones necesarias en una relación contractual o precontractual. Una consulta general o la identificación de un empleado de otra empresa merecen evaluación propia. No se equipara el consentimiento de cookies con la base de atención. [Ley 29733, arts. 4–11, 13–15 y 17–22](https://www.smv.gob.pe/ConsultasP8/temp/Ley_29733_LPDP.pdf)

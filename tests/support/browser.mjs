@@ -75,6 +75,8 @@ try {
     }
     if (mode === "baseline") continue;
     const field = (name) => page.locator('form [name="' + name + '"]');
+    await expect(field("privacyNotice")).not.toBeChecked();
+    await field("privacyNotice").check();
     await field("name").fill("Consulta de prueba");
     await field("email").fill(marker + "@example.invalid");
     await field("message").fill("Mensaje aislado " + marker);
