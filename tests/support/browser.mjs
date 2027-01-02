@@ -119,9 +119,9 @@ try {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(origin + "/admin/consultas");
-      await expect(page.getByRole("heading", { name: "Bandeja de entrada" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Consultas", exact: true })).toBeVisible();
       await page.locator('[name="q"]').fill(marker + "@example.invalid");
-      await page.getByRole("button", { name: "Filtrar" }).click();
+      await page.getByRole("button", { name: "Buscar consultas" }).click();
       const results = page.locator('a[href^="/admin/consultas/"]');
       await expect(results).toHaveCount(4);
       assert(!page.url().includes(marker));
@@ -131,7 +131,7 @@ try {
       await page.screenshot({ path: join(output, mode + "-detalle-" + width + ".png") });
       const note = page.getByLabel("Nota interna");
       await note.fill("Nota sintética " + width);
-      await page.getByRole("button", { name: "Guardar nota interna" }).click();
+      await page.getByRole("button", { name: "Guardar nota" }).click();
       await expect(page.getByText("Nota sintética " + width, { exact: true })).toBeVisible();
       await page.locator('select[name="priority"]').selectOption("Alta");
       await page.locator('select[name="assignee"]').selectOption({ index: 1 });

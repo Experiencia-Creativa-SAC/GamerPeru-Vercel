@@ -1,0 +1,553 @@
+.workspace {
+  --line: var(--color-border-subtle);
+  --ink: var(--color-text-primary);
+  --soft: var(--color-text-secondary);
+  --brand: var(--color-status-danger-text);
+  --rose: var(--color-status-danger-background);
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.workspace :is(input, select, textarea, button) {
+  font: inherit;
+  color: inherit;
+}
+.workspace :is(input:not([type="checkbox"]), select, textarea) {
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 0.55rem 0.75rem;
+  min-width: 0;
+}
+.workspace :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--admin-brand);
+  outline-offset: 2px;
+}
+.workspace button,
+.workspace summary {
+  cursor: pointer;
+}
+.workspace button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.workspace small,
+.stamp span,
+.contact dt {
+  display: block;
+  color: var(--soft);
+  font-size: 0.78rem;
+}
+.pending,
+.badge,
+.priority,
+.secondary,
+.primary,
+.back,
+.whatsapp,
+.info,
+.search,
+.cardHead h2,
+.cardHead small,
+.check,
+.tabs button,
+.foot nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pending {
+  background: var(--rose);
+  color: var(--brand);
+  font-weight: 650;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+}
+.pending:before,
+.priority:before,
+.unread {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.card,
+.extras details {
+  border: 1px solid var(--line);
+  border-radius: var(--admin-card-radius);
+  background: var(--color-surface-card);
+  min-width: 0;
+}
+.tabs,
+.bar,
+.foot,
+.cardHead,
+.detailHead {
+  display: flex;
+  align-items: center;
+}
+.tabs {
+  gap: 1.3rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0 1.1rem;
+}
+.tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+  padding: 0.95rem 0;
+  font-weight: 650;
+}
+.tabs button[aria-current] {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.tabs span,
+.avatar {
+  background: var(--color-surface-secondary);
+  border-radius: 6px;
+}
+.tabs span {
+  border-radius: 20px;
+  font-size: 0.76rem;
+  padding: 1px 0.43rem;
+}
+.tabs button[aria-current] span,
+.row[data-unread="true"] .avatar,
+.body .avatar {
+  background: var(--rose);
+  color: var(--brand);
+}
+.filters {
+  padding: 0.95rem;
+}
+.bar {
+  gap: 0.55rem;
+}
+.search {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  padding-left: 0.7rem;
+  background: var(--admin-inset);
+  color: var(--soft);
+}
+.workspace .search input {
+  flex: 1;
+  width: 0;
+  border: 0;
+  background: none;
+}
+.searchGo {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  border: none;
+  background: transparent;
+}
+.primary,
+.secondary,
+.whatsapp {
+  justify-content: center;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 0.5rem 0.85rem;
+  font-weight: 650 !important;
+}
+.secondary {
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+}
+.workspace .primary {
+  border: 1px solid transparent;
+  background: #bf143b;
+  color: white;
+}
+.bar select {
+  max-width: 32%;
+}
+.advanced:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 0.8rem;
+  align-items: end;
+  margin-top: 1rem;
+}
+.advanced label,
+.form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.advanced .check {
+  display: flex;
+  align-self: center;
+}
+.columns,
+.row {
+  display: grid;
+  grid-template-columns:
+    minmax(155px, 2.4fr) minmax(85px, 1fr) minmax(67px, 0.85fr) minmax(55px, 0.65fr)
+    minmax(82px, 0.95fr) 14px;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+}
+.columns,
+.foot,
+.feedback {
+  color: var(--soft);
+  font-size: 0.78rem;
+}
+.columns {
+  background: var(--admin-inset);
+  font-weight: 650;
+  border-block: 1px solid var(--line);
+}
+.list,
+.thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  min-height: 86px;
+  color: var(--soft);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.row:hover {
+  background: var(--admin-inset);
+}
+.row[data-unread="true"] {
+  background: color-mix(in srgb, var(--rose) 41%, var(--color-surface-card));
+  box-shadow: inset 3px 0 var(--admin-brand);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.identity > div,
+.thread li > div {
+  min-width: 0;
+}
+.identity strong,
+.thread strong {
+  color: var(--ink);
+}
+.identity small {
+  margin-top: 0.15rem;
+}
+.unread {
+  display: inline-block;
+  color: var(--brand);
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.badge {
+  width: fit-content;
+  border-radius: 6px;
+  background: var(--color-surface-secondary);
+  color: var(--soft);
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: 0.25rem 0.5rem;
+}
+.badge[data-state="Nueva"] {
+  background: var(--rose);
+  color: var(--brand);
+}
+.badge[data-state="En atención"] {
+  background: var(--color-status-warning-background);
+  color: var(--color-status-warning-text);
+}
+.badge:is([data-state="Respondida"], [data-state="Resuelta"]) {
+  background: var(--color-status-success-background);
+  color: var(--color-status-success-text);
+}
+.priority:before {
+  background: var(--color-text-muted);
+}
+.priority[data-priority="Alta"]:before {
+  background: #d97706;
+}
+.priority[data-priority="Urgente"]:before {
+  background: var(--admin-brand);
+}
+.priority[data-priority="Baja"]:before {
+  background: #4e8197;
+}
+.foot,
+.cardHead,
+.detailHead {
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.foot {
+  padding: 0.85rem 1rem;
+  flex-wrap: wrap;
+}
+.empty,
+.feedback {
+  margin: 0;
+  padding: 1.2rem;
+  color: var(--soft);
+}
+.extras,
+.detailGrid,
+.stack,
+.form {
+  display: grid;
+  gap: 0.9rem;
+}
+.extras {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 1rem;
+}
+.extras details {
+  padding: 0.8rem 1rem;
+}
+.extras summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 650;
+}
+.extras summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.extras details[open] summary:after {
+  content: "−";
+}
+.extras form {
+  display: grid;
+  gap: 0.55rem;
+  margin-block: 0.6rem;
+}
+.back {
+  color: var(--soft);
+  text-decoration: none;
+  margin-bottom: 0.85rem;
+}
+.detailHead {
+  margin-bottom: 1.35rem;
+}
+.detailHead h1 {
+  font: 700 clamp(1.45rem, 3vw, 2.1rem)/1.18 var(--font-heading);
+  letter-spacing: -0.033em;
+  margin: 0.15rem 0 0.4rem;
+}
+.detailHead p {
+  color: var(--soft);
+  margin: 0;
+}
+.detailHead small {
+  font-weight: 650;
+}
+.detailGrid {
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  align-items: start;
+}
+.stack {
+  min-width: 0;
+}
+.cardHead {
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.cardHead h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.cardHead svg,
+.chevron {
+  color: var(--color-text-muted);
+  flex: none;
+}
+.body {
+  padding: 0.95rem 1rem;
+  overflow-wrap: anywhere;
+}
+.body textarea {
+  min-height: 96px;
+  width: 100%;
+  resize: vertical;
+}
+.form .primary {
+  justify-self: end;
+}
+.stack:last-child .form .primary {
+  width: 100%;
+}
+.thread li {
+  display: flex;
+  gap: 0.7rem;
+}
+.thread li + li {
+  margin-top: 1rem;
+}
+.thread .avatar {
+  border-radius: 50%;
+}
+.thread li > div {
+  flex: 1;
+}
+.bubble,
+.info {
+  margin: 0.35rem 0;
+  padding: 0.7rem 0.8rem;
+  background: var(--admin-inset);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+.thread li[data-kind="note"] .bubble {
+  background: var(--color-status-warning-background);
+}
+.contact dt {
+  margin-top: 0.65rem;
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.contact dd {
+  margin: 0 0 0 1.4rem;
+}
+.whatsapp {
+  display: flex;
+  text-decoration: none;
+  background: var(--color-status-success-background);
+  color: var(--color-status-success-text);
+  border: 1px solid var(--color-status-success-border);
+}
+.info {
+  display: flex;
+  color: var(--soft);
+  font-size: 0.85rem;
+  margin: 0;
+}
+.job {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.job + .job {
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
+  margin-top: 0.7rem;
+}
+.sendIcon {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  width: 34px;
+  height: 34px;
+  background: var(--color-status-info-background);
+  color: var(--color-status-info-text);
+}
+.delivered {
+  color: var(--color-status-success-text);
+  margin-left: auto;
+}
+.job summary {
+  font-size: 0.75rem;
+  color: var(--soft);
+  margin-top: 0.3rem;
+}
+@container (max-width:750px) {
+  .columns {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 1fr auto;
+    gap: 0.45rem 0.7rem;
+  }
+  .identity {
+    grid-column: 1;
+  }
+  .row > span:first-of-type {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .row > span:nth-of-type(2) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .row .chevron {
+    display: none;
+  }
+  .row time {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 0.45rem;
+  }
+  .row time,
+  .row > span {
+    font-size: 0.8rem;
+  }
+  .detailGrid {
+    grid-template-columns: 1fr;
+  }
+  .extras {
+    grid-template-columns: 1fr;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  .bar select {
+    flex: 1;
+    max-width: none;
+  }
+  .tabs {
+    gap: 0.9rem;
+  }
+  .tabs button {
+    gap: 0.25rem;
+    font-size: 0.82rem;
+  }
+  .detailHead {
+    align-items: flex-start;
+  }
+}
+@container (max-width:360px) {
+  .tabs {
+    padding: 0 0.65rem;
+    gap: 0.65rem;
+  }
+  .tabs span {
+    padding: 0 0.25rem;
+  }
+  .foot {
+    gap: 0.25rem;
+  }
+  .body,
+  .cardHead {
+    padding: 0.8rem;
+  }
+}
