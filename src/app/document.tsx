@@ -25,7 +25,6 @@ const jetBrainsMono = localFont({
   src: "./fonts/jetbrains-mono-latin.woff2",
   weight: "400 500",
   variable: "--font-mono",
-  preload: false,
   display: "swap",
 });
 
