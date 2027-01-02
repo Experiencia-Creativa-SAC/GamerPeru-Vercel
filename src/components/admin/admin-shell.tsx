@@ -45,22 +45,25 @@ function useSidebarCollapsed(): [boolean, () => void] {
 interface AdminShellProps {
   authContext: VerifiedAuthContextReady;
   identity: AdminIdentity;
+  showSupportMenu: boolean;
   children: React.ReactNode;
 }
 
-export function AdminShell({ authContext, identity, children }: AdminShellProps) {
+export function AdminShell({ authContext, identity, showSupportMenu, children }: AdminShellProps) {
   const currentPath = usePathname();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { theme, toggle } = useAdminTheme();
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
 
-  const navItems = getAdminNavigation(authContext.permissions);
+  const navItems = getAdminNavigation(authContext.permissions).filter(
+    (item) => showSupportMenu || item.id !== "support-inbox"
+  );
   // Inicio › section › sub-screen, so any level is one click away.
   const crumbs = buildAdminBreadcrumbs(navItems, currentPath);
   const attention = useAdminAttention();
   const pendingSupport = usePendingSupport(
-    authContext.permissions.has("support:manage") ? authContext.authUserId : null
+    showSupportMenu && authContext.permissions.has("support:manage") ? authContext.authUserId : null
   );
   const badges = { ...attention?.badges, pendingSupport };
 
