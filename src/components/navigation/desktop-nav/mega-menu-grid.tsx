@@ -7,6 +7,7 @@ import { SweepUnderline } from "@/components/ui/sweep-underline";
 import { Cpu, Keyboard, Mouse, Usb, type LucideIcon } from "lucide-react";
 import type { MegaMenuCategory, MegaMenuTileIcon } from "../types";
 import { MegaMenuArrow, MegaMenuArrowLink } from "./mega-menu-arrow-link";
+import { ClosedMenuLinks } from "./closed-menu-links";
 import { MegaMenuImage } from "./mega-menu-image";
 import {
   RISE_FROM_BELOW,
@@ -30,13 +31,24 @@ const LAYOUT_VARIANTS = staggerVariants(0.1, 0.12);
 export interface MegaMenuGridProps {
   category: MegaMenuCategory;
   isOpen: boolean;
+  prepare?: boolean;
   onNavigate: () => void;
 }
 
 /** One row of square tiles. Used by "Mousepads" and "Software". */
-export function MegaMenuGrid({ category, isOpen, onNavigate }: MegaMenuGridProps) {
+export function MegaMenuGrid({ category, isOpen, prepare, onNavigate }: MegaMenuGridProps) {
   const openCount = useOpenCount(isOpen);
   const tiles = category.tiles ?? [];
+  if (!isOpen && !prepare && openCount === 0) {
+    return (
+      <ClosedMenuLinks
+        links={[
+          { href: category.href, label: "Ver todo" },
+          ...tiles.map((tile) => ({ href: tile.href, label: tile.title })),
+        ]}
+      />
+    );
+  }
 
   return (
     <m.div key={openCount} variants={LAYOUT_VARIANTS} initial="hidden" animate="visible">

@@ -184,12 +184,14 @@ export function DesktopNav({ items, productTypes = [], shelves, className }: Des
                   <Container size="full">
                     {category.menuLayout === "series" ? (
                       <MegaMenuSeries
+                        prepare={hoveredId === category.id}
                         category={category}
                         isOpen={isExpanded}
                         onNavigate={closeMenu}
                       />
                     ) : category.menuLayout === "grid" ? (
                       <MegaMenuGrid
+                        prepare={hoveredId === category.id}
                         category={category}
                         isOpen={isExpanded}
                         onNavigate={closeMenu}
