@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminForbidden } from "@/components/admin/admin-forbidden";
 import { AdminError } from "@/components/admin/admin-error";
 import { getAdminIdentity } from "@/lib/admin/staff/identity";
+import { includeSupportMenu } from "@/lib/admin/support-menu-rollout";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,14 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
   const identity = await getAdminIdentity(authContext.authUserId, authContext.email);
 
   return (
-    <AdminShell authContext={authContext} identity={identity}>
+    <AdminShell
+      authContext={authContext}
+      identity={identity}
+      showSupportMenu={includeSupportMenu(
+        authContext.authUserId,
+        process.env.ADMIN_SUPPORT_MENU_PERCENT
+      )}
+    >
       {children}
     </AdminShell>
   );
