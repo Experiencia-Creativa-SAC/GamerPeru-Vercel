@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AttentionSnapshot } from "@/lib/admin/dashboard-overview-types";
 
-const MAX_AGE_MS = 60_000;
+export const ATTENTION_MAX_AGE_MS = 60_000;
 let cached: { data: AttentionSnapshot; at: number } | null = null;
 let inflight: Promise<AttentionSnapshot | null> | null = null;
 
@@ -32,7 +32,7 @@ export function useAdminAttention(): AttentionSnapshot | null {
   useEffect(() => {
     let active = true;
     const refresh = () => {
-      if (cached && Date.now() - cached.at < MAX_AGE_MS) {
+      if (cached && Date.now() - cached.at < ATTENTION_MAX_AGE_MS) {
         setData(cached.data);
         return;
       }

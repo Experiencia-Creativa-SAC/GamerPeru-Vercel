@@ -9,9 +9,10 @@ export interface AdminNavGroup {
 
 /** Pending-work counters a destination can show next to its name (see /api/admin/attention). */
 export type AdminNavBadgeKey =
-  "ordersToPrepare" | "paymentsToReview" | "outOfStock" | "pendingReviews" | "unreadSupport";
+  "ordersToPrepare" | "paymentsToReview" | "outOfStock" | "pendingReviews" | "pendingSupport";
 
 export interface AdminNavItem {
+  sidebarLabel?: string;
   id: string;
   label: string;
   href: string;

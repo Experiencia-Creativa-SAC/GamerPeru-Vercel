@@ -1,3 +1,4 @@
+import { SupportStatusObserver } from "@/components/admin/use-pending-support";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
@@ -59,6 +60,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       : "";
   return (
     <div className={s.workspace}>
+      <SupportStatusObserver key={id} status={row.status} />
       <Link href="/admin/consultas" className={s.back}>
         Bandeja de entrada
       </Link>

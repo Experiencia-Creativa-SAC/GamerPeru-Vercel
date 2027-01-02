@@ -23,11 +23,11 @@ describe("GP-022 / GP-024 / GP-025 / GP-027 — Admin Navigation Filtering & Sco
       CANONICAL_ADMIN_NAV_ITEMS.map((item) => [item.id, item.href, item.requiredPermission ?? null])
     ).toEqual([
       ["overview", "/admin", null],
-      ["support-inbox", "/admin/consultas", "support:manage"],
       ["orders", "/admin/orders", "orders:manage"],
       ["payment-verification", "/admin/pagos", "orders:verify"],
       ["delivery-settings", "/admin/entregas", "staff:manage"],
       ["inventory", "/admin/inventario", "inventory:manage"],
+      ["support-inbox", "/admin/consultas", "support:manage"],
       ["products", "/admin/products", "catalog:manage"],
       ["media-library", "/admin/multimedia", "catalog:manage"],
       ["ai-product-assistant", "/admin/products/ai-import", "catalog:ai_research"],
@@ -122,14 +122,11 @@ describe("Admin navigation sections", () => {
   const shape = (permissions?: Set<PermissionName>) =>
     groupAdminNavigation(
       permissions ? getAdminNavigation(permissions) : CANONICAL_ADMIN_NAV_ITEMS
-    ).map((group) => [group.label, group.items.map((item) => item.label)]);
+    ).map((group) => [group.label, group.items.map((item) => item.sidebarLabel ?? item.label)]);
 
   it("groups destinations into four sections in display order", () => {
     expect(shape()).toEqual([
-      [
-        "Operaciones",
-        ["Inicio", "Bandeja de entrada", "Pedidos", "Pagos", "Entregas", "Inventario"],
-      ],
+      ["Operaciones", ["Inicio", "Pedidos", "Pagos", "Entregas", "Inventario", "Consultas"]],
       [
         "Catálogo",
         ["Productos", "Multimedia", "Importar con IA", "Reseñas", "Categorías y marcas"],
