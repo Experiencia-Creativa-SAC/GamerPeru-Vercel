@@ -12,7 +12,7 @@ describe("support menu rollout", () => {
   });
   it("defaults to off for missing or unsupported settings", () => {
     for (const setting of [undefined, "", "1", "true", "101"]) {
-      expect(includeSupportMenu(operators[0], setting)).toBe(false);
+      expect(includeSupportMenu("8bb892b1-2941-4548-8912-000000000000", setting)).toBe(false);
     }
   });
 });
