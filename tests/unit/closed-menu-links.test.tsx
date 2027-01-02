@@ -1,4 +1,4 @@
-import { JSDOM } from "jsdom";
+// @vitest-environment jsdom
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MegaMenuGrid } from "@/components/navigation/desktop-nav/mega-menu-grid";
@@ -29,7 +29,7 @@ describe("initial desktop navigation", () => {
         const html = renderToString(
           <Panel category={category} isOpen={false} prepare={prepare} onNavigate={() => {}} />
         );
-        return new JSDOM(html).window.document;
+        return new DOMParser().parseFromString(html, "text/html");
       }
       const initial = render(false);
       const prepared = render(true);
