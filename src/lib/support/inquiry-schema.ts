@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const INQUIRY_NOTICE_VERSION = "2027-01-02";
+const privacyNotice = z.literal(INQUIRY_NOTICE_VERSION, {
+  errorMap: () => ({
+    message: "Para enviar la consulta, autoriza el uso de tus datos para atenderla.",
+  }),
+});
+
 const name = z
   .string()
   .trim()
@@ -20,6 +27,7 @@ export const CONTACT_TOPICS = [
 ] as const;
 
 export const contactInquirySchema = z.object({
+  privacyNotice,
   name,
   email,
   phone: phone.optional().default(""),
@@ -40,6 +48,7 @@ export const BUSINESS_TYPES = [
 ] as const;
 
 export const distributorInquirySchema = z.object({
+  privacyNotice,
   company: z.string().trim().min(2, "Escribe el nombre de tu empresa.").max(160),
   ruc: z
     .string()

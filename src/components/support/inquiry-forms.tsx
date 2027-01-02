@@ -11,9 +11,11 @@ import {
 import {
   BUSINESS_TYPES,
   CONTACT_TOPICS,
+  INQUIRY_NOTICE_VERSION,
   type InquiryFormState,
 } from "@/lib/support/inquiry-schema";
 import { InquiryBotGuards, InquiryInput, InquirySelect, InquiryTextarea } from "./inquiry-fields";
+import fieldStyles from "./inquiry-fields.module.css";
 import styles from "./inquiry-forms.module.css";
 
 const INITIAL_STATE: InquiryFormState = { status: "idle" };
@@ -30,6 +32,39 @@ function useInquiryForm(action: typeof submitContactInquiryAction) {
     startTransition(() => dispatch(data));
   }
   return { state, onSubmit, isPending };
+}
+
+function InquiryPrivacy({ state }: { state: InquiryFormState }) {
+  const id = React.useId();
+  const error = fieldError(state, "privacyNotice");
+  return (
+    <div className={fieldStyles.field}>
+      <label className={fieldStyles.label}>
+        <input
+          type="checkbox"
+          name="privacyNotice"
+          value={INQUIRY_NOTICE_VERSION}
+          required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? id : undefined}
+        />{" "}
+        Autorizo a Experiencia Creativa S.A.C. a usar mis datos para atender esta solicitud.
+      </label>
+      <a
+        className={fieldStyles.hint}
+        href="/legal/privacidad#consultas"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Cómo se usan mis datos y cómo ejercer mis derechos (abre otra pestaña)
+      </a>
+      {error && (
+        <p id={id} className={fieldStyles.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function SuccessPanel({ title, text }: { title: string; text: string }) {
@@ -182,6 +217,7 @@ export function ContactForm({
           />
         </>
       )}
+      <InquiryPrivacy state={state} />
       <FormError state={state} />
       <DomeButton tone="dark" type="submit" className={styles.submit} disabled={isPending}>
         {isPending ? "Enviando..." : "Enviar mensaje"}
@@ -274,6 +310,7 @@ export function DistributorForm() {
         placeholder="Marcas y productos que te interesan, volumen estimado, canales de venta..."
         error={fieldError(state, "message")}
       />
+      <InquiryPrivacy state={state} />
       <FormError state={state} />
       <DomeButton tone="dark" type="submit" className={styles.submit} disabled={isPending}>
         {isPending ? "Enviando..." : "Enviar solicitud"}
