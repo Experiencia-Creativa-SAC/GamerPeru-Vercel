@@ -41,7 +41,7 @@ export function consultationPost(request, ids) {
   ) {
     return new Response(null, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
-  const headers = new Headers();
+  const headers = new Headers({ host: url.host });
   for (const key of [
     "cookie",
     "accept",

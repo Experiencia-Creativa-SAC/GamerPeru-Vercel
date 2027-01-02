@@ -53,6 +53,7 @@ test("Conserva cuerpo y sesión para las acciones de su propia ruta", async () =
     assert(r instanceof Request);
     assert.equal(await r.text(), "qa");
     assert.equal(r.headers.get("cookie"), "qa=1");
+    assert.equal(r.headers.get("host"), "gamerperu.com");
     assert.equal(r.headers.get("x-forwarded-host"), null);
   }
 });
