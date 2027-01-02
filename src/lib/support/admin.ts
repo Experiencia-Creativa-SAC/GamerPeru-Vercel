@@ -14,6 +14,8 @@ export async function searchInbox(form: FormData, page = 1) {
   await requirePermission("support:manage");
   const filters = [sql`true`];
   const val = (key: string) => String(form.get(key) ?? "").trim();
+  if (val("view") === "pending") filters.push(sql`status in ('Nueva','En atención')`);
+  if (val("view") === "archived") filters.push(sql`status='Archivada'`);
   if (val("source")) filters.push(sql`source=${z.enum(sources).parse(val("source"))}`);
   if (val("status")) filters.push(sql`status=${z.enum(states).parse(val("status"))}`);
   if (val("priority")) filters.push(sql`priority=${z.enum(priorities).parse(val("priority"))}`);
